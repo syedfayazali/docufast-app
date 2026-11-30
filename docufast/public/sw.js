@@ -1,7 +1,7 @@
 // Minimal service worker: lets the app install and shows a friendly page when the phone is offline.
 // It never caches the app or any data, so customers always get the newest version.
 const OFFLINE = "/offline.html";
-const CACHE = "docufast-offline-v1";
+const CACHE = "docufast-offline-v2"; // bump when offline.html changes so phones fetch the new page
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.add(OFFLINE)).then(() => self.skipWaiting()));
