@@ -193,3 +193,13 @@
   .df-plug-l-in { animation: none; transform: translateX(46px); }
   .df-plug-r-in { animation: none; transform: translateX(-46px); }
 }
+
+/* Magnifier scanning a sheet (searching) */
+.df-scan { animation: df-scan 1.6s ease-in-out infinite; }
+@keyframes df-scan {
+  0%, 100% { transform: translate(-14px, -12px); }
+  25% { transform: translate(14px, -8px); }
+  50% { transform: translate(-10px, 10px); }
+  75% { transform: translate(16px, 14px); }
+}
+@media (prefers-reduced-motion: reduce) { .df-scan { animation: none; } }

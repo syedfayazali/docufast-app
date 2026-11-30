@@ -11,11 +11,12 @@ import {
   TornPaper,
   PaperPlane,
   UnpluggedCable,
+  SearchPaper,
 } from "./DocIllustrations";
 import OfflinePerson from "./OfflinePerson";
 import "./loaders.css";
 
-export { PenWriting, FolderFiling, StampPaper, SecureHandoff, EmptyFolder, TornPaper, PaperPlane, UnpluggedCable, OfflinePerson };
+export { PenWriting, FolderFiling, StampPaper, SecureHandoff, EmptyFolder, TornPaper, PaperPlane, UnpluggedCable, OfflinePerson, SearchPaper };
 
 /* ================================================================== */
 /* 1. Small loaders                                                    */
@@ -388,6 +389,47 @@ export function OfflineCard({ online = false, className }) {
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/* ================================================================== */
+/* 6. Search                                                           */
+/* ================================================================== */
+
+/** SearchingLoader – magnifier scanning a sheet while results are found. */
+export function SearchingLoader({ query, className }) {
+  return (
+    <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-border bg-white px-6 py-8 text-center shadow-card", className)} role="status" aria-live="polite">
+      <SearchPaper size={104} searching label="Searching" />
+      <p className="mt-1 text-sm font-semibold text-navy">Searching{query ? ` for "${query}"` : ""}…</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">Looking through all our services.</p>
+    </div>
+  );
+}
+
+/** SearchNotFound – nothing matched. Offers suggestion chips and a way to ask the team. */
+export function SearchNotFound({ query, suggestions = [], onPick, helpLink, className }) {
+  return (
+    <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-white px-6 py-8 text-center", className)} role="status" aria-live="polite">
+      <SearchPaper size={112} label="No results" />
+      <h3 className="mt-1 font-heading text-base font-semibold text-foreground">
+        No services found{query ? <> for "<span className="text-navy">{query}</span>"</> : ""}
+      </h3>
+      <p className="mt-1 max-w-xs text-sm text-muted-foreground">Check the spelling or try a shorter word.</p>
+      {suggestions.length > 0 && (
+        <>
+          <p className="mt-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Try searching</p>
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            {suggestions.map((w) => (
+              <button key={w} onClick={() => onPick?.(w)} className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold text-navy">
+                {w}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {helpLink}
     </div>
   );
 }

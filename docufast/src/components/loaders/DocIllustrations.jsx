@@ -276,3 +276,28 @@ export function UnpluggedCable({ size = 112, connected = false }) {
     </svg>
   );
 }
+
+/** A magnifying glass over a sheet. `searching` moves it across the lines; otherwise shows a "?" (nothing found). */
+export function SearchPaper({ size = 120, searching = false, label }) {
+  return (
+    <Svg size={size} label={label}>
+      <ellipse cx="60" cy="110" rx="34" ry="4" fill={NAVY} opacity="0.08" />
+      <Sheet x={22} y={14} w={66} h={88} fold={13} />
+      <rect x="32" y="26" width="24" height="4.5" rx="2.25" fill={GOLD} opacity="0.9" />
+      {[40, 50, 60, 70, 80].map((y, i) => (
+        <rect key={y} x="32" y={y} width={i % 2 ? 34 : 46} height="3.2" rx="1.6" fill={NAVY} opacity={searching ? 0.25 : 0.12} />
+      ))}
+      <g className={searching ? "df-scan" : "df-float"}>
+        <g transform={searching ? "translate(0 0)" : "translate(18 18)"}>
+          <circle cx="62" cy="58" r="17" fill="#ffffff" fillOpacity="0.55" stroke={NAVY} strokeWidth="5" />
+          <path d="M74.5 70.5 L88 84" stroke={NAVY} strokeWidth="7" strokeLinecap="round" />
+          <path d="M76 72 L88 84" stroke={GOLD} strokeWidth="3" strokeLinecap="round" />
+          {!searching && (
+            <text x="62" y="65" textAnchor="middle" fontSize="20" fontWeight="800" fill={GOLD} fontFamily="ui-sans-serif, system-ui, sans-serif">?</text>
+          )}
+          {searching && <path d="M53 52 a10 10 0 0 1 8 -5" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />}
+        </g>
+      </g>
+    </Svg>
+  );
+}

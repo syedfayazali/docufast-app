@@ -24,7 +24,7 @@ export default function AdminLayout({ title, children }) {
             <Logo variant="light" />
             <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-navy">Admin</span>
           </div>
-          <button onClick={() => navigate("/dashboard")} className="inline-flex items-center gap-1 text-xs font-medium text-white/80 hover:text-gold">
+          <button onClick={() => navigate("/home")} className="inline-flex items-center gap-1 text-xs font-medium text-white/80 hover:text-gold">
             <ArrowLeft className="h-4 w-4" /> Exit
           </button>
         </div>

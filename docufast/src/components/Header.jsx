@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, Search as SearchIcon, User } from "lucide-react";
+import { Bell, Search as SearchIcon, User, X } from "lucide-react";
 import Logo from "@/components/Logo";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/AuthContext";
 
-export default function Header({ title, showSearch = false, onSearch }) {
+export default function Header({ title, showSearch = false, onSearch, searchValue }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [photoFailed, setPhotoFailed] = useState(false);
@@ -47,10 +47,17 @@ export default function Header({ title, showSearch = false, onSearch }) {
           <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 shadow-card">
             <SearchIcon className="h-5 w-5 text-muted-foreground" />
             <input
+              {...(searchValue !== undefined ? { value: searchValue } : {})}
               onChange={(e) => onSearch?.(e.target.value)}
               placeholder="What service do you need?"
+              enterKeyHint="search"
               className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
+            {searchValue && (
+              <button onClick={() => onSearch?.("")} aria-label="Clear search" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
       )}

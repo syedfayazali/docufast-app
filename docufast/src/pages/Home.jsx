@@ -10,7 +10,7 @@ import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
 import { Image } from "@/components/ui/image";
 import { useAuth } from "@/lib/AuthContext";
-import { SkeletonList, ServiceCardSkeleton } from "@/components/loaders";
+import { SkeletonList, ServiceCardSkeleton, SearchingLoader, SearchNotFound } from "@/components/loaders";
 
 const categories = [
   { name: "Certificates", icon: Award, color: "bg-blue-50 text-blue-700" },
@@ -22,6 +22,18 @@ const categories = [
 export default function Home() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
+  // Short pause after typing so results don't flicker on every key; shows the "searching" picture meanwhile.
+  React.useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim()), 350);
+    return () => clearTimeout(t);
+  }, [query]);
+  const searching = query.trim() !== "" && query.trim() !== debounced;
+  const q = debounced;
+  // Jump to the top when a search starts, so results are right under the search box.
+  React.useEffect(() => {
+    if (query.trim()) window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [query.trim() === ""]); // eslint-disable-line react-hooks/exhaustive-deps
   const [services, setServices] = useState(null);
   const [banner, setBanner] = useState(null);
   const { isAuthenticated } = useAuth();
@@ -34,16 +46,51 @@ export default function Home() {
       .catch(() => {});
   }, []);
 
-  const results = query
-    ? (services || []).filter((s) =>
-        [s.name, s.category, s.short_description].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase())
-      )
+  // Every word must appear somewhere in the service (name, category or description).
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const results = q
+    ? (services || []).filter((s) => {
+        const text = [s.name, s.category, catLabel(s.category), s.short_description].filter(Boolean).join(" ").toLowerCase();
+        return words.every((w) => text.includes(w));
+      })
     : (services || []).slice(0, 4);
+  const suggestions = ["Passport", "PAN", "Certificate", "Aadhaar", "Property"];
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header showSearch onSearch={setQuery} />
+      <Header showSearch onSearch={setQuery} searchValue={query} />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
+        {query.trim() ? (
+          /* Search results: shown straight under the search box */
+          <section aria-label="Search results">
+            <div className="flex items-center justify-between px-1">
+              <h2 className="font-heading text-base font-bold text-foreground">
+                {searching || services === null ? "Searching…" : `${results.length} result${results.length === 1 ? "" : "s"} for "${q}"`}
+              </h2>
+              <button onClick={() => setQuery("")} className="text-xs font-semibold text-gold">Clear</button>
+            </div>
+            <div className="mt-3 space-y-3">
+              {searching || services === null ? (
+                <SearchingLoader query={query.trim()} />
+              ) : results.length === 0 ? (
+                <SearchNotFound
+                  query={q}
+                  suggestions={suggestions.filter((w) => w.toLowerCase() !== q.toLowerCase())}
+                  onPick={setQuery}
+                  helpLink={
+                    <Link to="/help" className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">
+                      <Headphones className="h-4 w-4" /> Ask our team
+                    </Link>
+                  }
+                />
+              ) : (
+                results.map((s) => <ServiceCard key={s.id} service={s} />)
+              )}
+            </div>
+            <Link to="/services" className="mt-4 block text-center text-xs font-semibold text-gold">Browse all services</Link>
+          </section>
+        ) : (
+        <>
         {/* Promotional banner */}
         {banner && (
           <div
@@ -105,7 +152,7 @@ export default function Home() {
         {/* Search results / featured */}
         <div className="mt-6 flex items-center justify-between px-1">
           <h2 className="font-heading text-base font-bold text-foreground">
-            {query ? `Results for "${query}"` : "Featured Services"}
+            Featured Services
           </h2>
           <Link to="/services" className="text-xs font-semibold text-gold">View all</Link>
         </div>
@@ -113,7 +160,7 @@ export default function Home() {
           {services === null ? (
             <SkeletonList count={3} as={ServiceCardSkeleton} />
           ) : results.length === 0 ? (
-            <EmptyState icon={Search} title="No services found" description="Try a different search term." />
+            <EmptyState icon={Search} title="No services yet" description="Services will appear here soon." />
           ) : (
             results.map((s) => <ServiceCard key={s.id} service={s} />)
           )}
@@ -150,6 +197,8 @@ export default function Home() {
           <span className="text-xs font-semibold text-gold">Contact Support</span>
           <ChevronRight className="h-5 w-5 text-muted-foreground" />
         </Link>
+        </>
+        )}
       </main>
       <Footer />
       <BottomNav />

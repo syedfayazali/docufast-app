@@ -7,8 +7,9 @@ import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
 import ServiceCard from "@/components/ServiceCard";
 import EmptyState from "@/components/EmptyState";
+import { Link } from "react-router-dom";
 import { backend } from "@/api/backend";
-import { SkeletonList, ServiceCardSkeleton } from "@/components/loaders";
+import { SkeletonList, ServiceCardSkeleton, SearchNotFound } from "@/components/loaders";
 
 const defaultFilters = ["All", "Certificates", "Passport", "Deeds", "Government Documents", "Other"];
 
@@ -70,7 +71,16 @@ export default function Services() {
           {services === null ? (
             <SkeletonList count={4} as={ServiceCardSkeleton} />
           ) : filtered.length === 0 ? (
-            <EmptyState icon={LayoutGrid} title="No services found" description="Try a different filter or search." />
+            query ? (
+              <SearchNotFound
+                query={query}
+                suggestions={["Passport", "PAN", "Certificate", "Aadhaar"].filter((w) => w.toLowerCase() !== query.toLowerCase())}
+                onPick={(w) => { setQuery(w); setActive("All"); }}
+                helpLink={<Link to="/help" className="mt-5 inline-flex rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">Ask our team</Link>}
+              />
+            ) : (
+              <EmptyState icon={LayoutGrid} title="No services in this category" description="Try another category." />
+            )
           ) : (
             filtered.map((s) => <ServiceCard key={s.id} service={s} />)
           )}
