@@ -10,6 +10,7 @@ import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
 import { Image } from "@/components/ui/image";
 import { useAuth } from "@/lib/AuthContext";
+import { SkeletonList, ServiceCardSkeleton } from "@/components/loaders";
 
 const categories = [
   { name: "Certificates", icon: Award, color: "bg-blue-50 text-blue-700" },
@@ -110,11 +111,7 @@ export default function Home() {
         </div>
         <div className="mt-3 space-y-3">
           {services === null ? (
-            <div className="space-y-3">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="h-[72px] animate-pulse rounded-2xl bg-white" />
-              ))}
-            </div>
+            <SkeletonList count={3} as={ServiceCardSkeleton} />
           ) : results.length === 0 ? (
             <EmptyState icon={Search} title="No services found" description="Try a different search term." />
           ) : (

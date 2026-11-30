@@ -6,6 +6,7 @@ import BottomNav from "@/components/BottomNav";
 import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
 import AddressPicker, { addressToFormFields } from "@/components/AddressPicker";
+import { ButtonLoader, SavingOverlay } from "@/components/loaders";
 
 const steps = ["Details", "Documents", "Review & Pay"];
 
@@ -197,6 +198,7 @@ export default function Apply() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
+      <SavingOverlay open={submitting} message="Saving your application…" note="Uploading your documents. Keep this page open." />
       <Header />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
         <button onClick={() => navigate(-1)} className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
@@ -363,7 +365,7 @@ export default function Apply() {
               </button>
             ) : (
               <button onClick={submit} disabled={submitting || !agreed} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gold py-3 text-sm font-bold text-navy disabled:opacity-60">
-                {submitting ? "Saving…" : `Pay ₹${(service?.service_charge || 0) + (service?.other_charges || 0)} & Submit`}
+                {submitting ? <ButtonLoader>Saving…</ButtonLoader> : `Pay ₹${(service?.service_charge || 0) + (service?.other_charges || 0)} & Submit`}
               </button>
             )}
           </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import {} from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { DocSpinner } from "@/components/loaders";
 
 /** Small dialog to add or change the customer's name (shown on the membership card and profile). */
 export default function NameDialog({ open, initial, onCancel, onSave }) {
@@ -48,7 +49,7 @@ export default function NameDialog({ open, initial, onCancel, onSave }) {
           <div className="flex gap-3">
             <button type="button" onClick={onCancel} disabled={busy} className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold text-navy disabled:opacity-60">Cancel</button>
             <button type="submit" disabled={busy} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy py-3 text-sm font-semibold text-white disabled:opacity-60">
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />} Save name
+              {busy && <DocSpinner className="h-4 w-4" />} Save name
             </button>
           </div>
         </form>

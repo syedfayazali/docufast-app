@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Loader2, ZoomIn, ZoomOut } from "lucide-react";
+import { ZoomIn, ZoomOut } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { DocSpinner } from "@/components/loaders";
 
 const BOX = 280; // size of the square crop window on screen
 const OUT = 480; // size of the saved picture
@@ -141,7 +142,7 @@ export default function AvatarCropper({ file, onCancel, onDone }) {
             <div className="pointer-events-none absolute inset-0 rounded-2xl" style={{ boxShadow: "inset 0 0 0 2px rgba(255,255,255,0.7)" }} />
             <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(circle at center, transparent 68%, rgba(10,29,77,0.55) 69%)" }} />
             {!img && !error && (
-              <div className="absolute inset-0 flex items-center justify-center text-white"><Loader2 className="h-6 w-6 animate-spin" /></div>
+              <div className="absolute inset-0 flex items-center justify-center text-white"><DocSpinner className="h-6 w-6" /></div>
             )}
           </div>
 
@@ -161,7 +162,7 @@ export default function AvatarCropper({ file, onCancel, onDone }) {
           <div className="flex w-full gap-3">
             <button type="button" onClick={onCancel} disabled={busy} className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold text-navy disabled:opacity-60">Cancel</button>
             <button type="button" onClick={save} disabled={busy || !img} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy py-3 text-sm font-semibold text-white disabled:opacity-60">
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />} Save photo
+              {busy && <DocSpinner className="h-4 w-4" />} Save photo
             </button>
           </div>
         </div>

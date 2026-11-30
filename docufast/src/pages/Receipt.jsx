@@ -4,6 +4,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Printer } from "lucide-react";
 import { backend } from "@/api/backend";
 import { businessInfo, isPlaceholder } from "@/lib/businessInfo";
+import { InlineLoader } from "@/components/loaders";
 
 const fmt = (d) =>
   d ? new Date(d).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -29,7 +30,7 @@ export default function Receipt() {
       .catch(() => setState("error"));
   }, [id]);
 
-  if (state === "loading") return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
+  if (state === "loading") return <InlineLoader message="Preparing your receipt…" className="min-h-screen" size={96} />;
   if (state === "error" || !app) return <p className="p-6 text-sm text-muted-foreground">Receipt not found.</p>;
 
   if (pay?.status !== "Paid") {

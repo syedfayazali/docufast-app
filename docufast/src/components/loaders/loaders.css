@@ -1,0 +1,195 @@
+/*
+ * DocuFast loading kit – document-themed animations (paper, pen, files, folders, stamp).
+ * Colours come from the brand variables in index.css (--navy, --gold).
+ * Everything stops moving for people who ask their phone for reduced motion.
+ */
+
+.df-navy { color: hsl(var(--navy)); }
+.df-gold { color: hsl(var(--gold)); }
+
+/* ---------- Pen writing on paper ---------- */
+.df-pen-line { stroke-dasharray: 52; stroke-dashoffset: 52; }
+.df-pen-line-1 { animation: df-line-1 3.2s ease-in-out infinite; }
+.df-pen-line-2 { animation: df-line-2 3.2s ease-in-out infinite; }
+.df-pen-line-3 { animation: df-line-3 3.2s ease-in-out infinite; }
+.df-pen-line-4 { stroke-dasharray: 36; stroke-dashoffset: 36; animation: df-line-4 3.2s ease-in-out infinite; }
+.df-pen { animation: df-pen 3.2s ease-in-out infinite; }
+
+@keyframes df-line-1 { 0% { stroke-dashoffset: 52; opacity: 1; } 20%, 88% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes df-line-2 { 0%, 20% { stroke-dashoffset: 52; opacity: 1; } 40%, 88% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes df-line-3 { 0%, 40% { stroke-dashoffset: 52; opacity: 1; } 60%, 88% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes df-line-4 { 0%, 60% { stroke-dashoffset: 36; opacity: 1; } 75%, 88% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes df-pen {
+  0% { transform: translate(36px, 42px); }
+  20% { transform: translate(86px, 42px); }
+  20.01% { transform: translate(36px, 54px); }
+  40% { transform: translate(86px, 54px); }
+  40.01% { transform: translate(36px, 66px); }
+  60% { transform: translate(86px, 66px); }
+  60.01% { transform: translate(36px, 78px); }
+  75%, 88% { transform: translate(70px, 78px); }
+  100% { transform: translate(36px, 42px); }
+}
+
+/* ---------- Files dropping into a folder ---------- */
+.df-file { animation: df-file 2.4s ease-in infinite; opacity: 0; }
+.df-file-2 { animation-delay: 0.8s; }
+.df-file-3 { animation-delay: 1.6s; }
+@keyframes df-file {
+  0% { transform: translateY(-34px); opacity: 0; }
+  15% { opacity: 1; }
+  60% { transform: translateY(14px); opacity: 1; }
+  75%, 100% { transform: translateY(20px); opacity: 0; }
+}
+.df-folder-front { animation: df-folder-bounce 0.8s ease-in-out infinite; transform-origin: 60px 100px; transform-box: view-box; }
+@keyframes df-folder-bounce { 0%, 60%, 100% { transform: scaleY(1); } 75% { transform: scaleY(0.96); } }
+
+/* ---------- Stamp on paper (payment confirmation) ---------- */
+.df-stamp { animation: df-stamp 2.2s cubic-bezier(.5,0,.5,1) infinite; }
+@keyframes df-stamp {
+  0%, 100% { transform: translateY(-30px) rotate(-8deg); }
+  38% { transform: translateY(0) rotate(0deg); }
+  52% { transform: translateY(0) rotate(0deg); }
+  80% { transform: translateY(-30px) rotate(-8deg); }
+}
+.df-imprint { animation: df-imprint 2.2s ease-out infinite; transform-origin: 60px 70px; transform-box: view-box; }
+@keyframes df-imprint {
+  0%, 38% { opacity: 0; transform: scale(1.25); }
+  44% { opacity: 1; transform: scale(1); }
+  88% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+/* ---------- Document travelling between two folders (secure hand-off) ---------- */
+.df-travel { animation: df-travel 2.6s ease-in-out infinite; }
+@keyframes df-travel {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  50% { transform: translate(34px, -26px) rotate(8deg); }
+  88% { opacity: 1; }
+  100% { transform: translate(68px, 0) rotate(0deg); opacity: 0; }
+}
+.df-lock { animation: df-lock 2.6s ease-in-out infinite; transform-origin: 96px 66px; transform-box: view-box; }
+@keyframes df-lock { 0%, 85% { transform: scale(1); } 92% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+/* ---------- Small inline spinner: a page whose lines fill in turn ---------- */
+.df-spin-line { opacity: 0.25; animation: df-spin-line 1.2s ease-in-out infinite; }
+.df-spin-line-2 { animation-delay: 0.2s; }
+.df-spin-line-3 { animation-delay: 0.4s; }
+@keyframes df-spin-line { 0%, 100% { opacity: 0.25; } 35% { opacity: 1; } }
+.df-spin-page { animation: df-spin-page 1.2s ease-in-out infinite; transform-origin: 12px 12px; transform-box: view-box; }
+@keyframes df-spin-page { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+
+/* ---------- Skeleton shimmer (like light sweeping across paper) ---------- */
+.df-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: hsl(var(--muted));
+}
+.df-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  animation: df-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes df-shimmer { 100% { transform: translateX(100%); } }
+
+/* Paper sheet with a folded top-right corner */
+.df-paper {
+  position: relative;
+  background: #fff;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+}
+.df-paper::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 18px;
+  height: 18px;
+  background: linear-gradient(225deg, hsl(var(--background)) 50%, hsl(var(--border)) 50%);
+}
+
+/* Folder tab on top of list rows */
+.df-folder-tab {
+  position: absolute;
+  top: -7px;
+  left: 16px;
+  width: 64px;
+  height: 8px;
+  border-radius: 6px 6px 0 0;
+  background: hsl(var(--gold) / 0.55);
+}
+
+/* ---------- Gentle float for empty / error illustrations ---------- */
+.df-float { animation: df-float 3.6s ease-in-out infinite; }
+@keyframes df-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+/* ---------- Upload progress bar: paper texture stripes ---------- */
+.df-progress-stripes {
+  background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.28) 0 6px, transparent 6px 12px);
+  background-size: 17px 17px;
+  animation: df-stripes 0.8s linear infinite;
+}
+@keyframes df-stripes { 100% { background-position: 17px 0; } }
+
+/* ---------- Banner slide (offline notice) ---------- */
+.df-slide-down { animation: df-slide-down 0.3s ease-out both; }
+@keyframes df-slide-down { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+
+/* ---------- Reduced motion: show the finished drawing, no movement ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .df-pen-line, .df-pen-line-4 { animation: none; stroke-dashoffset: 0; }
+  .df-pen, .df-file, .df-folder-front, .df-stamp, .df-imprint, .df-travel, .df-lock,
+  .df-spin-line, .df-spin-page, .df-float, .df-progress-stripes, .df-slide-down {
+    animation: none;
+  }
+  .df-file-1 { opacity: 1; transform: translateY(6px); }
+  .df-imprint { opacity: 1; }
+  .df-spin-line { opacity: 0.8; }
+  .df-shimmer::after { animation: none; display: none; }
+}
+
+/* ---------- Unplugged cable (offline notice) ---------- */
+.df-plug { animation: df-plug 1.8s ease-in-out infinite; }
+@keyframes df-plug { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(5px); } }
+.df-plug-in { transform: translateX(12px); transition: transform 0.35s cubic-bezier(.3,1.6,.6,1); }
+.df-spark { animation: df-spark 1.8s ease-in-out infinite; }
+@keyframes df-spark { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.df-pop-in { animation: df-pop-in 0.35s cubic-bezier(.3,1.4,.6,1) both; }
+@keyframes df-pop-in { from { transform: translateY(-16px) scale(0.96); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .df-plug, .df-spark, .df-pop-in { animation: none; } .df-spark { opacity: 1; } }
+
+/* Hand tugging the plug out (offline) / pushing it in (back online) */
+.df-hand-out { animation: df-hand-out 1.6s ease-in-out infinite; }
+@keyframes df-hand-out {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  30% { transform: translateX(4px) rotate(0deg); }
+  55% { transform: translateX(-6px) rotate(-3deg); }
+  70% { transform: translateX(-4px) rotate(-2deg); }
+}
+.df-hand-in { animation: df-hand-in 0.6s cubic-bezier(.3,1.5,.6,1) both; }
+@keyframes df-hand-in { from { transform: translateX(0); } to { transform: translateX(10px); } }
+@media (prefers-reduced-motion: reduce) { .df-hand-out { animation: none; } .df-hand-in { animation: none; transform: translateX(10px); } }
+
+/* Offline person */
+.df-shake { animation: df-shake 1.4s ease-in-out infinite; }
+@keyframes df-shake { 0%, 100% { transform: rotate(0deg); } 20% { transform: rotate(-5deg); } 40% { transform: rotate(4deg); } 60% { transform: rotate(-3deg); } 80% { transform: rotate(0deg); } }
+.df-ring { animation: df-ring 1.1s linear infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes df-ring { to { transform: rotate(360deg); } }
+.df-bob { animation: df-float 2.6s ease-in-out infinite; }
+.df-plug-l { animation: df-plug-l 1.8s ease-in-out infinite; }
+.df-plug-r { animation: df-plug-r 1.8s ease-in-out infinite; }
+@keyframes df-plug-l { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
+@keyframes df-plug-r { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-6px); } }
+.df-plug-l-in { animation: df-join-l 0.6s cubic-bezier(.3,1.4,.6,1) both; }
+.df-plug-r-in { animation: df-join-r 0.6s cubic-bezier(.3,1.4,.6,1) both; }
+@keyframes df-join-l { to { transform: translateX(46px); } }
+@keyframes df-join-r { to { transform: translateX(-46px); } }
+@media (prefers-reduced-motion: reduce) {
+  .df-shake, .df-ring, .df-bob, .df-plug-l, .df-plug-r { animation: none; }
+  .df-plug-l-in { animation: none; transform: translateX(46px); }
+  .df-plug-r-in { animation: none; transform: translateX(-46px); }
+}

@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
-import { Calendar, Clock, MapPin, Phone, Building2, Loader2, CheckCircle2, ChevronLeft } from "lucide-react";
+import { Calendar, Clock, MapPin, Phone, Building2, CheckCircle2, ChevronLeft } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
 import { bookableDays, slotsForDay, countMap, dow, DAY_NAMES, fmtFull, fmtDay, slotInstant, notifyAppointment, downloadIcs } from "@/lib/appointments";
 import { cn } from "@/lib/utils";
+import { DocSpinner, InlineLoader } from "@/components/loaders";
 
 const field = "w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-gold";
 
@@ -171,7 +172,7 @@ export default function BookAppointment() {
         {existing && <p className="mt-1 text-xs text-muted-foreground">Currently {fmtFull(existing.slot_start)}</p>}
 
         {loading ? (
-          <div className="mt-6 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+          <InlineLoader />
         ) : !settings || !settings.active ? (
           <div className="mt-4 rounded-2xl border border-border bg-white p-5 text-sm text-muted-foreground shadow-card">
             Online booking is not open right now. Please <Link to="/contact" className="font-semibold text-gold">contact us</Link>.
@@ -263,7 +264,7 @@ export default function BookAppointment() {
             {error && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
             <button onClick={submit} disabled={saving || !slot} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-navy px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
-              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              {saving && <DocSpinner className="h-4 w-4" />}
               {slot ? `${existing ? "Move to" : "Book"} ${fmtDay(slot.at)}, ${slot.label}` : "Choose a time"}
             </button>
             <p className="mt-2 text-center text-[11px] text-muted-foreground">

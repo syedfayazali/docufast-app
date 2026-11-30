@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { BellRing, Loader2 } from "lucide-react";
+import { BellRing} from "lucide-react";
 import { pushState, enablePush, disablePush } from "@/lib/push";
+import { DocSpinner } from "@/components/loaders";
 
 /** "Get alerts on this phone" switch. The permission prompt appears only after the person taps it. */
 export default function PushToggle({ className = "" }) {
@@ -35,7 +36,7 @@ export default function PushToggle({ className = "" }) {
         </div>
         {state !== "blocked" && (
           <button onClick={toggle} disabled={busy} className={`rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-50 ${state === "on" ? "border border-border text-foreground" : "bg-navy text-white"}`}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : state === "on" ? "Turn off" : "Turn on"}
+            {busy ? <DocSpinner className="h-4 w-4" /> : state === "on" ? "Turn off" : "Turn on"}
           </button>
         )}
       </div>

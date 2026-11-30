@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { Upload, Check, Loader2 } from "lucide-react";
+import { Upload, Check} from "lucide-react";
 import { backend } from "@/api/backend";
+import { DocSpinner } from "@/components/loaders";
 
 export default function PaymentProofForm({ onSubmit, submitting }) {
   const [file, setFile] = useState(null);
@@ -79,7 +80,7 @@ export default function PaymentProofForm({ onSubmit, submitting }) {
       >
         {busy ? (
           <>
-            <Loader2 className="h-4 w-4 animate-spin" /> {uploading ? "Uploading…" : "Submitting…"}
+            <DocSpinner className="h-4 w-4" /> {uploading ? "Uploading…" : "Submitting…"}
           </>
         ) : (
           "Submit Payment Proof"

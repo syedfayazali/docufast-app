@@ -4,8 +4,9 @@ import { backend } from "@/api/backend";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Lock, Loader2, AlertTriangle } from "lucide-react";
+import { Lock, AlertTriangle } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import { DocSpinner } from "@/components/loaders";
 
 export default function ResetPassword() {
   const [searchParams] = useSearchParams();
@@ -101,7 +102,7 @@ export default function ResetPassword() {
         <Button type="submit" className="w-full h-12 font-medium" disabled={loading}>
           {loading ? (
             <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              <DocSpinner className="w-4 h-4 mr-2" />
               Resetting...
             </>
           ) : (

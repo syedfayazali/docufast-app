@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { ChevronLeft, Loader2, Printer, CalendarPlus, MapPin, Phone } from "lucide-react";
+import { ChevronLeft, Printer, CalendarPlus, MapPin, Phone } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
 import { fmtFull, fmtTime, canChange, statusTone, downloadIcs, notifyAppointment } from "@/lib/appointments";
 import { cn } from "@/lib/utils";
+import { InlineLoader } from "@/components/loaders";
 
 const stamp = (d) => new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
 
@@ -58,7 +59,7 @@ export default function AppointmentDetail() {
       <main className="mx-auto max-w-md px-4 pb-28 pt-4">
         <button onClick={() => nav(-1)} className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground print:hidden"><ChevronLeft className="h-4 w-4" /> Back</button>
         {err && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
-        {!a && !err && <div className="mt-6 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}
+        {!a && !err && <InlineLoader />}
         {a && (
           <div className="rounded-2xl border border-border bg-white p-5 shadow-card">
             <div className="flex items-center justify-between">

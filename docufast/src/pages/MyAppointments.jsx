@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Calendar, MapPin, Phone, Loader2 } from "lucide-react";
+import { Calendar, MapPin, Phone} from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import EmptyState from "@/components/EmptyState";
@@ -8,6 +8,7 @@ import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
 import { fmtFull, canChange, statusTone, notifyAppointment } from "@/lib/appointments";
 import { cn } from "@/lib/utils";
+import { InlineLoader } from "@/components/loaders";
 
 export default function MyAppointments() {
   const { user } = useAuth();
@@ -85,7 +86,7 @@ export default function MyAppointments() {
         </div>
         {error && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {loading ? (
-          <div className="mt-6 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+          <InlineLoader />
         ) : rows.length === 0 ? (
           <div className="mt-4"><EmptyState icon={Calendar} title="No appointments yet" description="Pick a time that suits you." action={<Link to="/book-appointment" className="rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">Book now</Link>} /></div>
         ) : (

@@ -4,6 +4,7 @@ import StatusBadge from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
 import { Search, Users, ChevronDown, Mail, Calendar } from "lucide-react";
 import { backend } from "@/api/backend";
+import { SkeletonList } from "@/components/loaders";
 
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 
@@ -49,7 +50,7 @@ export default function AdminUsers() {
 
       <div className="mt-4 space-y-2.5">
         {loading ? (
-          <div className="rounded-2xl border border-border bg-white p-4 shadow-card text-sm text-muted-foreground">Loading…</div>
+          <SkeletonList count={4} />
         ) : filtered.length === 0 ? (
           <EmptyState icon={Users} title="No customers found" description="Try a different search." />
         ) : (

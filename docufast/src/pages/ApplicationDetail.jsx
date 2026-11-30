@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { backend } from "@/api/backend";
 import DocumentLink from "@/components/DocumentLink";
 import UpdateCard, { useApplicationUpdates, stepForStatus } from "@/components/UpdatesPanel";
+import { ListRowSkeleton, TimelineSkeleton } from "@/components/loaders";
 
 const fmtDate = (d) => d ? new Date(d).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
 
@@ -51,7 +52,7 @@ export default function ApplicationDetail() {
     return (
       <div className="min-h-screen bg-secondary/40">
         <Header />
-        <main className="mx-auto max-w-5xl px-4 pt-4 text-sm text-muted-foreground">Loading…</main>
+        <main className="mx-auto max-w-5xl space-y-3 px-4 pt-4"><ListRowSkeleton /><TimelineSkeleton /></main>
         <BottomNav />
       </div>
     );

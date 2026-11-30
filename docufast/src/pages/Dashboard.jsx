@@ -8,6 +8,7 @@ import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
 import { fmtFull } from "@/lib/appointments";
+import { SkeletonList } from "@/components/loaders";
 
 const quickActions = [
   { label: "Apply for Service", icon: FileText, to: "/services" },
@@ -91,7 +92,7 @@ export default function Dashboard() {
         </div>
         <div className="mt-3 space-y-3">
           {loading ? (
-            <div className="rounded-2xl border border-border bg-white p-4 shadow-card text-sm text-muted-foreground">Loading…</div>
+            <SkeletonList count={2} />
           ) : activeApps.length === 0 ? (
             <EmptyState icon={FileText} title="No active applications" description="Apply for a service to get started." action={<Link to="/services" className="rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">Browse Services</Link>} />
           ) : (

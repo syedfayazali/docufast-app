@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { User, Pencil, FileText, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Loader2, Calendar } from "lucide-react";
+import { User, Pencil, FileText, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import MembershipCard from "@/components/MembershipCard";
@@ -23,6 +23,7 @@ import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { uploadAvatar } from "@/lib/avatar";
+import { DocSpinner } from "@/components/loaders";
 
 const menu = [
   { label: "My Applications", icon: FileText, to: "/applications" },
@@ -131,7 +132,7 @@ export default function Profile() {
               className="absolute -bottom-1 -right-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-navy bg-white text-navy shadow"
               aria-label="Change profile photo"
             >
-              {uploadingPhoto ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+              {uploadingPhoto ? <DocSpinner className="h-3.5 w-3.5" /> : <Camera className="h-3.5 w-3.5" />}
               <input type="file" accept="image/*" className="hidden" onChange={onPickPhoto} disabled={uploadingPhoto} />
             </label>
           </div>

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { MessageSquare, Send, Loader2 } from "lucide-react";
+import { MessageSquare, Send} from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { DocSpinner } from "@/components/loaders";
 
 function Field({ label, value, onChange, type = "text", required }) {
   return (
@@ -84,7 +85,7 @@ export default function SupportForm() {
       </div>
       {error && <p className="text-xs font-medium text-red-600">{error}</p>}
       <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy py-3 text-sm font-semibold text-white disabled:opacity-60">
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-4 w-4" />} {busy ? "Sending…" : "Submit Request"}
+        {busy ? <DocSpinner className="h-4 w-4" /> : <MessageSquare className="h-4 w-4" />} {busy ? "Sending…" : "Submit Request"}
       </button>
     </form>
   );

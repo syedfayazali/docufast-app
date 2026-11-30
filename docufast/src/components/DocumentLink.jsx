@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { Eye, Loader2 } from "lucide-react";
+import { Eye} from "lucide-react";
 import { backend } from "@/api/backend";
+import { DocSpinner } from "@/components/loaders";
 
 /** Opens a private uploaded file via a short-lived signed link. */
 export default function DocumentLink({ path, label = "View" }) {
@@ -28,7 +29,7 @@ export default function DocumentLink({ path, label = "View" }) {
       disabled={busy}
       className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] font-semibold text-navy hover:bg-secondary/60 disabled:opacity-60"
     >
-      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="h-3.5 w-3.5" />} {label}
+      {busy ? <DocSpinner className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />} {label}
     </button>
   );
 }

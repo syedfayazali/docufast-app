@@ -8,6 +8,8 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import HostGate from '@/components/HostGate';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { FullPageLoader, OfflineBanner } from '@/components/loaders';
+import { lazy, Suspense } from 'react';
 import AdminRoute from '@/components/AdminRoute';
 
 // Auth pages
@@ -44,6 +46,9 @@ import BookAppointment from '@/pages/BookAppointment';
 import MyAppointments from '@/pages/MyAppointments';
 import AppointmentDetail from '@/pages/AppointmentDetail';
 
+// Development-only gallery of the loading kit (left out of production builds)
+const LoadingKit = import.meta.env.DEV ? lazy(() => import('@/pages/LoadingKit')) : null;
+
 // Admin pages
 import AdminDashboard from '@/pages/admin/AdminDashboard';
 import ServiceEditor from '@/pages/admin/ServiceEditor';
@@ -57,11 +62,7 @@ const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
 
   if (isLoadingPublicSettings || isLoadingAuth) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
-      </div>
-    );
+    return <FullPageLoader />;
   }
 
   if (authError) {
@@ -122,6 +123,7 @@ const AuthenticatedApp = () => {
         </Route>
       </Route>
 
+      {LoadingKit && <Route path="/dev/loading-kit" element={<Suspense fallback={null}><LoadingKit /></Suspense>} />}
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );
@@ -139,6 +141,7 @@ function App() {
           </HostGate>
         </Router>
         <Toaster />
+        <OfflineBanner />
       </QueryClientProvider>
     </AuthProvider>
   )

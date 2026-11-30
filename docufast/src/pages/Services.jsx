@@ -8,6 +8,7 @@ import Footer from "@/components/Footer";
 import ServiceCard from "@/components/ServiceCard";
 import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
+import { SkeletonList, ServiceCardSkeleton } from "@/components/loaders";
 
 const defaultFilters = ["All", "Certificates", "Passport", "Deeds", "Government Documents", "Other"];
 
@@ -67,11 +68,7 @@ export default function Services() {
 
         <div className="mt-5 space-y-3">
           {services === null ? (
-            <div className="space-y-3">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-[72px] animate-pulse rounded-2xl bg-white" />
-              ))}
-            </div>
+            <SkeletonList count={4} as={ServiceCardSkeleton} />
           ) : filtered.length === 0 ? (
             <EmptyState icon={LayoutGrid} title="No services found" description="Try a different filter or search." />
           ) : (

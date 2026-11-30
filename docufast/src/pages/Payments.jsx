@@ -6,6 +6,7 @@ import StatusBadge from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
+import { SkeletonList } from "@/components/loaders";
 
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 
@@ -28,7 +29,7 @@ export default function Payments() {
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
         <div className="space-y-3">
           {loading ? (
-            <div className="rounded-2xl border border-border bg-white p-4 shadow-card text-sm text-muted-foreground">Loading…</div>
+            <SkeletonList count={3} />
           ) : payments.length === 0 ? (
             <EmptyState icon={CreditCard} title="No payments yet" description="Your payment history will appear here." />
           ) : (

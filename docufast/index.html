@@ -9,9 +9,44 @@
     <meta name="description" content="DocuFast is an independent private document-help service. We help you prepare documents and applications, book appointments and track progress. Not a government website." />
     <link rel="manifest" href="/manifest.json" />
     <title>DocuFast | Document Help and Appointments</title>
+    <style>
+      /* First-load screen: shown until the app code has loaded, then replaced by the app. */
+      #df-boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #f5f7fb; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      #df-boot p { margin: 0; color: #64708a; font-size: 14px; font-weight: 500; }
+      #df-boot b { color: #0B1F4B; font-size: 18px; letter-spacing: -0.01em; }
+      .dfb-l { stroke-dasharray: 52; stroke-dashoffset: 52; animation: dfb-l 3.2s ease-in-out infinite; }
+      .dfb-l2 { animation-name: dfb-l2; } .dfb-l3 { animation-name: dfb-l3; }
+      .dfb-p { animation: dfb-p 3.2s ease-in-out infinite; }
+      @keyframes dfb-l { 0% { stroke-dashoffset: 52; opacity: 1; } 25%, 88% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+      @keyframes dfb-l2 { 0%, 25% { stroke-dashoffset: 52; opacity: 1; } 50%, 88% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+      @keyframes dfb-l3 { 0%, 50% { stroke-dashoffset: 52; opacity: 1; } 75%, 88% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+      @keyframes dfb-p { 0% { transform: translate(36px, 46px); } 25% { transform: translate(86px, 46px); } 25.01% { transform: translate(36px, 60px); } 50% { transform: translate(86px, 60px); } 50.01% { transform: translate(36px, 74px); } 75%, 88% { transform: translate(86px, 74px); } 100% { transform: translate(36px, 46px); } }
+      @media (prefers-reduced-motion: reduce) { .dfb-l, .dfb-p { animation: none; stroke-dashoffset: 0; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="df-boot" role="status" aria-label="Loading DocuFast">
+        <svg viewBox="0 0 120 120" width="120" height="120" fill="none" aria-hidden="true">
+          <ellipse cx="60" cy="110" rx="34" ry="4" fill="#0B1F4B" opacity="0.08" />
+          <path d="M24 18 q0 -4 4 -4 H82 L96 28 V102 q0 4 -4 4 H28 q-4 0 -4 -4 Z" fill="#fff" stroke="#0B1F4B" stroke-opacity="0.18" stroke-width="1.5" />
+          <path d="M82 14 V25 q0 3 3 3 H96" fill="#e3e7ef" stroke="#0B1F4B" stroke-opacity="0.18" stroke-width="1.5" />
+          <rect x="34" y="26" width="26" height="5" rx="2.5" fill="#FFA600" />
+          <line class="dfb-l" x1="36" y1="46" x2="86" y2="46" stroke="#0B1F4B" stroke-width="3" stroke-linecap="round" />
+          <line class="dfb-l dfb-l2" x1="36" y1="60" x2="86" y2="60" stroke="#0B1F4B" stroke-width="3" stroke-linecap="round" />
+          <line class="dfb-l dfb-l3" x1="36" y1="74" x2="86" y2="74" stroke="#0B1F4B" stroke-width="3" stroke-linecap="round" />
+          <g class="dfb-p" style="transform: translate(36px, 46px)">
+            <g transform="rotate(35)">
+              <path d="M0 0 L-3.2 -8 H3.2 Z" fill="#0B1F4B" />
+              <rect x="-3.6" y="-31" width="7.2" height="23" rx="1.6" fill="#FFA600" />
+              <rect x="-3.6" y="-36" width="7.2" height="6" rx="1.6" fill="#0B1F4B" />
+            </g>
+          </g>
+        </svg>
+        <b>DocuFast</b>
+        <p>Opening your documents…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

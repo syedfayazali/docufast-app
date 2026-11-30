@@ -5,6 +5,7 @@ import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
 import { backend } from "@/api/backend";
+import { DetailSkeleton } from "@/components/loaders";
 
 const processSteps = [
   "Tell us what you need and upload your documents",
@@ -34,7 +35,7 @@ export default function ServiceDetail() {
       <div className="min-h-screen bg-secondary/40">
         <Header />
         <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
-          <div className="h-64 animate-pulse rounded-2xl bg-white" />
+          <DetailSkeleton />
         </main>
         <BottomNav />
       </div>

@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { MapPin, Plus, Trash2, Pencil, Check, Loader2, LocateFixed, Home, Briefcase } from "lucide-react";
+import { MapPin, Plus, Trash2, Pencil, Check, LocateFixed, Home, Briefcase } from "lucide-react";
 import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
+import { DocSpinner } from "@/components/loaders";
 
 const LABELS = [
   { name: "Home", icon: Home },
@@ -205,7 +206,7 @@ export default function AddressPicker({ selectedId, onSelect, selectable = true 
   if (loading) {
     return (
       <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading your addresses…
+        <DocSpinner className="h-4 w-4" /> Loading your addresses…
       </div>
     );
   }
@@ -266,7 +267,7 @@ export default function AddressPicker({ selectedId, onSelect, selectable = true 
             disabled={locating}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-navy bg-white py-2.5 text-xs font-bold text-navy disabled:opacity-60"
           >
-            {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <LocateFixed className="h-4 w-4" />}
+            {locating ? <DocSpinner className="h-4 w-4" /> : <LocateFixed className="h-4 w-4" />}
             {locating ? "Finding your location…" : "Use my current location"}
           </button>
           {note && <p className="text-[11px] font-medium text-emerald-700">{note}</p>}

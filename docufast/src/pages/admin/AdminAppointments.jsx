@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { Phone, MapPin, Loader2, Save } from "lucide-react";
+import { Phone, MapPin, Save } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
 import { backend } from "@/api/backend";
 import { notifyAppointment } from "@/lib/appointments";
 import { fmtTime, fmtFull, todayIST, addDays, DAY_NAMES, statusTone } from "@/lib/appointments";
 import { cn } from "@/lib/utils";
+import { DocSpinner, InlineLoader } from "@/components/loaders";
 
 const field = "w-full rounded-xl border border-border bg-white px-3 py-2 text-sm outline-none focus:border-gold";
 const istDay = (d) => new Date(new Date(d).getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
@@ -81,7 +82,7 @@ export default function AdminAppointments() {
     <AdminLayout title="Appointments">
       {error && <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {loading ? (
-        <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+        <InlineLoader />
       ) : (
         <>
           <div className="grid grid-cols-3 gap-2">
@@ -163,7 +164,7 @@ export default function AdminAppointments() {
               </div>
 
               <button onClick={saveSettings} disabled={saving} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-navy px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {saved ? "Saved ✓" : "Save settings"}
+                {saving ? <DocSpinner className="h-4 w-4" /> : <Save className="h-4 w-4" />} {saved ? "Saved ✓" : "Save settings"}
               </button>
               <p className="mt-2 text-[11px] text-muted-foreground">Changes apply to new bookings. Existing bookings are not moved.</p>
             </section>

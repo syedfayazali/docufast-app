@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Loader2, Trash2, Lock, Send } from "lucide-react";
+import { Trash2, Lock, Send } from "lucide-react";
 import { backend } from "@/api/backend";
 import { supabase } from "@/lib/supabase";
 import { pushNotify } from "@/lib/push";
+import { DocSpinner } from "@/components/loaders";
 
 const field = "w-full rounded-xl border border-border bg-white px-3 py-2 text-sm outline-none focus:border-gold";
 const stamp = (d) => new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
@@ -89,7 +90,7 @@ export default function UpdateComposer({ application }) {
       {err && <p className="rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-700">{err}</p>}
       {msg && <p className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-700">{msg}</p>}
       <button onClick={post} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-50">
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {f.is_private ? "Save private note" : "Post update"}
+        {busy ? <DocSpinner className="h-4 w-4" /> : <Send className="h-4 w-4" />} {f.is_private ? "Save private note" : "Post update"}
       </button>
 
       {list.length > 0 && (

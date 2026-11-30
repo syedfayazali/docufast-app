@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import AdminLayout from "@/components/AdminLayout";
 import { backend } from "@/api/backend";
-import { Plus, Pencil, Check, Loader2, Trash2, LayoutGrid, X } from "lucide-react";
+import { Plus, Pencil, Check, Trash2, LayoutGrid, X } from "lucide-react";
+import { DocSpinner } from "@/components/loaders";
 
 const empty = {
   name: "", category: "", short_description: "", description: "",
@@ -170,7 +171,7 @@ export default function ServiceEditor() {
 
           <div className="mt-4 flex gap-2">
             <button type="submit" disabled={saving} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy py-2.5 text-sm font-semibold text-white disabled:opacity-60">
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              {saving ? <DocSpinner className="h-4 w-4" /> : <Check className="h-4 w-4" />}
               {editingId ? "Update Service" : "Create Service"}
             </button>
             {editingId && (
@@ -190,7 +191,7 @@ export default function ServiceEditor() {
           <form onSubmit={addCategory} className="flex gap-2">
             <input value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="New category name" className="flex-1 rounded-xl border border-input bg-white px-3 py-2.5 text-sm outline-none focus:border-gold" />
             <button type="submit" disabled={catSaving} className="flex items-center gap-1 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
-              {catSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add
+              {catSaving ? <DocSpinner className="h-4 w-4" /> : <Plus className="h-4 w-4" />} Add
             </button>
           </form>
           <div className="mt-3 flex flex-wrap gap-2">

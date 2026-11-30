@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import { HandoffScreen } from "@/components/loaders";
 import { MAIN_HOST, PAY_HOST, handoffUrl, cameFromMain, clearCameFromMain } from "@/lib/handoff";
 
 /*
@@ -30,12 +31,7 @@ export default function HostGate({ children }) {
   }, [target?.host, pathname, search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (target) {
-    return (
-      <div className="fixed inset-0 flex flex-col items-center justify-center gap-3 bg-white text-sm text-slate-600">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-slate-800" />
-        {target.back ? "Taking you back…" : "Opening secure payment…"}
-      </div>
-    );
+    return <HandoffScreen back={!!target.back} />;
   }
   return children;
 }

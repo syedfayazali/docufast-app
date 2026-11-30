@@ -8,6 +8,7 @@ import EmptyState from "@/components/EmptyState";
 import { useToast } from "@/components/ui/use-toast";
 import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
+import { SkeletonList } from "@/components/loaders";
 
 const filters = ["All", "Draft", "Submitted", "Under Review", "Action Required", "Completed", "Rejected"];
 
@@ -108,7 +109,7 @@ export default function Applications() {
 
         <div className="mt-5 space-y-3">
           {loading ? (
-            <div className="rounded-2xl border border-border bg-white p-4 shadow-card text-sm text-muted-foreground">Loading…</div>
+            <SkeletonList count={3} />
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={FileText}

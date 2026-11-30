@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Copy, Check, ArrowLeft, Phone, Globe, ShieldCheck, Lock, Loader2 } from "lucide-react";
+import { Copy, Check, ArrowLeft, Phone, Globe, ShieldCheck, Lock} from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { QRCodeSVG } from "qrcode.react";
@@ -8,6 +8,7 @@ import PaymentProofForm from "@/components/PaymentProofForm";
 import { backend } from "@/api/backend";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/AuthContext";
+import { DocSpinner, PaymentProcessing } from "@/components/loaders";
 
 const UPI_ID = "paytm.s2sk0dc@pty";
 const PAYEE_NAME = "Mr SYED FAYAZ ALI";
@@ -45,6 +46,7 @@ export default function Pay() {
   const [submitting, setSubmitting] = useState(false);
   const [proofSubmitted, setProofSubmitted] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [payError, setPayError] = useState("");
   const [payNote, setPayNote] = useState("");
   const [showManual, setShowManual] = useState(false);
@@ -120,6 +122,14 @@ export default function Pay() {
 
   // Ask the server to confirm with Razorpay, then refresh. Retries briefly in case the bank is slow.
   const confirmPayment = async (orderId, resp, { quiet = false } = {}) => {
+    if (!quiet) setConfirming(true);
+    try {
+      await confirmPaymentInner(orderId, resp, { quiet });
+    } finally {
+      setConfirming(false);
+    }
+  };
+  const confirmPaymentInner = async (orderId, resp, { quiet = false } = {}) => {
     const body = { order_id: orderId };
     if (resp) {
       body.payment_id = resp.razorpay_payment_id;
@@ -226,6 +236,7 @@ export default function Pay() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
+      <PaymentProcessing open={confirming} />
       <Header title="Pay" />
       <main className="mx-auto max-w-md px-4 pb-24 pt-4">
         <button
@@ -276,7 +287,7 @@ export default function Pay() {
                 >
                   {paying ? (
                     <>
-                      <Loader2 className="h-4 w-4 animate-spin" /> Processing…
+                      <DocSpinner className="h-4 w-4" /> Processing…
                     </>
                   ) : (
                     <>

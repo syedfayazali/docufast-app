@@ -7,6 +7,7 @@ import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
 import { fmtFull } from "@/lib/appointments";
 import PushToggle from "@/components/PushToggle";
+import { SkeletonList, NotificationSkeleton } from "@/components/loaders";
 
 const messageFor = (a) => {
   switch (a.status) {
@@ -85,7 +86,7 @@ export default function Notifications() {
         <PushToggle className="mb-3" />
         <div className="space-y-2">
           {loading ? (
-            <div className="rounded-2xl border border-border bg-white p-4 shadow-card text-sm text-muted-foreground">Loading…</div>
+            <SkeletonList count={4} as={NotificationSkeleton} />
           ) : items.length === 0 ? (
             <EmptyState icon={Bell} title="No notifications" description="Updates about your applications will appear here." />
           ) : (

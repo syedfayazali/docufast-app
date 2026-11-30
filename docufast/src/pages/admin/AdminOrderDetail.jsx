@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { Printer, ArrowLeft, Loader2, ChevronDown } from "lucide-react";
+import { Printer, ArrowLeft, ChevronDown } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
 import StatusBadge, { statusLabel } from "@/components/StatusBadge";
 import UpdateComposer from "@/components/UpdateComposer";
@@ -8,6 +8,7 @@ import DocumentLink from "@/components/DocumentLink";
 import { backend } from "@/api/backend";
 import { pushNotify } from "@/lib/push";
 import { addressLines, formRows, inr, when, methodLabel } from "@/lib/orders";
+import { InlineLoader } from "@/components/loaders";
 
 const STATUSES = ["Submitted", "Under Review", "Action Required", "Approved", "Completed", "Rejected", "Cancelled"];
 
@@ -51,7 +52,7 @@ export default function AdminOrderDetail() {
   };
 
   if (err) return <AdminLayout title="Order"><p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p></AdminLayout>;
-  if (!app) return <AdminLayout title="Order"><div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div></AdminLayout>;
+  if (!app) return <AdminLayout title="Order"><InlineLoader /></AdminLayout>;
 
   const addr = addressLines(app);
   const docs = Object.keys(app.form_data?._doc_paths || {});

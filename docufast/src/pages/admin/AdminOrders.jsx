@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, Package, Loader2 } from "lucide-react";
+import { Search, Package} from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
 import StatusBadge from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
 import { addressLines, inr, when } from "@/lib/orders";
+import { InlineLoader } from "@/components/loaders";
 
 const PAID = (a) => a.status !== "Draft";
 const TABS = [
@@ -60,7 +61,7 @@ export default function AdminOrders() {
 
       <div className="mt-4 space-y-2.5">
         {loading ? (
-          <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+          <InlineLoader />
         ) : list.length === 0 ? (
           <EmptyState icon={Package} title="No orders here" description="Paid applications appear here as orders. Applications not yet paid are under Unpaid." />
         ) : (
