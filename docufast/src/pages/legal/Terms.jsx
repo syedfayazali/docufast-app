@@ -28,6 +28,7 @@ export default function Terms() {
           "We show you the status of your application in your account.",
           "We do not issue any government document ourselves, and we do not control whether, or when, a government authority approves an application.",
           "We do not guarantee approval, specific results or processing times. Timelines shown are estimates set by the relevant authority and can change.",
+          "DocuFast Delivery: we book your document or parcel with India Post (Speed Post or Parcel) on your behalf. You pay India Post's published postage plus a ₹20 DocuFast fee, shown separately. Delivery itself is done by India Post under its own rules and timelines. We are not India Post and do not control transit times. If your item weighs more than you declared, we ask you to pay the difference before sending. Items India Post does not allow will not be booked.",
         ]} />
       </Section>
 

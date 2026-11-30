@@ -45,6 +45,9 @@ import Receipt from '@/pages/Receipt';
 import BookAppointment from '@/pages/BookAppointment';
 import MyAppointments from '@/pages/MyAppointments';
 import AppointmentDetail from '@/pages/AppointmentDetail';
+import SendParcel from '@/pages/SendParcel';
+import Shipments from '@/pages/Shipments';
+import ShipmentDetail from '@/pages/ShipmentDetail';
 
 // Development-only gallery of the loading kit (left out of production builds)
 const LoadingKit = import.meta.env.DEV ? lazy(() => import('@/pages/LoadingKit')) : null;
@@ -57,6 +60,8 @@ import AdminPayments from '@/pages/admin/AdminPayments';
 import AdminAppointments from '@/pages/admin/AdminAppointments';
 import AdminOrders from '@/pages/admin/AdminOrders';
 import AdminOrderDetail from '@/pages/admin/AdminOrderDetail';
+import AdminShipments from '@/pages/admin/AdminShipments';
+import AdminShipmentDetail from '@/pages/admin/AdminShipmentDetail';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -111,6 +116,9 @@ const AuthenticatedApp = () => {
         <Route path="/appointment/:id" element={<AppointmentDetail />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/send" element={<SendParcel />} />
+        <Route path="/shipments" element={<Shipments />} />
+        <Route path="/shipments/:id" element={<ShipmentDetail />} />
         <Route element={<AdminRoute />}>
           <Route path="/admin-dashboard" element={<AdminDashboard />} />
           <Route path="/admin-applications" element={<Navigate to="/admin-orders" replace />} />
@@ -120,6 +128,8 @@ const AuthenticatedApp = () => {
           <Route path="/admin-appointments" element={<AdminAppointments />} />
           <Route path="/admin-orders" element={<AdminOrders />} />
           <Route path="/admin-orders/:id" element={<AdminOrderDetail />} />
+          <Route path="/admin-shipments" element={<AdminShipments />} />
+          <Route path="/admin-shipments/:id" element={<AdminShipmentDetail />} />
         </Route>
       </Route>
 

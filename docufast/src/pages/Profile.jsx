@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { User, Pencil, FileText, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar } from "lucide-react";
+import { User, Pencil, FileText, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar, Truck } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import MembershipCard from "@/components/MembershipCard";
@@ -28,6 +28,7 @@ import { DocSpinner } from "@/components/loaders";
 const menu = [
   { label: "My Applications", icon: FileText, to: "/applications" },
   { label: "My Appointments", icon: Calendar, to: "/my-appointments" },
+  { label: "My Shipments", icon: Truck, to: "/shipments" },
   { label: "Payment History", icon: CreditCard, to: "/payments" },
   { label: "Notifications", icon: Bell, to: "/notifications" },
   { label: "Help & Support", icon: Headphones, to: "/help" },

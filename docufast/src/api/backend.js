@@ -23,6 +23,9 @@ const TABLES = {
   Appointment: 'appointments',
   AppointmentSettings: 'appointment_settings',
   ApplicationUpdate: 'application_updates',
+  Shipment: 'shipments',
+  ShipmentEvent: 'shipment_events',
+  PostalRate: 'postal_rates',
 };
 
 // Columns the database owns; never sent back on update/create.

@@ -1,7 +1,7 @@
 import { catLabel } from "@/lib/labels";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Search, ShieldCheck, Activity, Headphones, ChevronRight, FileText, Plane, ScrollText, Award, Users, Calendar } from "lucide-react";
+import { Search, ShieldCheck, Activity, Headphones, ChevronRight, FileText, Plane, ScrollText, Award, Users, Calendar, Truck } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
@@ -130,6 +130,21 @@ export default function Home() {
           <p className="mt-2 text-[11px] text-white/60">
             Independent private document-help service. Not a government website and not connected with any government body.
           </p>
+        </div>
+
+        {/* DocuFast Delivery */}
+        <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-white shadow-card">
+          <div className="flex items-center gap-3 p-4">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><Truck className="h-5 w-5" /></div>
+            <div className="min-w-0">
+              <p className="font-heading text-sm font-bold text-foreground">DocuFast Delivery</p>
+              <p className="text-xs text-muted-foreground">Send documents and parcels anywhere in India. Book and pay online.</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 border-t border-border text-sm font-semibold">
+            <Link to="/send" className="py-3 text-center text-navy">Send a parcel</Link>
+            <Link to="/shipments" className="border-l border-border py-3 text-center text-gold">Track</Link>
+          </div>
         </div>
 
         {/* Categories */}
