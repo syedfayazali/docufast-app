@@ -72,6 +72,10 @@ export default function MyPrints() {
                     {o.delivery ? <Truck className="h-3.5 w-3.5" /> : null}Track order <ExternalLink className="h-3.5 w-3.5" />
                   </span>
                 </div>
+                {o.status === "printed" && !o.reviewed && (
+                  <span onClick={(e) => { e.preventDefault(); window.open(statusUrl(o.files[0].code) + "#review", "_blank", "noopener"); }}
+                    className="mt-2 flex h-9 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800">★ Rate {o.shop}</span>
+                )}
                 {o.status === "printed" && !o.delivery && (
                   <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-[11.5px] text-emerald-900">Show code{o.files.length > 1 ? "s" : ""} <b>{o.files.map((f) => f.code).join(", ")}</b> at the counter to collect.</p>
                 )}
