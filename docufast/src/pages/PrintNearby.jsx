@@ -43,7 +43,7 @@ export function ShopRow({ s }) {
       </Link>
       {s.canPrint ? (
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <a href={printUrl(s.slug)} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-navy text-sm font-semibold text-white"><Printer className="h-4 w-4" />Print here</a>
+          <a href={printUrl(s.slug)} target="_blank" rel="noopener" className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-navy text-sm font-semibold text-white"><Printer className="h-4 w-4" />Print here</a>
           <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy"><Navigation className="h-4 w-4" />Directions</a>
         </div>
       ) : (

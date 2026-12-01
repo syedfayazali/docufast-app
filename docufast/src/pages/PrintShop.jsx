@@ -45,7 +45,7 @@ export default function PrintShop() {
             {s.verified && <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800"><BadgeCheck className="h-3.5 w-3.5" />Verified by DocuFast</span>}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <a href={s.canPrint ? printUrl(s.slug) : undefined} aria-disabled={!s.canPrint}
+            <a href={s.canPrint ? printUrl(s.slug) : undefined} target="_blank" rel="noopener" aria-disabled={!s.canPrint}
               className={`flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-bold ${s.canPrint ? "bg-gold text-navy" : "pointer-events-none bg-secondary text-muted-foreground"}`}><Printer className="h-4 w-4" />Print here</a>
             <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy"><Navigation className="h-4 w-4" />Directions</a>
           </div>
