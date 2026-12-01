@@ -1,0 +1,102 @@
+import React, { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { BadgeCheck, MapPin, Navigation, Phone, Printer, Star, Truck } from "lucide-react";
+import Header from "@/components/Header";
+import BottomNav from "@/components/BottomNav";
+import { ErrorState, DetailSkeleton } from "@/components/loaders";
+import { getShop, printUrl, directionsUrl, perPage, hoursText } from "@/lib/printShops";
+
+const day = (d) => {
+  const n = Math.round((Date.now() - new Date(d)) / 86400000);
+  return n <= 0 ? "Today" : n === 1 ? "Yesterday" : n < 7 ? `${n} days ago` : n < 30 ? `${Math.round(n / 7)} week${n < 14 ? "" : "s"} ago` : new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+};
+const initials = (n) => n.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+
+export default function PrintShop() {
+  const { slug } = useParams();
+  const [s, setS] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const load = () => getShop(slug).then((j) => { setS(j.shop); setFailed(false); }).catch(() => setFailed(true));
+  useEffect(() => { load(); }, [slug]);
+
+  if (failed) return <div className="min-h-screen bg-secondary/40"><Header title="Shop details" /><main className="mx-auto max-w-xl px-4 pt-4"><ErrorState title="Shop not found" description="It may no longer be listed." onRetry={load} /></main><BottomNav /></div>;
+  if (!s) return <div className="min-h-screen bg-secondary/40"><Header title="Shop details" /><main className="mx-auto max-w-xl px-4 pt-4"><DetailSkeleton /></main><BottomNav /></div>;
+
+  const total = s.breakdown.reduce((a, b) => a + b.count, 0) || 1;
+  const priceRows = [
+    ["Black & white", s.prices.bw],
+    ["Colour", s.prices.color],
+    s.prices.duplexBw && ["B&W double-sided", s.prices.duplexBw],
+    s.prices.duplexColor && ["Colour double-sided", s.prices.duplexColor],
+  ].filter(Boolean);
+
+  return (
+    <div className="min-h-screen bg-secondary/40">
+      <Header title="Shop details" />
+      <main className="mx-auto max-w-xl space-y-3 px-4 pb-28 pt-4">
+        <section className="rounded-2xl border border-border bg-white p-4 shadow-card">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-gold">Partnered shop</p>
+          <h1 className="mt-0.5 font-heading text-xl font-extrabold text-navy">{s.name}</h1>
+          <p className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{[s.address || s.area, s.city].filter(Boolean).join(", ")}{s.hours ? ` · ${hoursText(s)}` : ""}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.canPrint ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${s.canPrint ? "bg-emerald-500" : "bg-slate-400"}`} />{s.canPrint ? "Online now" : s.openNow === false ? "Closed" : "Printer offline"}
+            </span>
+            {s.verified && <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800"><BadgeCheck className="h-3.5 w-3.5" />Verified by DocuFast</span>}
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <a href={s.canPrint ? printUrl(s.slug) : undefined} aria-disabled={!s.canPrint}
+              className={`flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-bold ${s.canPrint ? "bg-gold text-navy" : "pointer-events-none bg-secondary text-muted-foreground"}`}><Printer className="h-4 w-4" />Print here</a>
+            <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy"><Navigation className="h-4 w-4" />Directions</a>
+          </div>
+          {s.phone && <a href={`tel:${s.phone}`} className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-gold"><Phone className="h-3.5 w-3.5" />Call the shop</a>}
+          <p className="mt-3 flex items-start gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-[11.5px] text-amber-900"><Truck className="mt-0.5 h-3.5 w-3.5 shrink-0" />After you pay, you can choose home delivery by a DocuFast executive (Mahabubnagar town).</p>
+        </section>
+
+        <section className="rounded-2xl border border-border bg-white p-4 shadow-card">
+          <h2 className="mb-2 font-heading text-sm font-bold">Prices</h2>
+          {priceRows.map(([k, v]) => (
+            <div key={k} className="flex justify-between border-b border-border py-2 text-sm last:border-0"><span className="text-muted-foreground">{k}</span><span className="font-semibold">{perPage(v)} per page</span></div>
+          ))}
+        </section>
+
+        <section className="rounded-2xl border border-border bg-white p-4 shadow-card">
+          {s.reviews ? (
+            <>
+              <div className="flex items-center gap-4">
+                <div className="text-center">
+                  <p className="font-heading text-3xl font-extrabold text-navy">{s.rating}</p>
+                  <p className="flex justify-center">{[1, 2, 3, 4, 5].map((i) => <Star key={i} className={`h-3.5 w-3.5 ${i <= Math.round(s.rating) ? "fill-amber-400 text-amber-400" : "text-slate-300"}`} />)}</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">{s.reviews} reviews, all from paid orders</p>
+                </div>
+                <div className="flex-1 space-y-1">
+                  {s.breakdown.map((b) => (
+                    <div key={b.stars} className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                      <span className="w-2">{b.stars}</span>
+                      <span className="h-1.5 flex-1 rounded-full bg-secondary"><span className="block h-full rounded-full bg-amber-400" style={{ width: `${(b.count / total) * 100}%` }} /></span>
+                      <span className="w-8 text-right">{Math.round((b.count / total) * 100)}%</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <h3 className="mb-1 mt-4 text-sm font-bold">Recent reviews</h3>
+              {s.recent.filter((r) => r.body).slice(0, 10).map((r, i) => (
+                <div key={i} className="border-t border-border py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-navy/10 text-xs font-bold text-navy">{initials(r.name)}</span>
+                    <div className="flex-1"><p className="text-sm font-semibold">{r.name}</p><p className="text-[11px] text-muted-foreground">{day(r.at)} · Verified print</p></div>
+                    <span className="flex">{[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`h-3 w-3 ${n <= r.rating ? "fill-amber-400 text-amber-400" : "text-slate-300"}`} />)}</span>
+                  </div>
+                  <p className="mt-1.5 text-sm">{r.body}</p>
+                  {r.reply && <p className="mt-1.5 rounded-lg bg-secondary px-3 py-2 text-xs"><b>Shop replied:</b> {r.reply}</p>}
+                </div>
+              ))}
+            </>
+          ) : <p className="text-sm text-muted-foreground">No reviews yet.</p>}
+          <p className="mt-2 text-[11px] text-muted-foreground">Only customers who paid for a print through DocuFast can leave a review. The shop can reply but cannot remove it.</p>
+        </section>
+      </main>
+      <BottomNav />
+    </div>
+  );
+}

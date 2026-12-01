@@ -1,7 +1,7 @@
 import { catLabel } from "@/lib/labels";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Search, ShieldCheck, Activity, Headphones, ChevronRight, FileText, Plane, ScrollText, Award, Users, Calendar, Truck } from "lucide-react";
+import { Search, ShieldCheck, Activity, Headphones, ChevronRight, FileText, Plane, ScrollText, Award, Users, Calendar, Truck, Printer } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
@@ -146,6 +146,16 @@ export default function Home() {
             <Link to="/shipments" className="border-l border-border py-3 text-center text-gold">Track</Link>
           </div>
         </div>
+
+        {/* Print near you */}
+        <Link to="/print" className="mt-3 flex items-center gap-3 rounded-2xl border border-border bg-white p-4 shadow-card">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><Printer className="h-5 w-5" /></div>
+          <div className="min-w-0 flex-1">
+            <p className="font-heading text-sm font-bold text-foreground">Print near you <span className="ml-1 rounded bg-gold px-1.5 py-0.5 align-middle text-[10px] font-bold text-navy">NEW</span></p>
+            <p className="text-xs text-muted-foreground">Partnered shops around you. Upload, pay, collect or get it delivered.</p>
+          </div>
+          <ChevronRight className="h-5 w-5 text-muted-foreground" />
+        </Link>
 
         {/* Categories */}
         <h2 className="mt-6 px-1 font-heading text-base font-bold text-foreground">Service Categories</h2>

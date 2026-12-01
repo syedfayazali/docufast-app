@@ -1,0 +1,102 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { BadgeCheck, LocateFixed, MapPin, Navigation, Printer, Star } from "lucide-react";
+import Header from "@/components/Header";
+import BottomNav from "@/components/BottomNav";
+import EmptyState from "@/components/EmptyState";
+import { ErrorState, SkeletonList, ListRowSkeleton } from "@/components/loaders";
+import { listShops, myLocation, printUrl, directionsUrl, perPage, km, hoursText } from "@/lib/printShops";
+
+const FILTERS = [
+  ["open", "Open now", (s) => s.openNow !== false],
+  ["verified", "Verified", (s) => s.verified],
+  ["rated", "4.0 and up", (s) => (s.rating || 0) >= 4],
+];
+
+export function Stars({ size = "h-3.5 w-3.5" }) {
+  return <Star className={`${size} fill-amber-400 text-amber-400`} aria-hidden="true" />;
+}
+
+export function ShopRow({ s }) {
+  return (
+    <div className={`rounded-2xl border bg-white p-4 shadow-card ${s.canPrint ? "border-border" : "border-border opacity-70"}`}>
+      <Link to={`/print/${s.slug}`} className="block">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate font-heading text-[15px] font-bold text-foreground">{s.name}</p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+              {s.km != null && <span>{km(s.km)}</span>}
+              {s.km != null && s.reviews > 0 && <span>·</span>}
+              {s.reviews > 0 && <span className="inline-flex items-center gap-0.5"><Stars />{s.rating} ({s.reviews} reviews)</span>}
+            </p>
+          </div>
+          {s.verified && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800"><BadgeCheck className="h-3.5 w-3.5" />Verified</span>}
+        </div>
+        <p className="mt-2 flex items-center gap-1.5 text-xs">
+          <span className={`h-2 w-2 rounded-full ${s.canPrint ? "bg-emerald-500" : "bg-slate-400"}`} />
+          <span className={s.canPrint ? "font-semibold text-emerald-700" : "font-semibold text-slate-500"}>
+            {s.canPrint ? "Online now" : s.openNow === false ? "Closed" : "Printer offline"}
+          </span>
+          {s.hours && <span className="text-muted-foreground">· {hoursText(s)}</span>}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">B&amp;W {perPage(s.prices.bw)} · Colour {perPage(s.prices.color)} per page</p>
+      </Link>
+      {s.canPrint ? (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <a href={printUrl(s.slug)} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-navy text-sm font-semibold text-white"><Printer className="h-4 w-4" />Print here</a>
+          <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy"><Navigation className="h-4 w-4" />Directions</a>
+        </div>
+      ) : (
+        <p className="mt-2 text-xs text-muted-foreground">Not taking orders right now. Try the shops above.</p>
+      )}
+    </div>
+  );
+}
+
+export default function PrintNearby() {
+  const [shops, setShops] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [pos, setPos] = useState(null);
+  const [locating, setLocating] = useState(true);
+  const [on, setOn] = useState({});
+
+  const load = async (p) => {
+    setFailed(false);
+    try { setShops(await listShops(p)); } catch { setFailed(true); }
+  };
+  useEffect(() => {
+    myLocation().then((p) => { setPos(p); setLocating(false); load(p); });
+  }, []);
+
+  const list = useMemo(() => (shops || []).filter((s) => FILTERS.every(([k, , f]) => !on[k] || f(s))), [shops, on]);
+
+  return (
+    <div className="min-h-screen bg-secondary/40">
+      <Header title="Print near you" />
+      <main className="mx-auto max-w-xl space-y-3 px-4 pb-28 pt-4">
+        <div className="flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2.5 text-sm shadow-card">
+          {pos ? <LocateFixed className="h-4 w-4 text-gold" /> : <MapPin className="h-4 w-4 text-muted-foreground" />}
+          <span className="flex-1 text-muted-foreground">{locating ? "Finding shops around you…" : pos ? "Using your location" : "Location off. Showing all shops."}</span>
+          {!pos && !locating && <button onClick={() => { setLocating(true); myLocation().then((p) => { setPos(p); setLocating(false); load(p); }); }} className="text-xs font-semibold text-gold">Use location</button>}
+        </div>
+
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {FILTERS.map(([k, label]) => (
+            <button key={k} onClick={() => setOn((o) => ({ ...o, [k]: !o[k] }))}
+              className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold ${on[k] ? "bg-navy text-white" : "border border-border bg-white text-muted-foreground"}`}>{label}</button>
+          ))}
+        </div>
+
+        {failed ? <ErrorState title="Couldn't load shops" description="Check your internet and try again." onRetry={() => load(pos)} />
+          : shops === null ? <SkeletonList count={3} as={ListRowSkeleton} />
+          : list.length === 0 ? <EmptyState icon={Printer} title="No shops match" description="Try removing a filter." />
+          : list.map((s) => <ShopRow key={s.slug} s={s} />)}
+
+        <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
+          Shops that can print right now come first, then the nearest. Shops cannot pay to move up. Print money goes to the shop; DocuFast handles the online order.
+        </p>
+      </main>
+      <BottomNav />
+    </div>
+  );
+}
