@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { BadgeCheck, MapPin, Navigation, Phone, Printer, Star, Truck } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { ErrorState, DetailSkeleton } from "@/components/loaders";
-import { getShop, printUrl, directionsUrl, perPage, hoursText, getPrintRef, photoUrl } from "@/lib/printShops";
-import { useAuth } from "@/lib/AuthContext";
+import { getShop, cachedShop, directionsUrl, perPage, hoursText, photoUrl } from "@/lib/printShops";
 
 const day = (d) => {
   const n = Math.round((Date.now() - new Date(d)) / 86400000);
@@ -15,18 +14,17 @@ const initials = (n) => n.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toU
 
 export default function PrintShop() {
   const { slug } = useParams();
-  const [s, setS] = useState(null);
+  const { state } = useLocation();
+  // Paint at once from the list we came from (or the session cache); the full page (reviews) fills in after.
+  const [s, setS] = useState(() => cachedShop(slug) || state?.shop || null);
   const [failed, setFailed] = useState(false);
-  const { user } = useAuth();
-  const [printRef, setPrintRef] = useState(null);
-  useEffect(() => { if (user) getPrintRef().then(setPrintRef); }, [user]);
-  const load = () => getShop(slug).then((j) => { setS(j.shop); setFailed(false); }).catch(() => setFailed(true));
+  const load = () => getShop(slug).then((j) => { setS(j.shop); setFailed(false); }).catch(() => { if (!cachedShop(slug)) setFailed(true); });
   useEffect(() => { load(); }, [slug]);
 
   if (failed) return <div className="min-h-screen bg-secondary/40"><Header title="Shop details" /><main className="mx-auto max-w-xl px-4 pt-4"><ErrorState title="Shop not found" description="It may no longer be listed." onRetry={load} /></main><BottomNav /></div>;
   if (!s) return <div className="min-h-screen bg-secondary/40"><Header title="Shop details" /><main className="mx-auto max-w-xl px-4 pt-4"><DetailSkeleton /></main><BottomNav /></div>;
 
-  const total = s.breakdown.reduce((a, b) => a + b.count, 0) || 1;
+  const total = (s.breakdown || []).reduce((a, b) => a + b.count, 0) || 1;
   const priceRows = [
     ["Black & white", s.prices.bw],
     ["Colour", s.prices.color],
@@ -41,8 +39,8 @@ export default function PrintShop() {
         {s.photos?.length > 0 && (
           <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4">
             {s.photos.map((u, i) => (
-              <img key={u} src={photoUrl(u)} alt={`${s.name} photo ${i + 1}`} loading={i ? "lazy" : "eager"}
-                className={`h-48 shrink-0 snap-center rounded-2xl border border-border object-cover ${s.photos.length === 1 ? "w-full" : "w-[85%]"}`} />
+              <img key={u} src={photoUrl(u, 800)} alt={`${s.name} photo ${i + 1}`} loading={i ? "lazy" : "eager"} decoding="async"
+                className={`h-48 shrink-0 bg-secondary snap-center rounded-2xl border border-border object-cover ${s.photos.length === 1 ? "w-full" : "w-[85%]"}`} />
             ))}
           </div>
         )}
@@ -57,8 +55,8 @@ export default function PrintShop() {
             {s.verified && <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800"><BadgeCheck className="h-3.5 w-3.5" />Verified by DocuFast</span>}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <a href={s.canPrint ? printUrl(s.slug, printRef) : undefined} target="_blank" rel="noopener" aria-disabled={!s.canPrint}
-              className={`flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-bold ${s.canPrint ? "bg-gold text-navy" : "pointer-events-none bg-secondary text-muted-foreground"}`}><Printer className="h-4 w-4" />Print here</a>
+            <Link to={s.canPrint ? `/print/${s.slug}/order` : "#"} aria-disabled={!s.canPrint} onClick={(e) => { if (!s.canPrint) e.preventDefault(); }}
+              className={`flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-bold ${s.canPrint ? "bg-gold text-navy" : "pointer-events-none bg-secondary text-muted-foreground"}`}><Printer className="h-4 w-4" />Print here</Link>
             <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy"><Navigation className="h-4 w-4" />Directions</a>
           </div>
           {s.phone && <a href={`tel:${s.phone}`} className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-gold"><Phone className="h-3.5 w-3.5" />Call the shop</a>}
@@ -82,7 +80,7 @@ export default function PrintShop() {
                   <p className="mt-0.5 text-[11px] text-muted-foreground">{s.reviews} reviews, all from paid orders</p>
                 </div>
                 <div className="flex-1 space-y-1">
-                  {s.breakdown.map((b) => (
+                  {(s.breakdown || []).map((b) => (
                     <div key={b.stars} className="flex items-center gap-2 text-[11px] text-muted-foreground">
                       <span className="w-2">{b.stars}</span>
                       <span className="h-1.5 flex-1 rounded-full bg-secondary"><span className="block h-full rounded-full bg-amber-400" style={{ width: `${(b.count / total) * 100}%` }} /></span>
@@ -92,7 +90,8 @@ export default function PrintShop() {
                 </div>
               </div>
               <h3 className="mb-1 mt-4 text-sm font-bold">Recent reviews</h3>
-              {s.recent.filter((r) => r.body).slice(0, 10).map((r, i) => (
+              {!s.recent && [0, 1].map((i) => <div key={i} className="border-t border-border py-3"><div className="h-8 w-2/3 animate-pulse rounded-lg bg-secondary" /><div className="mt-2 h-3 w-full animate-pulse rounded bg-secondary" /></div>)}
+              {(s.recent || []).filter((r) => r.body).slice(0, 10).map((r, i) => (
                 <div key={i} className="border-t border-border py-3">
                   <div className="flex items-center gap-2">
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-navy/10 text-xs font-bold text-navy">{initials(r.name)}</span>

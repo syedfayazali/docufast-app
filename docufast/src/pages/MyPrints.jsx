@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { ExternalLink, Printer, Truck } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ChevronRight, Printer, Truck } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import EmptyState from "@/components/EmptyState";
 import { ErrorState, SkeletonList, ListRowSkeleton } from "@/components/loaders";
-import { getPrintRef, listMyPrints, statusUrl } from "@/lib/printShops";
+import { getPrintRef, listMyPrints } from "@/lib/printShops";
 
 const STATUS = {
   unpaid: ["Not paid", "bg-slate-100 text-slate-600"],
@@ -25,9 +25,10 @@ const inr = (p) => `₹${(p / 100).toLocaleString("en-IN", { maximumFractionDigi
 const when = (d) => new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export function PrintCard({ o, badge = null }) {
+  const navigate = useNavigate();
             const [label, cls] = o.delivery && DELIVERY[o.delivery] ? [DELIVERY[o.delivery], o.delivery === "delivered" ? "bg-emerald-50 text-emerald-700" : "bg-sky-50 text-sky-800"] : STATUS[o.status] || STATUS.printing;
   return (
-              <a href={statusUrl(o.code)} target="_blank" rel="noopener" className="block rounded-2xl border border-border bg-white p-4 shadow-card">
+              <Link to={`/print/track/${encodeURIComponent(o.code)}`} className="block rounded-2xl border border-border bg-white p-4 shadow-card">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">{badge}
                     <p className="font-mono text-lg font-bold tracking-wider text-navy">{o.files.map((f) => f.code).join(", ")}</p>
@@ -43,17 +44,17 @@ export function PrintCard({ o, badge = null }) {
                 <div className="mt-2 flex items-center justify-between text-xs">
                   <span className="font-semibold">{inr(o.amount)}</span>
                   <span className="inline-flex items-center gap-1 font-semibold text-gold">
-                    {o.delivery ? <Truck className="h-3.5 w-3.5" /> : null}Track order <ExternalLink className="h-3.5 w-3.5" />
+                    {o.delivery ? <Truck className="h-3.5 w-3.5" /> : null}Track order <ChevronRight className="h-3.5 w-3.5" />
                   </span>
                 </div>
                 {["printed", "collected"].includes(o.status) && !o.reviewed && (
-                  <span onClick={(e) => { e.preventDefault(); window.open(statusUrl(o.files[0].code) + "#review", "_blank", "noopener"); }}
+                  <span onClick={(e) => { e.preventDefault(); navigate(`/print/track/${encodeURIComponent(o.files[0].code)}#review`); }}
                     className="mt-2 flex h-9 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800">★ Rate {o.shop}</span>
                 )}
                 {o.status === "printed" && !o.delivery && (
                   <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-[11.5px] text-emerald-900">Show code{o.files.length > 1 ? "s" : ""} <b>{o.files.map((f) => f.code).join(", ")}</b> at the counter to collect.</p>
                 )}
-              </a>
+              </Link>
             );
 }
 

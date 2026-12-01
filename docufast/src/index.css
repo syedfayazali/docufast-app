@@ -97,61 +97,100 @@
   }
 }
 
-/* Dark mode adapts the navy/gold theme automatically on devices using dark color scheme */
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    --background: 222 30% 10%;
-    --foreground: 210 30% 96%;
-    --card: 222 28% 13%;
-    --card-foreground: 210 30% 96%;
-    --popover: 222 28% 13%;
-    --popover-foreground: 210 30% 96%;
-    --primary: 223 60% 35%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 222 24% 18%;
-    --secondary-foreground: 210 30% 96%;
-    --muted: 222 22% 16%;
-    --muted-foreground: 222 15% 66%;
-    --accent: 39 100% 50%;
-    --accent-foreground: 222 30% 10%;
-    --destructive: 0 62% 45%;
-    --destructive-foreground: 0 0% 96%;
-    --border: 222 20% 22%;
-    --input: 222 20% 22%;
-    --ring: 39 100% 50%;
-    --sidebar-background: 222 40% 9%;
-    --sidebar-foreground: 210 30% 90%;
-    --sidebar-border: 222 30% 20%;
-  }
-
-  /* Dark-mode readability: remap hardcoded white surfaces and navy text so they stay visible */
-  :root:not(.light) .bg-white {
-    background-color: hsl(var(--card)) !important;
-  }
-  :root:not(.light) .text-navy {
-    color: hsl(215 60% 62%) !important;
-  }
-
-  /* Elements marked .keep-light (e.g. the membership card) look the same in dark mode as in light mode. */
-  :root:not(.light) .keep-light {
-    --background: 0 0% 100%;
-    --foreground: 223 30% 12%;
-    --card: 0 0% 100%;
-    --secondary: 222 30% 96%;
-    --muted-foreground: 223 12% 45%;
-    --border: 222 20% 90%;
-    --input: 222 20% 90%;
-  }
-  :root:not(.light) .keep-light .text-navy,
-  :root:not(.light) .keep-light.text-navy {
-    color: hsl(223 77% 17%) !important;
-  }
-  /* The global dark rule above turns every .bg-white dark; inside .keep-light white must stay white. */
-  :root:not(.light) .keep-light.bg-white,
-  :root:not(.light) .keep-light .bg-white {
-    background-color: #ffffff !important;
-  }
-  :root:not(.light) .keep-light {
-    color: hsl(223 30% 12%);
-  }
+/* Dark mode: off by default; on only when the customer picks it with the switch in the header
+   (saved on the phone, see src/lib/theme.js). */
+:root.dark {
+  --background: 222 30% 10%;
+  --foreground: 210 30% 96%;
+  --card: 222 28% 13%;
+  --card-foreground: 210 30% 96%;
+  --popover: 222 28% 13%;
+  --popover-foreground: 210 30% 96%;
+  --primary: 223 60% 35%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 222 24% 18%;
+  --secondary-foreground: 210 30% 96%;
+  --muted: 222 22% 16%;
+  --muted-foreground: 222 15% 66%;
+  --accent: 39 100% 50%;
+  --accent-foreground: 222 30% 10%;
+  --destructive: 0 62% 45%;
+  --destructive-foreground: 0 0% 96%;
+  --border: 222 20% 22%;
+  --input: 222 20% 22%;
+  --ring: 39 100% 50%;
+  --sidebar-background: 222 40% 9%;
+  --sidebar-foreground: 210 30% 90%;
+  --sidebar-border: 222 30% 20%;
 }
+
+/* Dark-mode readability: remap hardcoded white surfaces and navy text so they stay visible */
+:root.dark .bg-white {
+  background-color: hsl(var(--card)) !important;
+}
+:root.dark .text-navy {
+  color: hsl(215 60% 62%) !important;
+}
+
+/* Elements marked .keep-light (e.g. the membership card) look the same in dark mode as in light mode. */
+:root.dark .keep-light {
+  --background: 0 0% 100%;
+  --foreground: 223 30% 12%;
+  --card: 0 0% 100%;
+  --secondary: 222 30% 96%;
+  --muted-foreground: 223 12% 45%;
+  --border: 222 20% 90%;
+  --input: 222 20% 90%;
+}
+:root.dark .keep-light .text-navy,
+:root.dark .keep-light.text-navy {
+  color: hsl(223 77% 17%) !important;
+}
+/* The global dark rule above turns every .bg-white dark; inside .keep-light white must stay white. */
+:root.dark .keep-light.bg-white,
+:root.dark .keep-light .bg-white {
+  background-color: #ffffff !important;
+}
+:root.dark .keep-light {
+  color: hsl(223 30% 12%);
+}
+
+/* Hard-coded tinted badges and notes: keep their meaning, darken their surfaces. */
+:root.dark .bg-red-50, :root.dark .bg-red-100 { background-color: hsl(0 45% 18%) !important; }
+:root.dark .bg-amber-50, :root.dark .bg-amber-100, :root.dark .bg-yellow-50, :root.dark .bg-orange-50, :root.dark .bg-orange-100 { background-color: hsl(36 45% 16%) !important; }
+:root.dark .bg-amber-50\/40, :root.dark .bg-amber-50\/50 { background-color: hsl(36 45% 16% / .6) !important; }
+:root.dark .bg-emerald-50, :root.dark .bg-emerald-100, :root.dark .bg-green-50 { background-color: hsl(152 40% 15%) !important; }
+:root.dark .bg-blue-50, :root.dark .bg-sky-50, :root.dark .bg-sky-100, :root.dark .bg-cyan-50, :root.dark .bg-indigo-50, :root.dark .bg-violet-50 { background-color: hsl(215 40% 18%) !important; }
+:root.dark .bg-slate-50, :root.dark .bg-slate-100, :root.dark .bg-slate-200 { background-color: hsl(var(--secondary)) !important; }
+:root.dark .text-red-500, :root.dark .text-red-600, :root.dark .text-red-700, :root.dark .text-red-800 { color: hsl(0 85% 72%) !important; }
+:root.dark .text-amber-600, :root.dark .text-amber-700, :root.dark .text-amber-800, :root.dark .text-amber-900, :root.dark .text-orange-600, :root.dark .text-orange-700 { color: hsl(38 95% 65%) !important; }
+:root.dark .text-emerald-600, :root.dark .text-emerald-700, :root.dark .text-emerald-800, :root.dark .text-emerald-900 { color: hsl(152 55% 60%) !important; }
+:root.dark .text-blue-700, :root.dark .text-blue-800, :root.dark .text-sky-700, :root.dark .text-sky-800, :root.dark .text-indigo-700, :root.dark .text-violet-700, :root.dark .text-cyan-700 { color: hsl(205 85% 72%) !important; }
+:root.dark .text-slate-700, :root.dark .text-slate-800, :root.dark .text-slate-900 { color: hsl(var(--foreground)) !important; }
+:root.dark .text-slate-500, :root.dark .text-slate-600 { color: hsl(var(--muted-foreground)) !important; }
+:root.dark .border-red-200, :root.dark .border-amber-200, :root.dark .border-emerald-200, :root.dark .border-slate-100, :root.dark .border-slate-200, :root.dark .border-slate-300 { border-color: hsl(var(--border)) !important; }
+:root.dark { color-scheme: dark; }
+/* Smooth switch between themes */
+:root.theme-anim, :root.theme-anim * { transition: background-color .35s ease, color .35s ease, border-color .35s ease !important; }
+
+
+/* ---- header day/night switch ---- */
+.df-theme-switch .df-sky { background: linear-gradient(180deg, #5BB6F2, #9AD6FF); box-shadow: inset 0 1px 3px rgba(0,0,0,.25); transition: background .45s ease; }
+.df-theme-switch[data-dark="1"] .df-sky { background: linear-gradient(180deg, #0B1530, #23305C); }
+.df-theme-switch .df-knob { left: 4px; background: radial-gradient(circle at 35% 35%, #FFE58A, #FFB800); box-shadow: 0 0 0 3px rgba(255,214,90,.35), 0 0 12px rgba(255,190,0,.7); transition: left .45s cubic-bezier(.6,-0.25,.3,1.3), background .45s ease, box-shadow .45s ease, transform .45s ease; }
+.df-theme-switch[data-dark="1"] .df-knob { left: 30px; transform: rotate(-200deg); background: radial-gradient(circle at 35% 35%, #F4F6FB, #C9D1E4); box-shadow: 0 0 0 3px rgba(255,255,255,.08), 0 0 10px rgba(200,215,255,.45); }
+.df-theme-switch .df-crater { background: rgba(120,132,160,.45); opacity: 0; transition: opacity .3s ease .15s; }
+.df-theme-switch[data-dark="1"] .df-crater { opacity: 1; }
+.df-theme-switch .df-cloud { transition: transform .45s ease, opacity .35s ease; }
+.df-theme-switch[data-dark="1"] .df-cloud { transform: translateY(14px); opacity: 0; }
+.df-theme-switch .df-star { opacity: 0; transform: scale(.3); transition: opacity .35s ease, transform .35s ease; }
+.df-theme-switch[data-dark="1"] .df-star { opacity: 1; transform: scale(1); animation: dfTwinkle 2.2s ease-in-out infinite; }
+.df-theme-switch:active .df-knob { width: 28px; }
+@keyframes dfTwinkle { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .df-theme-switch * { transition: none !important; animation: none !important; } }
+
+/* ---- in-app print page: printer with a sheet sliding out while the shop page loads ---- */
+.df-print-loader { position: relative; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 24px; background: hsl(var(--card)); box-shadow: 0 6px 24px rgba(10,29,77,.12); }
+.df-print-loader-sheet { position: absolute; left: 31px; top: 52px; width: 22px; height: 16px; border-radius: 2px; background: #fff; border: 1.5px solid #C9CEDB; animation: dfSheetOut 1.4s ease-in-out infinite; }
+@keyframes dfSheetOut { 0% { transform: translateY(-10px); opacity: 0; } 30% { opacity: 1; } 80% { transform: translateY(8px); opacity: 1; } 100% { transform: translateY(8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .df-print-loader-sheet { animation: none; } }

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bell, Search as SearchIcon, User, X } from "lucide-react";
 import Logo from "@/components/Logo";
+import ThemeToggle from "@/components/ThemeToggle";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -16,6 +17,7 @@ export default function Header({ title, showSearch = false, onSearch, searchValu
           <Logo variant="light" />
         </button>
         <div className="flex items-center gap-1">
+          <ThemeToggle />
           <button
             onClick={() => navigate("/notifications")}
             className="relative flex h-11 w-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"

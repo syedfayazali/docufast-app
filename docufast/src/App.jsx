@@ -24,6 +24,7 @@ import RoleRedirect from '@/components/RoleRedirect';
 import Services from '@/pages/Services';
 import PrintNearby from '@/pages/PrintNearby';
 import PrintShop from '@/pages/PrintShop';
+import PrintFrame from '@/pages/PrintFrame';
 import ServiceDetail from '@/pages/ServiceDetail';
 import About from '@/pages/About';
 import Help from '@/pages/Help';
@@ -87,6 +88,8 @@ const AuthenticatedApp = () => {
       <Route path="/services" element={<Services />} />
       <Route path="/print" element={<PrintNearby />} />
       <Route path="/print/:slug" element={<PrintShop />} />
+      <Route path="/print/:slug/order" element={<PrintFrame mode="order" />} />
+      <Route path="/print/track/:code" element={<PrintFrame mode="track" />} />
       <Route path="/services/:category" element={<Services />} />
       <Route path="/service/:id" element={<ServiceDetail />} />
       <Route path="/about" element={<About />} />

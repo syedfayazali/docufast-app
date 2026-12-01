@@ -5,7 +5,7 @@ import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import EmptyState from "@/components/EmptyState";
 import { ErrorState, SkeletonList, ListRowSkeleton } from "@/components/loaders";
-import { listShops, myLocation, printUrl, directionsUrl, perPage, km, hoursText, getPrintRef, photoUrl } from "@/lib/printShops";
+import { listShops, cachedShops, myLocation, lastLocation, directionsUrl, perPage, km, hoursText, photoUrl } from "@/lib/printShops";
 import { useAuth } from "@/lib/AuthContext";
 
 const FILTERS = [
@@ -18,12 +18,13 @@ export function Stars({ size = "h-3.5 w-3.5" }) {
   return <Star className={`${size} fill-amber-400 text-amber-400`} aria-hidden="true" />;
 }
 
-export function ShopRow({ s, printRef }) {
+export function ShopRow({ s }) {
   return (
     <div className={`overflow-hidden rounded-2xl border bg-white p-4 shadow-card ${s.canPrint ? "border-border" : "border-border opacity-70"}`}>
-      <Link to={`/print/${s.slug}`} className="block">
+      <Link to={`/print/${s.slug}`} state={{ shop: s }} className="block">
         {s.photos?.length > 0 && (
-          <img src={photoUrl(s.photos[0])} alt={`${s.name} shop`} loading="lazy" className="-mx-4 -mt-4 mb-3 h-32 w-[calc(100%+2rem)] max-w-none rounded-t-2xl object-cover" />
+          <img src={photoUrl(s.photos[0], 480)} alt={`${s.name} shop`} loading="lazy" decoding="async" width="480" height="128"
+            className="-mx-4 -mt-4 mb-3 h-32 w-[calc(100%+2rem)] max-w-none rounded-t-2xl bg-secondary object-cover" />
         )}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -47,7 +48,7 @@ export function ShopRow({ s, printRef }) {
       </Link>
       {s.canPrint ? (
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <a href={printUrl(s.slug, printRef)} target="_blank" rel="noopener" className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-navy text-sm font-semibold text-white"><Printer className="h-4 w-4" />Print here</a>
+          <Link to={`/print/${s.slug}/order`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-navy text-sm font-semibold text-white"><Printer className="h-4 w-4" />Print here</Link>
           <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy"><Navigation className="h-4 w-4" />Directions</a>
         </div>
       ) : (
@@ -58,21 +59,28 @@ export function ShopRow({ s, printRef }) {
 }
 
 export default function PrintNearby() {
-  const [shops, setShops] = useState(null);
+  // Show what we had last time straight away, then refresh in the background.
+  const [shops, setShops] = useState(cachedShops);
   const [failed, setFailed] = useState(false);
-  const [pos, setPos] = useState(null);
+  const [pos, setPos] = useState(lastLocation);
   const [locating, setLocating] = useState(true);
   const [on, setOn] = useState({});
   const { user } = useAuth();
-  const [printRef, setPrintRef] = useState(null);
-  useEffect(() => { if (user) getPrintRef().then(setPrintRef); }, [user]);
 
   const load = async (p) => {
     setFailed(false);
-    try { setShops(await listShops(p)); } catch { setFailed(true); }
+    try { setShops(await listShops(p)); } catch { if (!cachedShops()) setFailed(true); }
   };
   useEffect(() => {
-    myLocation().then((p) => { setPos(p); setLocating(false); load(p); });
+    // Don't wait for GPS: load now (with the last known position, if any), re-sort when the fix arrives.
+    const start = lastLocation();
+    load(start);
+    myLocation().then((p) => {
+      setLocating(false);
+      if (!p) return;
+      setPos(p);
+      if (!start || Math.abs(p.lat - start.lat) > 0.002 || Math.abs(p.lng - start.lng) > 0.002) load(p);
+    });
   }, []);
 
   const list = useMemo(() => (shops || []).filter((s) => FILTERS.every(([k, , f]) => !on[k] || f(s))), [shops, on]);
@@ -103,7 +111,7 @@ export default function PrintNearby() {
         {failed ? <ErrorState title="Couldn't load shops" description="Check your internet and try again." onRetry={() => load(pos)} />
           : shops === null ? <SkeletonList count={3} as={ListRowSkeleton} />
           : list.length === 0 ? <EmptyState icon={Printer} title="No shops match" description="Try removing a filter." />
-          : list.map((s) => <ShopRow key={s.slug} s={s} printRef={printRef} />)}
+          : list.map((s) => <ShopRow key={s.slug} s={s} />)}
 
         <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
           {!user && <>Sign in before you print to see your orders under My prints. </>}Shops that can print right now come first, then the nearest. Shops cannot pay to move up. Print money goes to the shop; DocuFast handles the online order.

@@ -1,0 +1,100 @@
+import React, { useEffect, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, ExternalLink, Printer, RefreshCw } from "lucide-react";
+import { PRINT_BASE, cachedShop, getPrintRef, printUrl, statusUrl } from "@/lib/printShops";
+import { useAuth } from "@/lib/AuthContext";
+
+// Ordering and tracking prints inside the app: the print system's customer pages run in a frame
+// under the app's own top bar, so the customer never leaves the app.
+export default function PrintFrame({ mode }) {
+  const { slug, code } = useParams();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [src, setSrc] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [tries, setTries] = useState(0);
+
+  const shop = slug ? cachedShop(slug) : null;
+  const title = mode === "track" ? `Order ${code}` : shop ? `Print at ${shop.name}` : "Print";
+  const outside = mode === "track" ? statusUrl(code) + hash : printUrl(slug);
+
+  // Build the frame address once we know the customer's private print reference (so the order
+  // shows under My Orders). Signed out: start straight away.
+  useEffect(() => {
+    let live = true;
+    const build = (ref) => {
+      if (!live) return;
+      setSrc(mode === "track" ? statusUrl(code, { embed: true }) + hash : printUrl(slug, ref, { embed: true }));
+    };
+    if (mode === "order" && user) Promise.race([getPrintRef(), new Promise((r) => setTimeout(() => r(null), 2500))]).then(build);
+    else build(null);
+    return () => { live = false; };
+  }, [mode, slug, code, user, hash]);
+
+  // If the page hasn't appeared after a while, offer a retry and a way to open it outside.
+  useEffect(() => {
+    setLoaded(false); setSlow(false);
+    const t = setTimeout(() => setSlow(true), 12000);
+    return () => clearTimeout(t);
+  }, [src, tries]);
+
+  // The print page tells us when an order is paid or changes, so My Orders is fresh when the customer goes there.
+  useEffect(() => {
+    const on = (e) => {
+      if (e.origin !== PRINT_BASE || e.data?.source !== "docufast-print") return;
+      if (e.data.type === "order") {
+        try { Object.keys(sessionStorage).filter((k) => k.startsWith("df_my_prints")).forEach((k) => sessionStorage.removeItem(k)); } catch { /* ignore */ }
+      }
+    };
+    window.addEventListener("message", on);
+    return () => window.removeEventListener("message", on);
+  }, []);
+
+  const back = () => (window.history.length > 1 ? navigate(-1) : navigate(mode === "track" ? "/orders?type=print" : `/print/${slug}`));
+
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col bg-secondary/40">
+      <header className="bg-navy text-white pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-2">
+          <button onClick={back} aria-label="Back" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10"><ArrowLeft className="h-5 w-5" /></button>
+          <h1 className="min-w-0 flex-1 truncate font-heading text-base font-bold">{title}</h1>
+          <a href={outside} target="_blank" rel="noopener" aria-label="Open in browser" title="Open in browser"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"><ExternalLink className="h-[18px] w-[18px]" /></a>
+        </div>
+      </header>
+      <div className="relative flex-1">
+        {src && (
+          <iframe
+            key={src + tries}
+            src={src}
+            title={title}
+            onLoad={() => setLoaded(true)}
+            allow="camera; geolocation; payment; clipboard-write; web-share"
+            className={`absolute inset-0 h-full w-full border-0 bg-white transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
+          />
+        )}
+        {!loaded && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-8 text-center">
+            <div className="df-print-loader" aria-hidden="true">
+              <Printer className="h-12 w-12 text-navy" />
+              <span className="df-print-loader-sheet" />
+            </div>
+            <p className="text-sm font-semibold text-foreground">{mode === "track" ? "Opening your order…" : "Getting the shop ready…"}</p>
+            {slow && (
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">This is taking longer than usual. Check your internet.</p>
+                <div className="flex justify-center gap-2">
+                  <button onClick={() => setTries((n) => n + 1)}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-navy px-4 text-sm font-semibold text-white"><RefreshCw className="h-4 w-4" />Try again</button>
+                  <a href={outside} target="_blank" rel="noopener" className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-white px-4 text-sm font-semibold text-navy"><ExternalLink className="h-4 w-4" />Open in browser</a>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

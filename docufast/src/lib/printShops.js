@@ -9,13 +9,28 @@ async function getJson(path) {
   if (!r.ok) throw new Error(j.error || "Could not load shops");
   return j;
 }
-export const listShops = (pos) => getJson("/api/nearby" + (pos ? `?lat=${pos.lat.toFixed(4)}&lng=${pos.lng.toFixed(4)}` : "")).then((j) => j.shops);
-export const getShop = (slug) => getJson("/api/nearby/" + encodeURIComponent(slug));
+// Small cache so going back and forth between the list and a shop shows data at once,
+// then refreshes quietly. Kept for this app session only.
+const CACHE_KEY = "df_print_cache_v1";
+const cache = (() => { try { return JSON.parse(sessionStorage.getItem(CACHE_KEY)) || {}; } catch { return {}; } })();
+const save = () => { try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch { /* storage full or blocked */ } };
+
+export const cachedShops = () => cache.list || null;
+export const cachedShop = (slug) => cache.shop?.[slug] || cache.list?.find((s) => s.slug === slug) || null;
+
+export const listShops = (pos) => getJson("/api/nearby" + (pos ? `?lat=${pos.lat.toFixed(4)}&lng=${pos.lng.toFixed(4)}` : "")).then((j) => {
+  cache.list = j.shops; save(); return j.shops;
+});
+export const getShop = (slug) => getJson("/api/nearby/" + encodeURIComponent(slug)).then((j) => {
+  cache.shop = { ...(cache.shop || {}), [slug]: j.shop }; save(); return j;
+});
 
 // The ref (from my_print_ref) goes in the #hash so it is never sent to a server in the URL.
-export const printUrl = (slug, ref) => `${PRINT_BASE}/?shop=${encodeURIComponent(slug)}${ref ? `#ref=${ref}` : ""}`;
-export const photoUrl = (u) => (u && u.startsWith("/") ? PRINT_BASE + u : u);
-export const statusUrl = (code) => `${PRINT_BASE}/status.html?code=${encodeURIComponent(code)}`;
+// embed: shown inside the app (the print page hides its own header and keeps links in the frame).
+export const printUrl = (slug, ref, { embed = false } = {}) => `${PRINT_BASE}/?shop=${encodeURIComponent(slug)}${embed ? "&embed=1" : ""}${ref ? `#ref=${ref}` : ""}`;
+// w: 320 | 480 | 800 asks the print system for a smaller copy (cards don't need the full photo).
+export const photoUrl = (u, w) => (u && u.startsWith("/") ? PRINT_BASE + u + (w ? `?w=${w}` : "") : u);
+export const statusUrl = (code, { embed = false } = {}) => `${PRINT_BASE}/status.html?code=${encodeURIComponent(code)}${embed ? "&embed=1" : ""}`;
 
 // The signed-in user's private print reference (null when signed out).
 let refPromise = null;
@@ -49,13 +64,20 @@ export const hoursText = (s) => {
 };
 
 // Asks the browser once; resolves null if refused or unavailable.
+// The last position is remembered so the list can be sorted by distance straight away next time.
+const POS_KEY = "df_last_pos";
+export const lastLocation = () => { try { const p = JSON.parse(localStorage.getItem(POS_KEY)); return p && Date.now() - p.at < 6 * 3600000 ? p : null; } catch { return null; } };
 export function myLocation() {
   return new Promise((resolve) => {
     if (!navigator.geolocation) return resolve(null);
     navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      (p) => {
+        const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+        try { localStorage.setItem(POS_KEY, JSON.stringify({ ...pos, at: Date.now() })); } catch { /* ignore */ }
+        resolve(pos);
+      },
       () => resolve(null),
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 }
     );
   });
 }

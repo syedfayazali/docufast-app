@@ -64,7 +64,12 @@ export default function Orders() {
   const [appFilter, setAppFilter] = useState("All");
   const [query, setQuery] = useState("");
   const [apps, setApps] = useState(null);
-  const [prints, setPrints] = useState(null);
+  const [prints, setPrintsRaw] = useState(() => { try { return user ? JSON.parse(sessionStorage.getItem("df_my_prints_" + user.id)) : null; } catch { return null; } });
+  const setPrints = (v) => setPrintsRaw((prev) => {
+    const next = typeof v === "function" ? v(prev) : v;
+    try { if (user) sessionStorage.setItem("df_my_prints_" + user.id, JSON.stringify(next)); } catch { /* ignore */ }
+    return next;
+  });
   const [ships, setShips] = useState(null);
   const prevStatus = useRef({});
 
@@ -105,7 +110,11 @@ export default function Orders() {
 
   const count = { application: apps?.length || 0, print: prints?.length || 0, shipment: ships?.length || 0 };
   count.all = count.application + count.print + count.shipment;
-  const loading = apps === null || ships === null || prints === null;
+  // Show each kind as soon as it arrives instead of waiting for the slowest one.
+  const pending = { application: apps === null, print: prints === null, shipment: ships === null };
+  pending.all = pending.application && pending.print && pending.shipment;
+  const loading = pending[type];
+  const more = type === "all" && !loading && (pending.application || pending.print || pending.shipment);
 
   return (
     <div className="min-h-screen bg-secondary/40">
@@ -120,7 +129,7 @@ export default function Orders() {
                 className={`flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors ${on ? "bg-navy text-white" : "text-muted-foreground"}`}>
                 <Icon className="h-4 w-4" />
                 <span>{k === "all" ? "All" : TYPES[k].plural}</span>
-                <span className={`text-[10px] ${on ? "text-white/70" : "text-muted-foreground/80"}`}>{loading ? "·" : count[k]}</span>
+                <span className={`text-[10px] ${on ? "text-white/70" : "text-muted-foreground/80"}`}>{pending[k] ? "·" : count[k]}</span>
               </button>
             );
           })}
@@ -143,7 +152,7 @@ export default function Orders() {
 
         <div className="mt-4 space-y-3">
           {loading ? <SkeletonList count={3} />
-            : items.length === 0 ? (
+            : items.length === 0 && !more ? (
               <EmptyState icon={type === "all" ? ShoppingBag : TYPES[type].icon}
                 title={type === "all" ? "No orders yet" : `No ${TYPES[type].plural.toLowerCase()}`}
                 description={type === "print" ? "Print at a shop near you. Your codes and status will show here." : type === "shipment" ? "Send a parcel with DocuFast Delivery." : "Your applications, prints and shipments will show here."}
@@ -153,6 +162,7 @@ export default function Orders() {
                 : i.type === "print" ? <PrintCard key={i.key} o={i.o} badge={<TypeBadge type="print" />} />
                   : <ShipmentCard key={i.key} s={i.s} badge={<TypeBadge type="shipment" />} />
             ))}
+          {more && <SkeletonList count={1} />}
         </div>
 
         <div className="mt-5 grid grid-cols-3 gap-2 text-center text-[11px] font-semibold">
