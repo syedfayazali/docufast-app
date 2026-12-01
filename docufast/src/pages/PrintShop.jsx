@@ -4,7 +4,7 @@ import { BadgeCheck, MapPin, Navigation, Phone, Printer, Star, Truck } from "luc
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { ErrorState, DetailSkeleton } from "@/components/loaders";
-import { getShop, printUrl, directionsUrl, perPage, hoursText, getPrintRef } from "@/lib/printShops";
+import { getShop, printUrl, directionsUrl, perPage, hoursText, getPrintRef, photoUrl } from "@/lib/printShops";
 import { useAuth } from "@/lib/AuthContext";
 
 const day = (d) => {
@@ -38,6 +38,14 @@ export default function PrintShop() {
     <div className="min-h-screen bg-secondary/40">
       <Header title="Shop details" />
       <main className="mx-auto max-w-xl space-y-3 px-4 pb-28 pt-4">
+        {s.photos?.length > 0 && (
+          <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4">
+            {s.photos.map((u, i) => (
+              <img key={u} src={photoUrl(u)} alt={`${s.name} photo ${i + 1}`} loading={i ? "lazy" : "eager"}
+                className={`h-48 shrink-0 snap-center rounded-2xl border border-border object-cover ${s.photos.length === 1 ? "w-full" : "w-[85%]"}`} />
+            ))}
+          </div>
+        )}
         <section className="rounded-2xl border border-border bg-white p-4 shadow-card">
           <p className="text-[11px] font-bold uppercase tracking-wide text-gold">Partnered shop</p>
           <h1 className="mt-0.5 font-heading text-xl font-extrabold text-navy">{s.name}</h1>
@@ -54,7 +62,7 @@ export default function PrintShop() {
             <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy"><Navigation className="h-4 w-4" />Directions</a>
           </div>
           {s.phone && <a href={`tel:${s.phone}`} className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-gold"><Phone className="h-3.5 w-3.5" />Call the shop</a>}
-          <p className="mt-3 flex items-start gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-[11.5px] text-amber-900"><Truck className="mt-0.5 h-3.5 w-3.5 shrink-0" />After you pay, you can choose home delivery by a DocuFast executive (Mahabubnagar town).</p>
+          <p className="mt-3 flex items-start gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-[11.5px] text-amber-900"><Truck className="mt-0.5 h-3.5 w-3.5 shrink-0" />Collect from the shop, or choose doorstep delivery by a DocuFast executive when you pay (Mahabubnagar town).</p>
         </section>
 
         <section className="rounded-2xl border border-border bg-white p-4 shadow-card">

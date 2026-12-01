@@ -5,7 +5,7 @@ import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import EmptyState from "@/components/EmptyState";
 import { ErrorState, SkeletonList, ListRowSkeleton } from "@/components/loaders";
-import { listShops, myLocation, printUrl, directionsUrl, perPage, km, hoursText, getPrintRef } from "@/lib/printShops";
+import { listShops, myLocation, printUrl, directionsUrl, perPage, km, hoursText, getPrintRef, photoUrl } from "@/lib/printShops";
 import { useAuth } from "@/lib/AuthContext";
 
 const FILTERS = [
@@ -20,8 +20,11 @@ export function Stars({ size = "h-3.5 w-3.5" }) {
 
 export function ShopRow({ s, printRef }) {
   return (
-    <div className={`rounded-2xl border bg-white p-4 shadow-card ${s.canPrint ? "border-border" : "border-border opacity-70"}`}>
+    <div className={`overflow-hidden rounded-2xl border bg-white p-4 shadow-card ${s.canPrint ? "border-border" : "border-border opacity-70"}`}>
       <Link to={`/print/${s.slug}`} className="block">
+        {s.photos?.length > 0 && (
+          <img src={photoUrl(s.photos[0])} alt={`${s.name} shop`} loading="lazy" className="-mx-4 -mt-4 mb-3 h-32 w-[calc(100%+2rem)] max-w-none rounded-t-2xl object-cover" />
+        )}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="truncate font-heading text-[15px] font-bold text-foreground">{s.name}</p>

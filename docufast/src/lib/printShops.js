@@ -14,6 +14,7 @@ export const getShop = (slug) => getJson("/api/nearby/" + encodeURIComponent(slu
 
 // The ref (from my_print_ref) goes in the #hash so it is never sent to a server in the URL.
 export const printUrl = (slug, ref) => `${PRINT_BASE}/?shop=${encodeURIComponent(slug)}${ref ? `#ref=${ref}` : ""}`;
+export const photoUrl = (u) => (u && u.startsWith("/") ? PRINT_BASE + u : u);
 export const statusUrl = (code) => `${PRINT_BASE}/status.html?code=${encodeURIComponent(code)}`;
 
 // The signed-in user's private print reference (null when signed out).
