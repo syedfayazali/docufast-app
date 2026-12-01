@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { BadgeCheck, LocateFixed, MapPin, Navigation, Printer, Star } from "lucide-react";
+import { BadgeCheck, LocateFixed, MapPin, Navigation, Printer, ReceiptText, Star } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import EmptyState from "@/components/EmptyState";
 import { ErrorState, SkeletonList, ListRowSkeleton } from "@/components/loaders";
-import { listShops, myLocation, printUrl, directionsUrl, perPage, km, hoursText } from "@/lib/printShops";
+import { listShops, myLocation, printUrl, directionsUrl, perPage, km, hoursText, getPrintRef } from "@/lib/printShops";
+import { useAuth } from "@/lib/AuthContext";
 
 const FILTERS = [
   ["open", "Open now", (s) => s.openNow !== false],
@@ -17,7 +18,7 @@ export function Stars({ size = "h-3.5 w-3.5" }) {
   return <Star className={`${size} fill-amber-400 text-amber-400`} aria-hidden="true" />;
 }
 
-export function ShopRow({ s }) {
+export function ShopRow({ s, printRef }) {
   return (
     <div className={`rounded-2xl border bg-white p-4 shadow-card ${s.canPrint ? "border-border" : "border-border opacity-70"}`}>
       <Link to={`/print/${s.slug}`} className="block">
@@ -43,7 +44,7 @@ export function ShopRow({ s }) {
       </Link>
       {s.canPrint ? (
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <a href={printUrl(s.slug)} target="_blank" rel="noopener" className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-navy text-sm font-semibold text-white"><Printer className="h-4 w-4" />Print here</a>
+          <a href={printUrl(s.slug, printRef)} target="_blank" rel="noopener" className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-navy text-sm font-semibold text-white"><Printer className="h-4 w-4" />Print here</a>
           <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy"><Navigation className="h-4 w-4" />Directions</a>
         </div>
       ) : (
@@ -59,6 +60,9 @@ export default function PrintNearby() {
   const [pos, setPos] = useState(null);
   const [locating, setLocating] = useState(true);
   const [on, setOn] = useState({});
+  const { user } = useAuth();
+  const [printRef, setPrintRef] = useState(null);
+  useEffect(() => { if (user) getPrintRef().then(setPrintRef); }, [user]);
 
   const load = async (p) => {
     setFailed(false);
@@ -80,6 +84,12 @@ export default function PrintNearby() {
           {!pos && !locating && <button onClick={() => { setLocating(true); myLocation().then((p) => { setPos(p); setLocating(false); load(p); }); }} className="text-xs font-semibold text-gold">Use location</button>}
         </div>
 
+        {user && (
+          <Link to="/prints" className="flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2.5 text-sm font-semibold text-navy shadow-card">
+            <ReceiptText className="h-4 w-4 text-gold" /><span className="flex-1">My prints</span><span className="text-xs font-normal text-muted-foreground">Codes, status, delivery</span>
+          </Link>
+        )}
+
         <div className="flex gap-2 overflow-x-auto pb-1">
           {FILTERS.map(([k, label]) => (
             <button key={k} onClick={() => setOn((o) => ({ ...o, [k]: !o[k] }))}
@@ -90,10 +100,10 @@ export default function PrintNearby() {
         {failed ? <ErrorState title="Couldn't load shops" description="Check your internet and try again." onRetry={() => load(pos)} />
           : shops === null ? <SkeletonList count={3} as={ListRowSkeleton} />
           : list.length === 0 ? <EmptyState icon={Printer} title="No shops match" description="Try removing a filter." />
-          : list.map((s) => <ShopRow key={s.slug} s={s} />)}
+          : list.map((s) => <ShopRow key={s.slug} s={s} printRef={printRef} />)}
 
         <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
-          Shops that can print right now come first, then the nearest. Shops cannot pay to move up. Print money goes to the shop; DocuFast handles the online order.
+          {!user && <>Sign in before you print to see your orders under My prints. </>}Shops that can print right now come first, then the nearest. Shops cannot pay to move up. Print money goes to the shop; DocuFast handles the online order.
         </p>
       </main>
       <BottomNav />

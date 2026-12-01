@@ -24,6 +24,7 @@ import RoleRedirect from '@/components/RoleRedirect';
 import Services from '@/pages/Services';
 import PrintNearby from '@/pages/PrintNearby';
 import PrintShop from '@/pages/PrintShop';
+import MyPrints from '@/pages/MyPrints';
 import ServiceDetail from '@/pages/ServiceDetail';
 import About from '@/pages/About';
 import Help from '@/pages/Help';
@@ -122,6 +123,7 @@ const AuthenticatedApp = () => {
         <Route path="/profile" element={<Profile />} />
         <Route path="/send" element={<SendParcel />} />
         <Route path="/shipments" element={<Shipments />} />
+        <Route path="/prints" element={<MyPrints />} />
         <Route path="/shipments/:id" element={<ShipmentDetail />} />
         <Route element={<AdminRoute />}>
           <Route path="/admin-dashboard" element={<AdminDashboard />} />

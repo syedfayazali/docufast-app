@@ -1,3 +1,5 @@
+import { supabase } from "@/lib/supabase";
+
 // "Print near you": partnered print shops come from the DocuFast print system (print.docufastindia.com).
 export const PRINT_BASE = (import.meta.env.VITE_PRINT_BASE || "https://print.docufastindia.com").replace(/\/$/, "");
 
@@ -10,7 +12,25 @@ async function getJson(path) {
 export const listShops = (pos) => getJson("/api/nearby" + (pos ? `?lat=${pos.lat.toFixed(4)}&lng=${pos.lng.toFixed(4)}` : "")).then((j) => j.shops);
 export const getShop = (slug) => getJson("/api/nearby/" + encodeURIComponent(slug));
 
-export const printUrl = (slug) => `${PRINT_BASE}/?shop=${encodeURIComponent(slug)}`;
+// The ref (from my_print_ref) goes in the #hash so it is never sent to a server in the URL.
+export const printUrl = (slug, ref) => `${PRINT_BASE}/?shop=${encodeURIComponent(slug)}${ref ? `#ref=${ref}` : ""}`;
+export const statusUrl = (code) => `${PRINT_BASE}/status.html?code=${encodeURIComponent(code)}`;
+
+// The signed-in user's private print reference (null when signed out).
+let refPromise = null;
+export function getPrintRef() {
+  if (!refPromise) {
+    refPromise = supabase.rpc("my_print_ref").then(({ data, error }) => (error ? null : data || null)).catch(() => null);
+    refPromise.then((r) => { if (!r) refPromise = null; });
+  }
+  return refPromise;
+}
+export async function listMyPrints(ref) {
+  const r = await fetch(PRINT_BASE + "/api/app-orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Could not load your prints");
+  return j.orders;
+}
 export const directionsUrl = (s) => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
 export const perPage = (paise) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 export const km = (k) => (k == null ? "" : k < 0.1 ? "Under 100 m" : k < 1 ? `${Math.round(k * 1000)} m` : `${k} km`);

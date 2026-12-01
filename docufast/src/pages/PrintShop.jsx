@@ -4,7 +4,8 @@ import { BadgeCheck, MapPin, Navigation, Phone, Printer, Star, Truck } from "luc
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { ErrorState, DetailSkeleton } from "@/components/loaders";
-import { getShop, printUrl, directionsUrl, perPage, hoursText } from "@/lib/printShops";
+import { getShop, printUrl, directionsUrl, perPage, hoursText, getPrintRef } from "@/lib/printShops";
+import { useAuth } from "@/lib/AuthContext";
 
 const day = (d) => {
   const n = Math.round((Date.now() - new Date(d)) / 86400000);
@@ -16,6 +17,9 @@ export default function PrintShop() {
   const { slug } = useParams();
   const [s, setS] = useState(null);
   const [failed, setFailed] = useState(false);
+  const { user } = useAuth();
+  const [printRef, setPrintRef] = useState(null);
+  useEffect(() => { if (user) getPrintRef().then(setPrintRef); }, [user]);
   const load = () => getShop(slug).then((j) => { setS(j.shop); setFailed(false); }).catch(() => setFailed(true));
   useEffect(() => { load(); }, [slug]);
 
@@ -45,7 +49,7 @@ export default function PrintShop() {
             {s.verified && <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800"><BadgeCheck className="h-3.5 w-3.5" />Verified by DocuFast</span>}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <a href={s.canPrint ? printUrl(s.slug) : undefined} target="_blank" rel="noopener" aria-disabled={!s.canPrint}
+            <a href={s.canPrint ? printUrl(s.slug, printRef) : undefined} target="_blank" rel="noopener" aria-disabled={!s.canPrint}
               className={`flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-bold ${s.canPrint ? "bg-gold text-navy" : "pointer-events-none bg-secondary text-muted-foreground"}`}><Printer className="h-4 w-4" />Print here</a>
             <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy"><Navigation className="h-4 w-4" />Directions</a>
           </div>
