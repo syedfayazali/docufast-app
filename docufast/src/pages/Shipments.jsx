@@ -15,12 +15,12 @@ const TABS = [
   ["All", () => true],
 ];
 
-export function ShipmentCard({ s }) {
+export function ShipmentCard({ s, badge = null }) {
   const pct = progress(s.status);
   return (
     <Link to={`/shipments/${s.id}`} className="block rounded-2xl border border-border bg-white p-4 shadow-card">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
+        <div className="min-w-0">{badge}
           <p className="truncate text-sm font-bold">To {s.receiver_name} · {s.receiver_pin}</p>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">{serviceLabel(s.service)} · {s.tracking_number || s.reference}</p>
         </div>

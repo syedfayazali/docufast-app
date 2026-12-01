@@ -24,7 +24,6 @@ import RoleRedirect from '@/components/RoleRedirect';
 import Services from '@/pages/Services';
 import PrintNearby from '@/pages/PrintNearby';
 import PrintShop from '@/pages/PrintShop';
-import MyPrints from '@/pages/MyPrints';
 import ServiceDetail from '@/pages/ServiceDetail';
 import About from '@/pages/About';
 import Help from '@/pages/Help';
@@ -36,7 +35,7 @@ import DeleteAccount from '@/pages/legal/DeleteAccount';
 
 // Customer pages
 import Dashboard from '@/pages/Dashboard';
-import Applications from '@/pages/Applications';
+import Orders from '@/pages/Orders';
 import ApplicationDetail from '@/pages/ApplicationDetail';
 import Apply from '@/pages/Apply';
 import ApplySuccess from '@/pages/ApplySuccess';
@@ -49,7 +48,6 @@ import BookAppointment from '@/pages/BookAppointment';
 import MyAppointments from '@/pages/MyAppointments';
 import AppointmentDetail from '@/pages/AppointmentDetail';
 import SendParcel from '@/pages/SendParcel';
-import Shipments from '@/pages/Shipments';
 import ShipmentDetail from '@/pages/ShipmentDetail';
 
 // Development-only gallery of the loading kit (left out of production builds)
@@ -109,7 +107,8 @@ const AuthenticatedApp = () => {
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
         <Route path="/" element={<RoleRedirect />} />
         <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/applications" element={<Applications />} />
+        <Route path="/orders" element={<Orders />} />
+        <Route path="/applications" element={<Navigate to="/orders?type=application" replace />} />
         <Route path="/applications/:id" element={<ApplicationDetail />} />
         <Route path="/apply/:serviceId" element={<Apply />} />
         <Route path="/apply/:serviceId/success" element={<ApplySuccess />} />
@@ -122,8 +121,8 @@ const AuthenticatedApp = () => {
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/send" element={<SendParcel />} />
-        <Route path="/shipments" element={<Shipments />} />
-        <Route path="/prints" element={<MyPrints />} />
+        <Route path="/shipments" element={<Navigate to="/orders?type=shipment" replace />} />
+        <Route path="/prints" element={<Navigate to="/orders?type=print" replace />} />
         <Route path="/shipments/:id" element={<ShipmentDetail />} />
         <Route element={<AdminRoute />}>
           <Route path="/admin-dashboard" element={<AdminDashboard />} />

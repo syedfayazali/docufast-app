@@ -1,13 +1,13 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
-import { Home, LayoutGrid, FileText, Bell, User, CalendarCheck } from "lucide-react";
+import { Home, LayoutGrid, ShoppingBag, Bell, User, CalendarCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const items = [
   { to: "/home", label: "Home", icon: Home },
   { to: "/services", label: "Services", icon: LayoutGrid },
   { to: "/book-appointment", label: "Bookings", icon: CalendarCheck, also: ["/my-appointments", "/appointment"] },
-  { to: "/applications", label: "Applications", icon: FileText },
+  { to: "/orders", label: "Orders", icon: ShoppingBag, also: ["/applications/", "/shipments/"] },
   { to: "/notifications", label: "Notifications", icon: Bell },
   { to: "/profile", label: "Profile", icon: User },
 ];
