@@ -11,6 +11,7 @@ const STATUS = {
   unpaid: ["Not paid", "bg-slate-100 text-slate-600"],
   printing: ["Printing", "bg-amber-50 text-amber-800"],
   printed: ["Ready to collect", "bg-emerald-50 text-emerald-700"],
+  collected: ["Collected", "bg-slate-100 text-slate-700"],
   refunded: ["Refunded", "bg-slate-100 text-slate-600"],
   expired: ["Expired", "bg-slate-100 text-slate-600"],
 };
@@ -45,7 +46,7 @@ export function PrintCard({ o, badge = null }) {
                     {o.delivery ? <Truck className="h-3.5 w-3.5" /> : null}Track order <ExternalLink className="h-3.5 w-3.5" />
                   </span>
                 </div>
-                {o.status === "printed" && !o.reviewed && (
+                {["printed", "collected"].includes(o.status) && !o.reviewed && (
                   <span onClick={(e) => { e.preventDefault(); window.open(statusUrl(o.files[0].code) + "#review", "_blank", "noopener"); }}
                     className="mt-2 flex h-9 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800">★ Rate {o.shop}</span>
                 )}
