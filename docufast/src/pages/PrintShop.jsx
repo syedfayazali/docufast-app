@@ -4,7 +4,7 @@ import { BadgeCheck, MapPin, Navigation, Phone, Printer, Star, Truck } from "luc
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { ErrorState, DetailSkeleton } from "@/components/loaders";
-import { getShop, cachedShop, directionsUrl, perPage, hoursText, photoUrl } from "@/lib/printShops";
+import { getShop, cachedShop, directionsUrl, perPage, hoursText, photoUrl, logoUrl } from "@/lib/printShops";
 
 const day = (d) => {
   const n = Math.round((Date.now() - new Date(d)) / 86400000);
@@ -45,8 +45,13 @@ export default function PrintShop() {
           </div>
         )}
         <section className="rounded-2xl border border-border bg-white p-4 shadow-card">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-gold">Partnered shop</p>
-          <h1 className="mt-0.5 font-heading text-xl font-extrabold text-navy">{s.name}</h1>
+          <div className="flex items-center gap-3">
+            {s.logo && <img src={logoUrl(s.logo)} alt="" width="52" height="52" className="h-13 w-13 shrink-0 rounded-2xl border border-border bg-white object-cover" style={{ width: 52, height: 52 }} />}
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-gold">Partnered shop</p>
+              <h1 className="mt-0.5 font-heading text-xl font-extrabold text-navy">{s.name}</h1>
+            </div>
+          </div>
           <p className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{[s.address || s.area, s.city].filter(Boolean).join(", ")}{s.hours ? ` · ${hoursText(s)}` : ""}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.canPrint ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>

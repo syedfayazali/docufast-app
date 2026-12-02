@@ -30,6 +30,7 @@ export const getShop = (slug) => getJson("/api/nearby/" + encodeURIComponent(slu
 export const printUrl = (slug, ref, { embed = false } = {}) => `${PRINT_BASE}/?shop=${encodeURIComponent(slug)}${embed ? "&embed=1" : ""}${ref ? `#ref=${ref}` : ""}`;
 // w: 320 | 480 | 800 asks the print system for a smaller copy (cards don't need the full photo).
 export const photoUrl = (u, w) => (u && u.startsWith("/") ? PRINT_BASE + u + (w ? `?w=${w}` : "") : u);
+export const logoUrl = (u) => (u && u.startsWith("/") ? PRINT_BASE + u : u || null);
 export const statusUrl = (code, { embed = false } = {}) => `${PRINT_BASE}/status.html?code=${encodeURIComponent(code)}${embed ? "&embed=1" : ""}`;
 
 // The signed-in user's private print reference (null when signed out).

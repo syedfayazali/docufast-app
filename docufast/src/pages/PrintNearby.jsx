@@ -5,7 +5,7 @@ import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import EmptyState from "@/components/EmptyState";
 import { ErrorState, SkeletonList, ListRowSkeleton } from "@/components/loaders";
-import { listShops, cachedShops, myLocation, lastLocation, directionsUrl, perPage, km, hoursText, photoUrl } from "@/lib/printShops";
+import { listShops, cachedShops, myLocation, lastLocation, directionsUrl, perPage, km, hoursText, photoUrl, logoUrl } from "@/lib/printShops";
 import { useAuth } from "@/lib/AuthContext";
 
 const FILTERS = [
@@ -27,7 +27,8 @@ export function ShopRow({ s }) {
             className="-mx-4 -mt-4 mb-3 h-32 w-[calc(100%+2rem)] max-w-none rounded-t-2xl bg-secondary object-cover" />
         )}
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
+          {s.logo && <img src={logoUrl(s.logo)} alt="" width="40" height="40" loading="lazy" className="h-10 w-10 shrink-0 rounded-xl border border-border bg-white object-cover" />}
+          <div className="min-w-0 flex-1">
             <p className="truncate font-heading text-[15px] font-bold text-foreground">{s.name}</p>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
               {s.km != null && <span>{km(s.km)}</span>}
