@@ -12,6 +12,7 @@ import { SkeletonList } from "@/components/loaders";
 import { getPrintRef, listMyPrints } from "@/lib/printShops";
 import { PrintCard } from "@/pages/MyPrints";
 import { ShipmentCard } from "@/pages/Shipments";
+import PushToggle from "@/components/PushToggle";
 
 // One place for everything the customer ordered: document applications, prints and shipments.
 const TYPES = {
@@ -120,6 +121,7 @@ export default function Orders() {
     <div className="min-h-screen bg-secondary/40">
       <Header title="My Orders" />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
+        <PushToggle nudge className="mb-3" />
         <div className="grid grid-cols-4 gap-1 rounded-2xl border border-border bg-white p-1 shadow-card">
           {TABS.map((k) => {
             const Icon = k === "all" ? ShoppingBag : TYPES[k].icon;

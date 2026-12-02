@@ -1,0 +1,63 @@
+// POST /api/print-push  { ref, title, body, url, tag }
+// Called only by the DocuFast print system (print.docufastindia.com) when a customer's print order
+// changes (printed, rider on the way, delivered...). It proves who it is with the sign-in token
+// Vercel gives every function of the "docufast" project (OIDC), so there is no shared secret.
+// ref = the customer's private print reference (print_refs.ref); we find the user and notify them.
+import crypto from 'node:crypto';
+import { adminClient, handler, readJson, send, HttpError } from './_lib/core.js';
+import { pushToUser } from './_lib/push.js';
+
+const TEAM = process.env.VERCEL_TEAM_SLUG || 'fayazs-projects-3047564a';
+const ISSUER = `https://oidc.vercel.com/${TEAM}`;
+const AUDIENCE = `https://vercel.com/${TEAM}`;
+const PRINT_PROJECT = process.env.PRINT_PROJECT_NAME || 'docufast';
+
+let jwks = null, jwksAt = 0;
+async function keys() {
+  if (!jwks || Date.now() - jwksAt > 3600_000) {
+    const r = await fetch(`${ISSUER}/.well-known/jwks`);
+    if (!r.ok) throw new HttpError(503, 'Could not check the caller');
+    jwks = (await r.json()).keys || []; jwksAt = Date.now();
+  }
+  return jwks;
+}
+const b64 = (s) => Buffer.from(s, 'base64url');
+
+/** Verifies a Vercel OIDC token (RS256) and returns its claims, or throws 401. */
+export async function verifyVercelToken(token) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3) throw new HttpError(401, 'Not allowed');
+  let head, claims;
+  try { head = JSON.parse(b64(parts[0])); claims = JSON.parse(b64(parts[1])); } catch { throw new HttpError(401, 'Not allowed'); }
+  if (head.alg !== 'RS256') throw new HttpError(401, 'Not allowed');
+  let jwk = (await keys()).find((k) => k.kid === head.kid);
+  if (!jwk) { jwks = null; jwk = (await keys()).find((k) => k.kid === head.kid); }   // keys rotated
+  if (!jwk) throw new HttpError(401, 'Not allowed');
+  const ok = crypto.verify('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), crypto.createPublicKey({ key: jwk, format: 'jwk' }), b64(parts[2]));
+  const now = Math.floor(Date.now() / 1000);
+  const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (!ok || claims.iss !== ISSUER || !aud.includes(AUDIENCE) || !(claims.exp > now) || (claims.nbf && claims.nbf > now + 60)) {
+    throw new HttpError(401, 'Not allowed');
+  }
+  if (claims.project !== PRINT_PROJECT) throw new HttpError(403, 'Not allowed');
+  return claims;
+}
+
+const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+
+export default handler(['POST'], async (req, res) => {
+  const auth = String(req.headers.authorization || '');
+  await verifyVercelToken(auth.startsWith('Bearer ') ? auth.slice(7) : '');
+  const b = await readJson(req);
+  const ref = String(b.ref || '');
+  if (!/^[a-f0-9]{32,80}$/.test(ref) || !b.title) throw new HttpError(400, 'Invalid request');
+  // only links inside this app
+  const url = /^\/[\w\-/?=&%.]*$/.test(String(b.url || '')) ? b.url : '/orders?type=print';
+
+  const admin = adminClient();
+  const { data: row } = await admin.from('print_refs').select('user_id').eq('ref', ref).maybeSingle();
+  if (!row) return send(res, 200, { sent: 0, reason: 'unknown-ref' });
+  send(res, 200, await pushToUser(admin, row.user_id, {
+    title: clean(b.title, 80), body: clean(b.body, 160), url, tag: clean(b.tag, 60) || undefined,
+  }));
+});
