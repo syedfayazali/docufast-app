@@ -9,6 +9,7 @@ import { getPrintRef, listMyPrints } from "@/lib/printShops";
 
 const STATUS = {
   unpaid: ["Not paid", "bg-slate-100 text-slate-600"],
+  counter: ["Pay at counter", "bg-orange-50 text-orange-800"],
   printing: ["Printing", "bg-amber-50 text-amber-800"],
   printed: ["Ready to collect", "bg-emerald-50 text-emerald-700"],
   collected: ["Collected", "bg-slate-100 text-slate-700"],
