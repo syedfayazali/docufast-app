@@ -20,7 +20,7 @@ export function Stars({ size = "h-3.5 w-3.5" }) {
 
 export function ShopRow({ s }) {
   return (
-    <div className={`overflow-hidden rounded-2xl border bg-white p-4 shadow-card ${s.canPrint ? "border-border" : "border-border opacity-70"}`}>
+    <div className={`overflow-hidden rounded-2xl border bg-white p-4 shadow-card ${s.featured ? "border-amber-300" : "border-border"} ${s.canPrint ? "" : "opacity-70"}`}>
       <Link to={`/print/${s.slug}`} state={{ shop: s }} className="block">
         {s.photos?.length > 0 && (
           <img src={photoUrl(s.photos[0], 480)} alt={`${s.name} shop`} loading="lazy" decoding="async" width="480" height="128"
@@ -29,6 +29,7 @@ export function ShopRow({ s }) {
         <div className="flex items-start justify-between gap-2">
           {s.logo && <img src={logoUrl(s.logo)} alt="" width="40" height="40" loading="lazy" className="h-10 w-10 shrink-0 rounded-xl border border-border bg-white object-cover" />}
           <div className="min-w-0 flex-1">
+            {s.featured && <p className="mb-0.5 text-[10.5px] font-bold uppercase tracking-wide text-amber-700" title="This shop paid to be shown here. The list below is in the normal order.">Featured · Ad</p>}
             <p className="truncate font-heading text-[15px] font-bold text-foreground">{s.name}</p>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
               {s.km != null && <span>{km(s.km)}</span>}
@@ -115,7 +116,7 @@ export default function PrintNearby() {
           : list.map((s) => <ShopRow key={s.slug} s={s} />)}
 
         <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
-          {!user && <>Sign in before you print to see your orders under My prints. </>}Shops that can print right now come first, then the nearest. Shops cannot pay to move up. Print money goes to the shop; DocuFast handles the online order.
+          {!user && <>Sign in before you print to see your orders under My prints. </>}Shops that can print right now come first, then the nearest. Up to 2 nearby shops may pay to show on top; they are marked “Featured · Ad”, and the rest of the list keeps its normal order. Print money goes to the shop; DocuFast handles the online order.
         </p>
       </main>
       <BottomNav />
