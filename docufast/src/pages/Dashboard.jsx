@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { FileText, Activity, Upload, Calendar, Headphones, ArrowRight, Clock, CheckCircle2, AlertCircle } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
+import LiveOrderCard from "@/components/LiveOrderCard";
 import StatusBadge from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
@@ -151,6 +152,7 @@ export default function Dashboard() {
           )}
         </div>
       </main>
+      <LiveOrderCard />
       <BottomNav />
     </div>
   );

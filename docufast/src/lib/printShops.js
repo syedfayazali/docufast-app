@@ -82,3 +82,11 @@ export function myLocation() {
     );
   });
 }
+
+// Orders still in progress (for the home-screen live card): code, stage, rider, handover code.
+export async function listLivePrints(ref) {
+  const r = await fetch(PRINT_BASE + "/api/app-orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref, live: true }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Could not load live orders");
+  return j.live || [];
+}

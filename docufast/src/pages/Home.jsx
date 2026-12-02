@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Search, ShieldCheck, Activity, Headphones, ChevronRight, FileText, Plane, ScrollText, Award, Users, Calendar, Truck, Printer } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
+import LiveOrderCard from "@/components/LiveOrderCard";
 import Footer from "@/components/Footer";
 import ServiceCard from "@/components/ServiceCard";
 import EmptyState from "@/components/EmptyState";
@@ -226,6 +227,7 @@ export default function Home() {
         )}
       </main>
       <Footer />
+      <LiveOrderCard />
       <BottomNav />
     </div>
   );

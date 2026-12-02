@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronRight, Printer, Truck } from "lucide-react";
+import { MapPin, Printer, Truck } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import EmptyState from "@/components/EmptyState";
@@ -42,15 +42,16 @@ export function PrintCard({ o, badge = null }) {
                     <li key={f.code} className="truncate">{f.name} · {f.pages} pg × {f.copies} · {f.color ? "Colour" : "B&W"}{f.duplex ? " · Double-sided" : ""}</li>
                   ))}
                 </ul>
-                <div className="mt-2 flex items-center justify-between text-xs">
-                  <span className="font-semibold">{inr(o.amount)}</span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-gold">
-                    {o.delivery ? <Truck className="h-3.5 w-3.5" /> : null}Track order <ChevronRight className="h-3.5 w-3.5" />
+                <div className="mt-2 text-xs font-semibold">{inr(o.amount)}</div>
+                <span role="button" onClick={(e) => { e.preventDefault(); navigate(`/print/track/${encodeURIComponent(o.code)}`); }}
+                  className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-navy text-sm font-semibold text-white active:scale-[.98]">
+                  {o.delivery ? <Truck className="h-4 w-4" /> : <MapPin className="h-4 w-4" />}Track order
+                </span>
+                {["printed", "collected"].includes(o.status) && (!o.delivery || o.delivery === "delivered") && !o.reviewed && !o.orderRated && (
+                  <span role="button" onClick={(e) => { e.preventDefault(); navigate(`/print/track/${encodeURIComponent(o.files[0].code)}#review`); }}
+                    className="mt-2 flex h-10 items-center justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800">
+                    ★ {o.shopReviewed ? "Rate your order" : `Rate ${o.shop}`}
                   </span>
-                </div>
-                {["printed", "collected"].includes(o.status) && !o.reviewed && (
-                  <span onClick={(e) => { e.preventDefault(); navigate(`/print/track/${encodeURIComponent(o.files[0].code)}#review`); }}
-                    className="mt-2 flex h-9 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800">★ Rate {o.shop}</span>
                 )}
                 {o.status === "printed" && !o.delivery && (
                   <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-[11.5px] text-emerald-900">Show code{o.files.length > 1 ? "s" : ""} <b>{o.files.map((f) => f.code).join(", ")}</b> at the counter to collect.</p>
