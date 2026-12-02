@@ -78,3 +78,25 @@ export async function pushNotify(type, id) {
     /* ignore */
   }
 }
+
+/**
+ * Called once the customer is signed in: switches alerts on without any extra button.
+ * - Permission already given (e.g. allowed on first open): quietly links this phone to this account.
+ * - Not asked yet: asks once per account on this phone (the app's own Android permission prompt).
+ * - Refused: does nothing (they can still allow it in Profile or the phone's settings).
+ */
+let autoDone = null;
+export async function autoEnablePush(userId) {
+  if (!userId || autoDone === userId || !pushSupported()) return;
+  autoDone = userId;
+  try {
+    if (Notification.permission === "denied") return;
+    const key = "df_push_asked_" + userId;
+    if (Notification.permission === "default") {
+      try { if (localStorage.getItem(key) === "1") return; localStorage.setItem(key, "1"); } catch { /* ignore */ }
+    }
+    await enablePush();
+  } catch {
+    /* never bother the customer with an error here */
+  }
+}

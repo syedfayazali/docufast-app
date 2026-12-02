@@ -10,7 +10,6 @@ import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
 import { fmtFull } from "@/lib/appointments";
 import { SkeletonList } from "@/components/loaders";
-import PushToggle from "@/components/PushToggle";
 
 const quickActions = [
   { label: "Apply for Service", icon: FileText, to: "/services" },
@@ -69,8 +68,6 @@ export default function Dashboard() {
           <h1 className="font-heading text-xl font-bold">{user?.full_name || "Customer"}</h1>
           <p className="mt-1 text-xs text-white/60">Manage your applications and appointments in one place.</p>
         </div>
-
-        <PushToggle nudge className="mt-4" />
 
         <div className="mt-4 grid grid-cols-3 gap-3">
           <StatCard label="Active" value={activeApps.length} icon={Clock} tone="text-amber-600 bg-amber-50" />

@@ -1,9 +1,11 @@
+import { useEffect } from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
+import { autoEnablePush } from '@/lib/push';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import HostGate from '@/components/HostGate';
@@ -66,7 +68,9 @@ import AdminShipments from '@/pages/admin/AdminShipments';
 import AdminShipmentDetail from '@/pages/admin/AdminShipmentDetail';
 
 const AuthenticatedApp = () => {
-  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, user } = useAuth();
+  // alerts switch on by themselves once someone is signed in (asks for permission once)
+  useEffect(() => { if (user?.id) autoEnablePush(user.id); }, [user?.id]);
 
   if (isLoadingPublicSettings || isLoadingAuth) {
     return <FullPageLoader />;
