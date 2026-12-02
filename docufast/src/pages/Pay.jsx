@@ -9,6 +9,7 @@ import { backend } from "@/api/backend";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/AuthContext";
 import { DocSpinner, PaymentProcessing } from "@/components/loaders";
+import { playTone } from "@/lib/sounds";
 
 const UPI_ID = "paytm.s2sk0dc@pty";
 const PAYEE_NAME = "Mr SYED FAYAZ ALI";
@@ -139,6 +140,7 @@ export default function Pay() {
       try {
         await authedPost("/api/verify-payment", body);
         setPayError("");
+        playTone("payment-done");
         await loadData();
         return;
       } catch (e) {

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Printer, Bike, PackageCheck, Store, CheckCircle2, ChevronUp, ChevronDown, Phone, MapPin, KeyRound, Wallet } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { getPrintRef, listLivePrints } from "@/lib/printShops";
+import { playTone } from "@/lib/sounds";
 
 // Small live card above the bottom bar while a print order is on its way.
 // Tap to open the full view; it goes away once the order is delivered or collected.
@@ -25,6 +26,7 @@ export default function LiveOrderCard() {
   const [open, setOpen] = useState(false);
   const [idx, setIdx] = useState(0);
   const timer = useRef(null);
+  const stages = useRef(null);   // last seen stage per order: a tone when one becomes ready / delivered
 
   useEffect(() => {
     if (!isAuthenticated) { setOrders([]); return; }
@@ -34,7 +36,13 @@ export default function LiveOrderCard() {
         const ref = await getPrintRef();
         if (!ref || stop) return;
         const list = await listLivePrints(ref);
-        if (!stop) setOrders(list);
+        if (stop) return;
+        if (stages.current) {
+          const moved = (st) => list.some((x) => x.stage === st && stages.current[x.code] && stages.current[x.code] !== st);
+          if (moved("delivered")) playTone("delivered"); else if (moved("ready")) playTone("printed");
+        }
+        stages.current = Object.fromEntries(list.map((x) => [x.code, x.stage]));
+        setOrders(list);
         // Check often while something is moving, rarely when nothing is.
         if (!stop) timer.current = setTimeout(load, list.length ? 15000 : 60000);
       } catch { if (!stop) timer.current = setTimeout(load, 30000); }

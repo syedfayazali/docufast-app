@@ -1,5 +1,6 @@
 // DocuFast Delivery (parcels sent via India Post): shared browser helpers.
 import { supabase } from "@/lib/supabase";
+import { playTone } from "@/lib/sounds";
 
 export const DELIVERY_FEE = 20;
 export const OFFICE = "DocuFast office, B.K. Reddy Colony, Mahabubnagar 509001";
@@ -106,7 +107,9 @@ export async function payAndVerify(checkout, { description, onConfirming } = {})
     for (let i = 0; i < 4; i += 1) {
       try {
         const r = await shipmentsApi(body);
-        return r.payment_status === "Paid" || r.status !== "Pending payment";
+        const paid = r.payment_status === "Paid" || r.status !== "Pending payment";
+        if (paid) playTone("payment-done");
+        return paid;
       } catch (e) {
         if (!outcome.ok) return false; // closed without paying: "not paid" is the expected answer
         if (i === 3) throw new Error("If money was deducted, we'll confirm it automatically within a few minutes.");
