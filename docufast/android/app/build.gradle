@@ -15,8 +15,8 @@ android {
         applicationId 'in.docufast.help'   // can never change after publishing
         minSdk 24
         targetSdk 36
-        versionCode 3                          // +1 for every new upload to Play
-        versionName '1.1'
+        versionCode 4                          // +1 for every new upload to Play
+        versionName '1.2'
 
         manifestPlaceholders = [
             hostName    : SITE_HOST,
@@ -26,6 +26,14 @@ android {
         resValue "string", "asset_statements",
             '[{ \\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], ' +
             '\\"target\\": {\\"namespace\\": \\"web\\", \\"site\\": \\"https://' + SITE_HOST + '\\"}}]'
+        // "Share -> DocuFast". The action must be the FULL address of the website's share target
+        // (Chrome checks it belongs to the verified site; a relative "/share-target" is ignored and
+        // the app just opens its home page). Must match share_target in public/manifest.json.
+        resValue "string", "share_target",
+            '{ \\"action\\": \\"https://' + SITE_HOST + '/share-target\\", \\"method\\": \\"POST\\", ' +
+            '\\"enctype\\": \\"multipart/form-data\\", \\"params\\": { \\"title\\": \\"title\\", \\"text\\": \\"text\\", ' +
+            '\\"files\\": [{ \\"name\\": \\"files\\", \\"accept\\": [\\"image/*\\", \\"application/pdf\\", ' +
+            '\\"application/vnd.openxmlformats-officedocument.wordprocessingml.document\\"] }] } }'
     }
 
     buildTypes {

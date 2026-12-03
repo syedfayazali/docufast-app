@@ -1,17 +1,4 @@
 <resources>
     <string name="app_name">DocuFast</string>
     <string name="share_label">Print with DocuFast</string>
-    <!-- Must match share_target in the website's manifest.json -->
-    <string name="share_target" translatable="false">
-        {
-            \"action\": \"/share-target\",
-            \"method\": \"POST\",
-            \"enctype\": \"multipart/form-data\",
-            \"params\": {
-                \"title\": \"title\",
-                \"text\": \"text\",
-                \"files\": [{ \"name\": \"files\", \"accept\": [\"image/*\", \"application/pdf\", \"application/vnd.openxmlformats-officedocument.wordprocessingml.document\"] }]
-            }
-        }
-    </string>
 </resources>
