@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink, Printer, RefreshCw } from "lucide-react";
 import { PRINT_BASE, cachedShop, getPrintRef, printUrl, statusUrl } from "@/lib/printShops";
 import { useAuth } from "@/lib/AuthContext";
+import { clearSharedFiles, getSharedFiles, rememberShop } from "@/lib/sharedFiles";
 
 // Ordering and tracking prints inside the app: the print system's customer pages run in a frame
 // under the app's own top bar, so the customer never leaves the app.
@@ -11,6 +12,9 @@ export default function PrintFrame({ mode }) {
   const { hash } = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [params] = useSearchParams();
+  const sharing = mode === "order" && params.get("share") === "1";
+  const frameRef = useRef(null);
   const [src, setSrc] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [slow, setSlow] = useState(false);
@@ -44,13 +48,22 @@ export default function PrintFrame({ mode }) {
   useEffect(() => {
     const on = (e) => {
       if (e.origin !== PRINT_BASE || e.data?.source !== "docufast-print") return;
+      // Shared from the gallery: hand the files over as soon as the print page says it is ready.
+      if (e.data.type === "ready" && sharing && e.source === frameRef.current?.contentWindow) {
+        getSharedFiles().then((files) => {
+          if (!files.length) return;
+          frameRef.current?.contentWindow?.postMessage({ source: "docufast-app", type: "files", files }, PRINT_BASE);
+          clearSharedFiles();
+        }).catch(() => {});
+      }
       if (e.data.type === "order") {
         try { Object.keys(sessionStorage).filter((k) => k.startsWith("df_my_prints")).forEach((k) => sessionStorage.removeItem(k)); } catch { /* ignore */ }
       }
     };
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
-  }, []);
+  }, [sharing]);
+  useEffect(() => { if (mode === "order" && slug) rememberShop(slug); }, [mode, slug]);
 
   const back = () => (window.history.length > 1 ? navigate(-1) : navigate(mode === "track" ? "/orders?type=print" : `/print/${slug}`));
 
@@ -68,6 +81,7 @@ export default function PrintFrame({ mode }) {
         {src && (
           <iframe
             key={src + tries}
+            ref={frameRef}
             src={src}
             title={title}
             onLoad={() => setLoaded(true)}
