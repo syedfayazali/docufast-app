@@ -10,7 +10,7 @@ import Footer from "@/components/Footer";
 import ServiceCard from "@/components/ServiceCard";
 import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
-import { CATEGORIES as categories, sortServices } from "@/lib/catalog";
+import { CATEGORIES, sortServices } from "@/lib/catalog";
 import { useAuth } from "@/lib/AuthContext";
 import { SkeletonList, ServiceCardSkeleton, SearchingLoader, SearchNotFound } from "@/components/loaders";
 
@@ -38,6 +38,9 @@ export default function Home() {
       .then((rows) => setServices(sortServices(rows.filter((s) => s.active !== false))))
       .catch(() => setServices([]));
   }, []);
+
+  // Only categories that have at least one live service (all of them while the list is loading).
+  const categories = services ? CATEGORIES.filter((c) => services.some((s) => s.category === c.name)) : CATEGORIES;
 
   // Every word must appear somewhere in the service (name, category or description).
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
