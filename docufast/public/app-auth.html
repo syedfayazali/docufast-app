@@ -42,10 +42,17 @@
   if (at && rt) { out.set('access_token', at); out.set('refresh_token', rt); }
   else if (code) out.set('code', code);
   else out.set('error', err ? String(err).slice(0, 200) : 'Google sign-in did not finish. Please try again.');
-  var target = 'intent://auth?' + out.toString() + '#Intent;scheme=dfhelp;package=in.docufast.help;end';
+  var query = out.toString();
+  var target = 'intent://auth?' + query + '#Intent;scheme=dfhelp;package=in.docufast.help;end';
   var back = document.getElementById('back');
-  back.href = target;
-  location.replace(target);
+  // The button uses the app's own link (dfhelp://auth?…). Chrome opens it on a tap even where it
+  // refuses an intent:// address that arrives at the end of a sign-in redirect.
+  back.href = 'dfhelp://auth?' + query;
+  back.addEventListener('click', function () {
+    // if the app link did nothing (very old Chrome), try the intent form on the same tap
+    setTimeout(function () { if (!document.hidden) location.href = target; }, 700);
+  });
+  try { location.replace(target); } catch (e) { /* Chrome may block this without a tap */ }
   // If Chrome didn't switch by itself, one tap does it.
   setTimeout(function () {
     document.getElementById('title').textContent = 'Signed in with Google';
