@@ -1,7 +1,7 @@
 // DocuFast Delivery (parcels sent via India Post): pricing and payment settlement. Server only.
 import { HttpError, razorpay } from './core.js';
 import { pushToUser, pushToAdmins } from './push.js';
-import { sendBrevo, shell, esc, siteBase } from './mail.js';
+import { sendBrevo, layout, siteBase, inr } from './mail.js';
 
 /** DocuFast's own fee per booking, shown separately from postage. */
 export const DELIVERY_FEE_INR = 20;
@@ -137,17 +137,51 @@ export async function settleShipmentOrder({ admin, order }) {
       title: 'New delivery booking', body: `${s.reference} · ${s.sender_name} → ${s.receiver_pin} · ₹${s.total_inr}`, url: `/admin-shipments/${s.id}`, tag: `ship-${s.id}`,
     });
   } catch (e) { console.error('[push]', e); }
+  const label = SERVICES[s.service]?.label || 'DocuFast Delivery';
+  // Booking confirmation + receipt for the customer.
+  if (up.customer_email) {
+    try {
+      await sendBrevo({
+        to: up.customer_email,
+        subject: `Booking confirmed – ${label} to ${up.receiver_pin} (${up.reference})`,
+        tags: ['shipment', 'booking'],
+        mail: layout({
+          preheader: `${inr(up.total_inr)} paid. Please bring your parcel to the DocuFast office.`,
+          badge: 'Booking confirmed', tone: 'success',
+          title: 'Your parcel booking is confirmed',
+          name: up.sender_name || up.customer_name,
+          lines: ['Thank you, we have received your payment. Please bring your parcel to the DocuFast office, packed and ready. We will weigh it, book it with India Post and send you the tracking number.'],
+          highlight: { label: 'Booking reference', value: up.reference },
+          rows: [
+            ['Service', `${label} (${SERVICES[up.service]?.carrier || 'India Post'})`],
+            ['To', `${up.receiver_name}, PIN ${up.receiver_pin}`],
+            ['Declared weight', `${up.declared_weight_g} g`],
+            ['Postage', inr(up.postage_inr)],
+            ['DocuFast fee', inr(up.fee_inr)],
+            ['Total paid', inr(up.total_inr)],
+            ['Payment ID', up.razorpay_payment_id || up.razorpay_order_id],
+          ],
+          button: { url: `${siteBase()}/shipments/${up.id}`, label: 'Track shipment' },
+          after: 'If the parcel weighs more than you declared, we will ask you to pay the difference before we send it.',
+          fine: 'DocuFast books your parcel with India Post and is not India Post itself. This e-mail confirms your payment; it is not a tax invoice.',
+        }),
+      });
+    } catch (e) { console.error('[ship-mail]', e); }
+  }
   if (process.env.MAIL_ADMIN_COPY) {
     try {
       await sendBrevo({
         to: process.env.MAIL_ADMIN_COPY,
-        subject: `New delivery booking – ${s.reference} (₹${s.total_inr})`,
-        html: shell({
-          heading: 'New delivery booking',
-          intro: `${s.sender_name} paid ₹${s.total_inr} for ${SERVICES[s.service]?.label || s.service} to PIN ${s.receiver_pin}.`,
-          bodyHtml: `<p style="font-size:14px">Reference <b>${esc(s.reference)}</b> · declared weight ${s.declared_weight_g} g</p>`,
-          buttonUrl: `${siteBase()}/admin-shipments/${s.id}`,
-          buttonLabel: 'Open shipment',
+        subject: `New delivery booking – ${inr(s.total_inr)} · ${s.reference}`,
+        tags: ['staff', 'shipment'],
+        mail: layout({
+          staff: true,
+          preheader: `${s.sender_name} → PIN ${s.receiver_pin} · ${inr(s.total_inr)}`,
+          badge: 'New booking', tone: 'brand',
+          title: `${inr(s.total_inr)} delivery booking`,
+          lines: [`${s.sender_name} booked ${label} to PIN ${s.receiver_pin}. The customer will bring the parcel to the office.`],
+          rows: [['Reference', s.reference], ['Sender', `${s.sender_name} · ${s.sender_phone || ''}`], ['Receiver', `${s.receiver_name}, ${s.receiver_pin}`], ['Declared weight', `${s.declared_weight_g} g`], ['Paid', inr(s.total_inr)]],
+          button: { url: `${siteBase()}/admin-shipments/${s.id}`, label: 'Open shipment' },
         }),
       });
     } catch (e) { console.error('[ship-mail]', e); }
@@ -167,17 +201,27 @@ export async function notifyEvent(admin, ev, s) {
   const to = s.customer_email;
   if (to) {
     try {
-      const track = s.tracking_number
-        ? `<p style="font-size:14px">India Post article no. <b>${esc(s.tracking_number)}</b></p>` : '';
+      const st = String(ev.status || '');
+      const tone = /deliver(ed)?$/i.test(st) && !/not/i.test(st) ? 'success' : /not delivered|returned|cancel/i.test(st) ? 'danger' : /top-up/i.test(st) ? 'warning' : 'info';
+      const title = {
+        Received: 'We have received your parcel', Booked: 'Your parcel is booked with India Post', 'In transit': 'Your parcel is on its way',
+        'Out for delivery': 'Your parcel is out for delivery', Delivered: 'Your parcel has been delivered', 'Not delivered': 'Delivery was not completed',
+        Returned: 'Your parcel is being returned', Cancelled: 'Your booking is cancelled', 'Top-up due': 'Please pay the extra postage',
+      }[st] || `Shipment update: ${st}`;
       mail = await sendBrevo({
         to,
-        subject: `${ev.status} – ${s.reference}`,
-        html: shell({
-          heading: line,
-          intro: `Hello ${esc(s.sender_name)}, here is an update on your ${esc(label)} shipment to ${esc(s.receiver_name)} (${esc(s.receiver_pin)}).`,
-          bodyHtml: `${ev.message ? `<p style="font-size:14px;white-space:pre-line">${esc(ev.message)}</p>` : ''}${track}<p style="font-size:12px;color:#64748b">DocuFast books your item with India Post and is not India Post itself.</p>`,
-          buttonUrl: `${siteBase()}/shipments/${s.id}`,
-          buttonLabel: 'Track shipment',
+        subject: `${title} – ${s.reference}`,
+        tags: ['shipment', 'update'],
+        mail: layout({
+          preheader: `${st}${ev.place ? ` · ${ev.place}` : ''}${s.tracking_number ? ` · India Post ${s.tracking_number}` : ''}`,
+          badge: st, tone, title,
+          name: s.sender_name || s.customer_name,
+          lines: [`Here is the latest on your ${label} parcel to ${s.receiver_name} (PIN ${s.receiver_pin}).`],
+          highlight: s.tracking_number ? { label: 'India Post article number', value: s.tracking_number } : null,
+          rows: [['Status', st], ['Location', ev.place || ''], ['Reference', s.reference]],
+          message: ev.message || '',
+          button: { url: `${siteBase()}/shipments/${s.id}`, label: st === 'Top-up due' ? 'Pay now' : 'Track shipment' },
+          fine: 'DocuFast books your parcel with India Post and is not India Post itself.',
         }),
       });
     } catch (e) { console.error('[ship-mail]', e); }

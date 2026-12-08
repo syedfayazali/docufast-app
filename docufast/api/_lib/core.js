@@ -2,7 +2,7 @@
 // Files starting with "_" are NOT exposed as routes by Vercel.
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { sendBrevo, shell, esc, siteBase } from './mail.js';
+import { sendBrevo, layout, siteBase, inr, istDate } from './mail.js';
 import { pushToUser, pushToAdmins } from './push.js';
 
 export function env(name) {
@@ -220,18 +220,56 @@ export async function settleOrder({ admin, orderId, fetchImpl = fetch }) {
     }
   }
 
+  // Payment receipt for the customer (best effort; never blocks the payment).
+  if (updated) {
+    try {
+      let to = updated.customer_email;
+      if (!to && updated.created_by_id) to = (await admin.auth.admin.getUserById(updated.created_by_id)).data?.user?.email;
+      const p = updated;
+      await sendBrevo({
+        to,
+        subject: `Payment received – ${inr(p.total)} for ${p.service_name} (${p.application_ref})`,
+        tags: ['payment-receipt'],
+        mail: layout({
+          preheader: `We received ${inr(p.total)}. Your application is now under review.`,
+          badge: 'Payment received', tone: 'success',
+          title: 'Thank you, your payment is confirmed',
+          name: p.customer_name,
+          lines: [`We have received your payment for ${p.service_name}. Your application is now with our team for review, and we will keep you updated at every step.`],
+          rows: [
+            ['Application', p.application_ref],
+            ['Service', p.service_name],
+            ...(Number(p.government_fee) ? [['Government fee', inr(p.government_fee)]] : []),
+            ...(Number(p.service_charge) ? [['Service charge', inr(p.service_charge)]] : []),
+            ...(Number(p.other_charges) ? [['Other charges', inr(p.other_charges)]] : []),
+            ['Total paid', inr(p.total)],
+            ['Paid on', istDate(p.paid_at || new Date())],
+            ['Payment ID', p.razorpay_payment_id || p.razorpay_order_id || p.reference],
+          ],
+          button: { url: `${siteBase()}/applications${p.application_id ? `/${p.application_id}` : ''}`, label: 'Track my application' },
+          fine: 'This e-mail confirms your payment. It is not a tax invoice. Keep it for your records.',
+        }),
+      });
+    } catch (e) {
+      console.error('[receipt-mail]', e);
+    }
+  }
+
   // Tell the owner a new paid order arrived (best effort; never blocks the payment).
   if (updated && process.env.MAIL_ADMIN_COPY) {
     try {
       await sendBrevo({
         to: process.env.MAIL_ADMIN_COPY,
-        subject: `New order – ${pay.application_ref} (₹${pay.total})`,
-        html: shell({
-          heading: 'New paid order',
-          intro: `${pay.customer_name} paid ₹${pay.total} for ${pay.service_name}.`,
-          bodyHtml: `<p style="font-size:14px">Reference <b>${esc(pay.application_ref)}</b></p>`,
-          buttonUrl: `${siteBase()}/admin-orders${pay.application_id ? `/${pay.application_id}` : ''}`,
-          buttonLabel: 'Open order',
+        subject: `New paid order – ${inr(pay.total)} · ${pay.service_name} (${pay.application_ref})`,
+        tags: ['staff', 'new-order'],
+        mail: layout({
+          staff: true,
+          preheader: `${pay.customer_name} paid ${inr(pay.total)} for ${pay.service_name}`,
+          badge: 'New order', tone: 'brand',
+          title: `${inr(pay.total)} received`,
+          lines: [`${pay.customer_name} has paid for ${pay.service_name}. The application has moved to Under Review.`],
+          rows: [['Customer', pay.customer_name], ['Service', pay.service_name], ['Application', pay.application_ref], ['Amount', inr(pay.total)]],
+          button: { url: `${siteBase()}/admin-orders${pay.application_id ? `/${pay.application_id}` : ''}`, label: 'Open order' },
         }),
       });
     } catch (e) {

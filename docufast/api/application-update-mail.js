@@ -1,7 +1,7 @@
 // POST /api/application-update-mail   body: { id }   (admin only)
 // E-mails the customer one update (note / reference number) the team just posted.
 import { adminClient, requireUser, handler, readJson, send, HttpError } from './_lib/core.js';
-import { sendBrevo, shell, esc, siteUrlFrom } from './_lib/mail.js';
+import { sendBrevo, layout, siteUrlFrom } from './_lib/mail.js';
 
 export default handler(['POST'], async (req, res) => {
   const admin = adminClient();
@@ -21,20 +21,22 @@ export default handler(['POST'], async (req, res) => {
   let to = a.customer_email;
   if (!to && a.created_by_id) to = (await admin.auth.admin.getUserById(a.created_by_id)).data?.user?.email;
 
-  const ref = u.ref_number
-    ? `<div style="margin:12px 0;padding:14px;border:2px solid #0A1D4D;border-radius:12px;background:#f8fafc;text-align:center">
-         <div style="font-size:12px;color:#64748b;margin-bottom:4px">${esc(u.ref_label || 'Reference number')}</div>
-         <div style="font-size:24px;font-weight:800;letter-spacing:1px;color:#0A1D4D;word-break:break-all">${esc(u.ref_number)}</div></div>` : '';
-  const msg = u.message ? `<p style="font-size:14px;color:#0f172a;white-space:pre-line">${esc(u.message)}</p>` : '';
-  const link = u.link ? `<p style="font-size:13px"><a href="${esc(u.link)}">${esc(u.link)}</a></p>` : '';
-  const html = shell({
-    heading: u.title || 'New update on your application',
-    intro: `Hello ${a.customer_name}, here is an update on ${a.service_name} (${a.reference}).`,
-    bodyHtml: ref + msg + link,
-    buttonUrl: `${siteUrlFrom(req)}/applications/${a.id}`,
-    buttonLabel: 'View my application',
+  const title = u.title || 'New update on your application';
+  const mail = layout({
+    preheader: u.ref_number ? `${u.ref_label || 'Reference number'}: ${u.ref_number} · ${a.service_name}` : `${title} · ${a.service_name} (${a.reference})`,
+    badge: 'Application update', tone: 'info',
+    title,
+    name: a.customer_name,
+    lines: [`There is a new update on your ${a.service_name} application.`],
+    highlight: u.ref_number ? { label: u.ref_label || 'Reference number', value: u.ref_number } : null,
+    rows: [['Application', a.reference], ['Service', a.service_name], ['Status', a.status]],
+    message: u.message || '',
+    messageTitle: 'Update from our team',
+    button: { url: `${siteUrlFrom(req)}/applications/${a.id}`, label: 'View my application' },
+    link: u.link ? { url: u.link, label: 'Useful link' } : null,
+    fine: u.ref_number ? 'Please keep this number safe. You may need it to track your application on the official portal.' : '',
   });
-  const r = await sendBrevo({ to, subject: `${u.title || 'Update'} – ${a.reference}`, html, bcc: process.env.MAIL_ADMIN_COPY });
+  const r = await sendBrevo({ to, subject: `${title} – ${a.service_name} (${a.reference})`, mail, bcc: process.env.MAIL_ADMIN_COPY, tags: ['application-update'] });
   if (r.sent) await admin.from('application_updates').update({ mailed_at: new Date().toISOString() }).eq('id', id);
   send(res, 200, r);
 });
