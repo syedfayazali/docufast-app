@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { SHARE_CACHE } from "@/lib/sharedFiles";
+import { getPrintRef, forgetPrintRef } from "@/lib/printShops";
 
 const RETURN_KEY = "df_native_return";
 
@@ -88,4 +89,29 @@ export async function takeNativeShare() {
 
 if (typeof window !== "undefined") {
   onNative((msg) => { if (msg.type === "auth") finishAuth(msg); });
+}
+
+/**
+ * The app's own notifications (2.1+): when a customer is signed in, the app signs this phone up with
+ * their private print reference (the same one their print orders carry), so "printed — ready to
+ * collect", delivery updates and DocuFast offers arrive as DocuFast notifications. Signing out
+ * takes the phone off again. Nothing happens in a normal browser or an older app.
+ */
+let pushFor = null;
+async function syncAppPush(session) {
+  if (!has("customerPush")) return;
+  const id = session?.user?.id || null;
+  if (id === pushFor) return;
+  forgetPrintRef();
+  if (!id) { pushFor = null; try { window.DFNative.customerPushOff(); } catch { /* ignore */ } return; }
+  pushFor = id;
+  const ref = await getPrintRef().catch(() => null);
+  if (ref && pushFor === id) { try { window.DFNative.customerPush(ref); } catch { /* ignore */ } }
+}
+if (typeof window !== "undefined" && has("customerPush")) {
+  supabase.auth.getSession().then(({ data }) => syncAppPush(data?.session)).catch(() => {});
+  supabase.auth.onAuthStateChange((event, session) => {
+    // Defer: calling Supabase inside this callback can deadlock.
+    if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "INITIAL_SESSION") setTimeout(() => syncAppPush(session), 0);
+  });
 }

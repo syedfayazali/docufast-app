@@ -42,6 +42,8 @@ export function getPrintRef() {
   }
   return refPromise;
 }
+/** A different customer signed in (or out): look the reference up again. */
+export function forgetPrintRef() { refPromise = null; }
 export async function listMyPrints(ref) {
   const r = await fetch(PRINT_BASE + "/api/app-orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref }) });
   const j = await r.json().catch(() => ({}));
