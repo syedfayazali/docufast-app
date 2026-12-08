@@ -5,8 +5,16 @@ import { cva } from "class-variance-authority";
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import useBackClose from "@/lib/useBackClose"
 
-const Sheet = SheetPrimitive.Root
+function Sheet({ open, defaultOpen, onOpenChange, ...props }) {
+  // Controlled or not, track whether it is open so the phone's Back button closes it.
+  const [inner, setInner] = React.useState(!!defaultOpen)
+  const isOpen = open !== undefined ? open : inner
+  const change = React.useCallback((v) => { if (open === undefined) setInner(v); onOpenChange?.(v) }, [open, onOpenChange])
+  useBackClose(isOpen, () => change(false))
+  return <SheetPrimitive.Root open={isOpen} onOpenChange={change} {...props} />
+}
 
 const SheetTrigger = SheetPrimitive.Trigger
 

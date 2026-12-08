@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { User, Pencil, FileText, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar } from "lucide-react";
+import { Pencil, FileText, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import MembershipCard from "@/components/MembershipCard";
@@ -24,6 +24,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { uploadAvatar } from "@/lib/avatar";
 import { DocSpinner } from "@/components/loaders";
+import { dfAlert } from "@/lib/dialog";
 
 const menu = [
   { label: "My Orders", icon: FileText, to: "/orders" },
@@ -100,7 +101,7 @@ export default function Profile() {
       window.location.href = "/login";
     } catch {
       setDeleting(false);
-      alert("Could not send your request. Please contact us from the Contact page.");
+      dfAlert("Could not send your request\nPlease contact us from the Contact page.");
     }
   };
 

@@ -4,6 +4,7 @@ import { backend } from "@/api/backend";
 import { supabase } from "@/lib/supabase";
 import { pushNotify } from "@/lib/push";
 import { DocSpinner } from "@/components/loaders";
+import { dfConfirm } from "@/lib/dialog";
 
 const field = "w-full rounded-xl border border-border bg-white px-3 py-2 text-sm outline-none focus:border-gold";
 const stamp = (d) => new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
@@ -63,7 +64,7 @@ export default function UpdateComposer({ application }) {
   };
 
   const remove = async (id) => {
-    if (!window.confirm("Delete this update? The customer will no longer see it.")) return;
+    if (!(await dfConfirm("Delete this update?\nThe customer will no longer see it.", { ok: "Delete", danger: true }))) return;
     try { await backend.entities.ApplicationUpdate.delete(id); load(); } catch (e) { setErr(e.message); }
   };
 

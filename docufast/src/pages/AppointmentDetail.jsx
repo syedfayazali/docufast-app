@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { ChevronLeft, Printer, CalendarPlus, MapPin, Phone } from "lucide-react";
+import { ChevronLeft, Printer, CalendarPlus } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { backend } from "@/api/backend";
@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { fmtFull, fmtTime, canChange, statusTone, downloadIcs, notifyAppointment } from "@/lib/appointments";
 import { cn } from "@/lib/utils";
 import { InlineLoader } from "@/components/loaders";
+import { dfConfirm } from "@/lib/dialog";
 
 const stamp = (d) => new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
 
@@ -34,10 +35,10 @@ export default function AppointmentDetail() {
     ]);
     setA(row); setS(st);
   };
-  useEffect(() => { load().catch(() => setErr("Appointment not found.")); /* eslint-disable-next-line */ }, [id]);
+  useEffect(() => { load().catch(() => setErr("Appointment not found."));   }, [id]);
 
   const cancel = async () => {
-    if (!window.confirm("Cancel this appointment?")) return;
+    if (!(await dfConfirm("Cancel this appointment?", { ok: "Cancel appointment", cancel: "Keep it", danger: true }))) return;
     setBusy(true); setErr("");
     try {
       await backend.entities.Appointment.update(a.id, { status: "Cancelled" });

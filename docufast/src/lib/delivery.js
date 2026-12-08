@@ -1,6 +1,7 @@
 // DocuFast Delivery (parcels sent via India Post): shared browser helpers.
 import { supabase } from "@/lib/supabase";
 import { playTone } from "@/lib/sounds";
+import { closePayWindow } from "@/lib/native";
 
 export const DELIVERY_FEE = 20;
 export const OFFICE = "DocuFast office, B.K. Reddy Colony, Mahabubnagar 509001";
@@ -93,7 +94,7 @@ export async function payAndVerify(checkout, { description, onConfirming } = {})
       description: description || "DocuFast Delivery",
       prefill: checkout.prefill,
       theme: { color: "#0B1F4B" },
-      handler: (resp) => resolve({ ok: true, resp }),
+      handler: (resp) => { closePayWindow(); resolve({ ok: true, resp }); },
       modal: { ondismiss: () => resolve({ ok: false }) },
     });
     rzp.open();

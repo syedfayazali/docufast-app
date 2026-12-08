@@ -6,6 +6,7 @@ import { notifyAppointment } from "@/lib/appointments";
 import { fmtTime, fmtFull, todayIST, addDays, DAY_NAMES, statusTone } from "@/lib/appointments";
 import { cn } from "@/lib/utils";
 import { DocSpinner, InlineLoader } from "@/components/loaders";
+import { dfConfirm } from "@/lib/dialog";
 
 const field = "w-full rounded-xl border border-border bg-white px-3 py-2 text-sm outline-none focus:border-gold";
 const istDay = (d) => new Date(new Date(d).getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
@@ -112,7 +113,7 @@ export default function AdminAppointments() {
                   <div className="mt-2 grid grid-cols-3 gap-2">
                     <button disabled={busy === a.id} onClick={() => setStatus(a, "Completed")} className="rounded-xl bg-emerald-600 px-2 py-2 text-xs font-semibold text-white disabled:opacity-50">Done</button>
                     <button disabled={busy === a.id} onClick={() => setStatus(a, "No Show")} className="rounded-xl border border-border px-2 py-2 text-xs font-semibold text-foreground disabled:opacity-50">No-show</button>
-                    <button disabled={busy === a.id} onClick={() => window.confirm("Cancel this appointment? The customer will see it as cancelled.") && setStatus(a, "Cancelled")} className="rounded-xl border border-red-200 px-2 py-2 text-xs font-semibold text-red-700 disabled:opacity-50">Cancel</button>
+                    <button disabled={busy === a.id} onClick={async () => (await dfConfirm("Cancel this appointment?\nThe customer will see it as cancelled.", { ok: "Cancel appointment", cancel: "Keep it", danger: true })) && setStatus(a, "Cancelled")} className="rounded-xl border border-red-200 px-2 py-2 text-xs font-semibold text-red-700 disabled:opacity-50">Cancel</button>
                   </div>
                 )}
               </div>

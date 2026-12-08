@@ -5,8 +5,16 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import useBackClose from "@/lib/useBackClose"
 
-const Dialog = DialogPrimitive.Root
+function Dialog({ open, defaultOpen, onOpenChange, ...props }) {
+  // Controlled or not, track whether it is open so the phone's Back button closes it.
+  const [inner, setInner] = React.useState(!!defaultOpen)
+  const isOpen = open !== undefined ? open : inner
+  const change = React.useCallback((v) => { if (open === undefined) setInner(v); onOpenChange?.(v) }, [open, onOpenChange])
+  useBackClose(isOpen, () => change(false))
+  return <DialogPrimitive.Root open={isOpen} onOpenChange={change} {...props} />
+}
 
 const DialogTrigger = DialogPrimitive.Trigger
 

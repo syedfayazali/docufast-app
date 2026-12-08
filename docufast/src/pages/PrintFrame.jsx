@@ -4,6 +4,7 @@ import { ArrowLeft, ExternalLink, Printer, RefreshCw } from "lucide-react";
 import { PRINT_BASE, cachedShop, getPrintRef, printUrl, statusUrl } from "@/lib/printShops";
 import { useAuth } from "@/lib/AuthContext";
 import { clearSharedFiles, getSharedFiles, rememberShop } from "@/lib/sharedFiles";
+import { closePayWindow } from "@/lib/native";
 
 // Ordering and tracking prints inside the app: the print system's customer pages run in a frame
 // under the app's own top bar, so the customer never leaves the app.
@@ -57,6 +58,7 @@ export default function PrintFrame({ mode }) {
         }).catch(() => {});
       }
       if (e.data.type === "order") {
+        closePayWindow();
         try { Object.keys(sessionStorage).filter((k) => k.startsWith("df_my_prints")).forEach((k) => sessionStorage.removeItem(k)); } catch { /* ignore */ }
       }
     };

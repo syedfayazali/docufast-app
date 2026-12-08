@@ -3,6 +3,7 @@ import AdminLayout from "@/components/AdminLayout";
 import { backend } from "@/api/backend";
 import { Plus, Pencil, Check, Trash2, LayoutGrid, X } from "lucide-react";
 import { DocSpinner } from "@/components/loaders";
+import { dfConfirm } from "@/lib/dialog";
 
 const empty = {
   name: "", category: "", short_description: "", description: "",
@@ -67,7 +68,7 @@ export default function ServiceEditor() {
   };
 
   const removeCategory = async (name) => {
-    if (!confirm(`Delete category "${name}"? Existing services will keep their current category.`)) return;
+    if (!(await dfConfirm(`Delete category "${name}"?\nExisting services will keep their current category.`, { ok: "Delete", danger: true }))) return;
     try {
       const recs = await backend.entities.Category.filter({ name });
       await Promise.all(recs.map((r) => backend.entities.Category.delete(r.id)));
@@ -110,7 +111,7 @@ export default function ServiceEditor() {
   };
 
   const remove = async (id) => {
-    if (!confirm("Delete this service?")) return;
+    if (!(await dfConfirm("Delete this service?", { ok: "Delete", danger: true }))) return;
     await backend.entities.Service.delete(id);
     load();
   };

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { MapPin, Plus, Trash2, Pencil, Check, LocateFixed, Home, Briefcase, Star, X, ChevronRight } from "lucide-react";
 import { createPortal } from "react-dom";
+import useBackClose from "@/lib/useBackClose";
 import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
 import { DocSpinner } from "@/components/loaders";
@@ -213,6 +214,7 @@ export default function AddressPicker({ selectedId, onSelect, selectable = true 
   };
   const openEdit = (a) => { setError(""); setNote(""); setShowPlace(false); setEditing({ ...EMPTY, ...a }); };
   const close = () => { setEditing(null); setError(""); };
+  useBackClose(!!editing, close);
 
   if (loading) {
     return (

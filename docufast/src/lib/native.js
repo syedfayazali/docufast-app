@@ -115,3 +115,8 @@ if (typeof window !== "undefined" && has("customerPush")) {
     if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "INITIAL_SESSION") setTimeout(() => syncAppPush(session), 0);
   });
 }
+
+/** After a payment: the app closes any bank / UPI window still covering the page (no white screen). */
+export function closePayWindow() {
+  try { window.DFNative?.closePayWindow?.(); } catch { /* not in the app, or an older app */ }
+}

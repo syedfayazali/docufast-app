@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/AuthContext";
 import { DocSpinner, PaymentProcessing } from "@/components/loaders";
 import { playTone } from "@/lib/sounds";
+import { closePayWindow } from "@/lib/native";
 
 const UPI_ID = "paytm.s2sk0dc@pty";
 const PAYEE_NAME = "Mr SYED FAYAZ ALI";
@@ -98,7 +99,7 @@ export default function Pay() {
           description: `${application.service_name || "Service"} · ${application.reference || ""}`.trim(),
           prefill: order.prefill,
           theme: { color: "#0B1F4B" },
-          handler: (resp) => resolve({ ok: true, resp }),
+          handler: (resp) => { closePayWindow(); resolve({ ok: true, resp }); },
           modal: { ondismiss: () => resolve({ ok: false }) },
         });
         rzp.on("payment.failed", (r) => {
