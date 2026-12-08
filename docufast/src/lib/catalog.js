@@ -2,7 +2,7 @@ import {
   Plane, CreditCard, FileText, ScrollText, ShieldCheck, Link2, IdCard, Vote, Car, Award, Home, Baby, Users,
   Search, Copy, KeyRound, LayoutGrid,
   Briefcase, Receipt, Store, HardHat, Utensils, Handshake, Globe, Landmark, Factory, FileSpreadsheet, Building2, Stamp,
-  Scale, FileSignature, GraduationCap, FileCheck, PenLine, HandCoins, Feather,
+  Scale, FileSignature, GraduationCap, FileCheck, PenLine, HandCoins, Feather, BadgeCheck,
 } from "lucide-react";
 
 // The four service categories, in the order customers see them.
@@ -13,6 +13,7 @@ export const CATEGORIES = [
   { name: "Certificates", icon: FileText, color: "bg-blue-50 text-blue-700", blurb: "Income, caste, birth & more" },
   { name: "Property Documents", icon: ScrollText, color: "bg-emerald-50 text-emerald-700", blurb: "Deeds, EC, certified copies" },
   { name: "Legal Documents", icon: Scale, color: "bg-rose-50 text-rose-700", blurb: "Affidavits, agreements, POA, ready to print" },
+  { name: "Attestation & Apostille", icon: BadgeCheck, color: "bg-teal-50 text-teal-700", blurb: "Certificates for jobs and study abroad" },
   { name: "Business Registrations", icon: Briefcase, color: "bg-violet-50 text-violet-700", blurb: "GST, Udyam, trade & labour licence, FSSAI" },
 ];
 
@@ -20,7 +21,7 @@ const ICONS = {
   Plane, CreditCard, FileText, ScrollText, ShieldCheck, Link: Link2, IdCard, Vote, Car, Award, Home, Baby, Users,
   Search, Copy, KeyRound,
   Briefcase, Receipt, Store, HardHat, Utensils, Handshake, Globe, Landmark, Factory, FileSpreadsheet, Building2, Stamp,
-  Scale, FileSignature, GraduationCap, FileCheck, PenLine, HandCoins, Feather,
+  Scale, FileSignature, GraduationCap, FileCheck, PenLine, HandCoins, Feather, BadgeCheck,
 };
 
 export const categoryMeta = (name) =>
