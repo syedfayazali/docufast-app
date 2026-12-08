@@ -35,6 +35,22 @@
     document.getElementById('text').textContent = 'This page finishes Google sign-in for the DocuFast app. Open the app and sign in there.';
     return;
   }
+  // Android may hand this address straight to the DocuFast app (its website links open in the app),
+  // so this page can be running inside the app itself. Then there is nothing to hand back: finish the
+  // sign-in right here. The website reads the session from the address (#access_token… or ?code=).
+  var inApp = false;
+  try { inApp = !!window.DFNative && typeof window.DFNative.openAuth === 'function'; } catch (e) { inApp = false; }
+  if (inApp) {
+    var to = '/';
+    try { to = localStorage.getItem('df_native_return') || '/'; localStorage.removeItem('df_native_return'); } catch (e) { to = '/'; }
+    if (to.charAt(0) !== '/' || to.indexOf('//') === 0 || to.indexOf('\\') !== -1) to = '/';
+    var path = to.split('#')[0];
+    if (h.get('access_token') && h.get('refresh_token')) { location.replace(path + '#' + h.toString()); return; }
+    if (q.get('code')) { location.replace(path + (path.indexOf('?') === -1 ? '?' : '&') + 'code=' + encodeURIComponent(q.get('code'))); return; }
+    document.getElementById('title').textContent = 'Google sign-in did not finish';
+    document.getElementById('text').textContent = 'Go back and tap Continue with Google again.';
+    return;
+  }
   var out = new URLSearchParams();
   out.set('state', state);
   var at = h.get('access_token'), rt = h.get('refresh_token'), code = q.get('code');
