@@ -1,14 +1,15 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Bell, Search as SearchIcon, User, X } from "lucide-react";
 import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
-import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/AuthContext";
+import useNotifDot from "@/lib/useNotifDot";
 
 export default function Header({ title, showSearch = false, onSearch, searchValue }) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const dot = useNotifDot(user);
   const [photoFailed, setPhotoFailed] = useState(false);
   return (
     <header className="sticky top-0 z-30 bg-navy text-white pt-[env(safe-area-inset-top)]">
@@ -21,10 +22,10 @@ export default function Header({ title, showSearch = false, onSearch, searchValu
           <button
             onClick={() => navigate("/notifications")}
             className="relative flex h-11 w-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
-            aria-label="Notifications"
+            aria-label={dot ? "Notifications, new updates" : "Notifications"}
           >
             <Bell className="h-5 w-5" />
-            <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-gold" />
+            {dot && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-gold" />}
           </button>
           <button
             onClick={() => navigate("/profile")}

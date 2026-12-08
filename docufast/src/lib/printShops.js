@@ -50,6 +50,13 @@ export async function listMyPrints(ref) {
   if (!r.ok) throw new Error(j.error || "Could not load your prints");
   return j.orders;
 }
+/** Offers DocuFast sent to this customer's group in the last 30 days (Notifications page). */
+export async function listMyOffers(ref) {
+  const r = await fetch(PRINT_BASE + "/api/app-orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref, offers: true }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Could not load offers");
+  return (j.offers || []).map((o) => ({ ...o, image: o.image ? PRINT_BASE + o.image : null }));
+}
 export const directionsUrl = (s) => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
 export const perPage = (paise) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 export const km = (k) => (k == null ? "" : k < 0.1 ? "Under 100 m" : k < 1 ? `${Math.round(k * 1000)} m` : `${k} km`);
