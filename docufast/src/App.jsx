@@ -10,68 +10,91 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import HostGate from '@/components/HostGate';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import { FullPageLoader, OfflineBanner } from '@/components/loaders';
+import { FullPageLoader, OfflineBanner, PageFallback } from '@/components/loaders';
+import { hideSplash } from '@/lib/splash';
 import { lazy, Suspense } from 'react';
 import AdminRoute from '@/components/AdminRoute';
+import AdminHomeGate from '@/components/AdminHomeGate';
+import AdminViewBar from '@/components/AdminViewBar';
 
 // Auth pages
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
-import ForgotPassword from '@/pages/ForgotPassword';
-import ResetPassword from '@/pages/ResetPassword';
 
 // Public pages
 import Home from '@/pages/Home';
 import RoleRedirect from '@/components/RoleRedirect';
-import Services from '@/pages/Services';
-import PrintNearby from '@/pages/PrintNearby';
-import PrintShop from '@/pages/PrintShop';
-import PrintFrame from '@/pages/PrintFrame';
-import PrintShare from '@/pages/PrintShare';
-import ServiceDetail from '@/pages/ServiceDetail';
-import About from '@/pages/About';
-import Help from '@/pages/Help';
-import Terms from '@/pages/legal/Terms';
-import Privacy from '@/pages/legal/Privacy';
-import Refund from '@/pages/legal/Refund';
-import Contact from '@/pages/legal/Contact';
-import DeleteAccount from '@/pages/legal/DeleteAccount';
 
 // Customer pages
-import Dashboard from '@/pages/Dashboard';
-import Orders from '@/pages/Orders';
-import ApplicationDetail from '@/pages/ApplicationDetail';
-import Apply from '@/pages/Apply';
-import ApplySuccess from '@/pages/ApplySuccess';
-import Payments from '@/pages/Payments';
-import Notifications from '@/pages/Notifications';
-import Profile from '@/pages/Profile';
-import Pay from '@/pages/Pay';
-import Receipt from '@/pages/Receipt';
-import BookAppointment from '@/pages/BookAppointment';
-import MyAppointments from '@/pages/MyAppointments';
-import AppointmentDetail from '@/pages/AppointmentDetail';
-import SendParcel from '@/pages/SendParcel';
-import ShipmentDetail from '@/pages/ShipmentDetail';
 
 // Development-only gallery of the loading kit (left out of production builds)
 const LoadingKit = import.meta.env.DEV ? lazy(() => import('@/pages/LoadingKit')) : null;
 
 // Admin pages
-import AdminDashboard from '@/pages/admin/AdminDashboard';
-import ServiceEditor from '@/pages/admin/ServiceEditor';
-import AdminUsers from '@/pages/admin/AdminUsers';
-import AdminPayments from '@/pages/admin/AdminPayments';
-import AdminAppointments from '@/pages/admin/AdminAppointments';
-import AdminOrders from '@/pages/admin/AdminOrders';
-import AdminOrderDetail from '@/pages/admin/AdminOrderDetail';
-import AdminShipments from '@/pages/admin/AdminShipments';
-import AdminShipmentDetail from '@/pages/admin/AdminShipmentDetail';
+
+// Pages load in their own small files: the app opens with only the home and sign-in screens, then
+// fetches the rest quietly in the background (see preloadPages), so moving around stays instant.
+const pageLoaders = [];
+const page = (load) => { pageLoaders.push(load); return lazy(load); };
+const ForgotPassword = page(() => import('@/pages/ForgotPassword'));
+const ResetPassword = page(() => import('@/pages/ResetPassword'));
+const Services = page(() => import('@/pages/Services'));
+const PrintNearby = page(() => import('@/pages/PrintNearby'));
+const PrintShop = page(() => import('@/pages/PrintShop'));
+const PrintFrame = page(() => import('@/pages/PrintFrame'));
+const PrintShare = page(() => import('@/pages/PrintShare'));
+const ServiceDetail = page(() => import('@/pages/ServiceDetail'));
+const About = page(() => import('@/pages/About'));
+const Help = page(() => import('@/pages/Help'));
+const Terms = page(() => import('@/pages/legal/Terms'));
+const Privacy = page(() => import('@/pages/legal/Privacy'));
+const Refund = page(() => import('@/pages/legal/Refund'));
+const Contact = page(() => import('@/pages/legal/Contact'));
+const DeleteAccount = page(() => import('@/pages/legal/DeleteAccount'));
+const Dashboard = page(() => import('@/pages/Dashboard'));
+const Orders = page(() => import('@/pages/Orders'));
+const ApplicationDetail = page(() => import('@/pages/ApplicationDetail'));
+const Apply = page(() => import('@/pages/Apply'));
+const ApplySuccess = page(() => import('@/pages/ApplySuccess'));
+const Payments = page(() => import('@/pages/Payments'));
+const Notifications = page(() => import('@/pages/Notifications'));
+const Profile = page(() => import('@/pages/Profile'));
+const Pay = page(() => import('@/pages/Pay'));
+const Receipt = page(() => import('@/pages/Receipt'));
+const BookAppointment = page(() => import('@/pages/BookAppointment'));
+const MyAppointments = page(() => import('@/pages/MyAppointments'));
+const AppointmentDetail = page(() => import('@/pages/AppointmentDetail'));
+const SendParcel = page(() => import('@/pages/SendParcel'));
+const ShipmentDetail = page(() => import('@/pages/ShipmentDetail'));
+const AdminDashboard = page(() => import('@/pages/admin/AdminDashboard'));
+const ServiceEditor = page(() => import('@/pages/admin/ServiceEditor'));
+const AdminUsers = page(() => import('@/pages/admin/AdminUsers'));
+const AdminPayments = page(() => import('@/pages/admin/AdminPayments'));
+const AdminAppointments = page(() => import('@/pages/admin/AdminAppointments'));
+const AdminOrders = page(() => import('@/pages/admin/AdminOrders'));
+const AdminOrderDetail = page(() => import('@/pages/admin/AdminOrderDetail'));
+const AdminShipments = page(() => import('@/pages/admin/AdminShipments'));
+const AdminShipmentDetail = page(() => import('@/pages/admin/AdminShipmentDetail'));
+const AdminBanners = page(() => import('@/pages/admin/AdminBanners'));
+// After the first screen is up, fetch the other pages while the phone is idle (customer pages first).
+const ADMIN_FROM = 30;   // admin screens are only fetched for admins
+let preloaded = false;
+function preloadPages(isAdmin) {
+  if (preloaded) return;
+  preloaded = true;
+  const run = () => pageLoaders.forEach((load, i) => {
+    if (!isAdmin && i >= ADMIN_FROM) return;
+    setTimeout(() => load().catch(() => {}), 150 * i);
+  });
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 4000 }); else setTimeout(run, 2500);
+}
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, user } = useAuth();
   // alerts switch on by themselves once someone is signed in (asks for permission once)
   useEffect(() => { if (user?.id) autoEnablePush(user.id); }, [user?.id]);
+  const ready = !(isLoadingPublicSettings || isLoadingAuth);
+  useEffect(() => { if (ready) hideSplash(); }, [ready]);
 
   if (isLoadingPublicSettings || isLoadingAuth) {
     return <FullPageLoader />;
@@ -86,10 +109,12 @@ const AuthenticatedApp = () => {
     }
   }
 
+  preloadPages(user?.role === 'admin');
   return (
+    <Suspense fallback={<PageFallback />}>
     <Routes>
       {/* Public */}
-      <Route path="/home" element={<Home />} />
+      <Route path="/home" element={<AdminHomeGate><Home /></AdminHomeGate>} />
       <Route path="/services" element={<Services />} />
       <Route path="/print" element={<PrintNearby />} />
       <Route path="/print/share" element={<PrintShare />} />
@@ -144,12 +169,14 @@ const AuthenticatedApp = () => {
           <Route path="/admin-orders/:id" element={<AdminOrderDetail />} />
           <Route path="/admin-shipments" element={<AdminShipments />} />
           <Route path="/admin-shipments/:id" element={<AdminShipmentDetail />} />
+          <Route path="/admin-banners" element={<AdminBanners />} />
         </Route>
       </Route>
 
       {LoadingKit && <Route path="/dev/loading-kit" element={<Suspense fallback={null}><LoadingKit /></Suspense>} />}
       <Route path="*" element={<PageNotFound />} />
     </Routes>
+    </Suspense>
   );
 };
 
@@ -162,6 +189,7 @@ function App() {
           <ScrollToTop />
           <HostGate>
             <AuthenticatedApp />
+            <AdminViewBar />
           </HostGate>
         </Router>
         <Toaster />

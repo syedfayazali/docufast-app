@@ -1,102 +1,140 @@
 import React, { useState, useEffect } from "react";
-import AdminLayout from "@/components/AdminLayout";
+import { Link } from "react-router-dom";
+import AdminLayout, { MORE, useViewAsCustomer } from "@/components/AdminLayout";
 import StatusBadge from "@/components/StatusBadge";
-import { FileText, Clock, AlertCircle, CheckCircle2, Calendar, CreditCard, Headphones } from "lucide-react";
+import {
+  FileText, AlertCircle, Calendar, CreditCard, Sparkles, ChevronRight, Eye, Truck, CheckCircle2,
+} from "lucide-react";
 import { backend } from "@/api/backend";
-import BannerEditor from "@/components/BannerEditor";
+import { useAuth } from "@/lib/AuthContext";
+import { SkeletonList } from "@/components/loaders";
 
-const fmtDate = (d) => d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "—");
+const istDay = (d) => new Date(new Date(d).getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+const hello = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
 
 export default function AdminDashboard() {
-  const [apps, setApps] = useState([]);
+  const { user } = useAuth();
+  const viewAsCustomer = useViewAsCustomer();
+  const [apps, setApps] = useState(null);
   const [payments, setPayments] = useState([]);
-  const [todayAppts, setTodayAppts] = useState(0);
+  const [appts, setAppts] = useState([]);
+  const [ships, setShips] = useState([]);
 
   useEffect(() => {
-    backend.entities.Application.list("-created_date", 200).then((rows) => setApps(rows.filter((a) => a.status !== "Draft"))).catch(() => {});
-    backend.entities.Payment.list("-created_date", 200).then(setPayments).catch(() => {});
-    backend.entities.Appointment.filter({ status: "Booked" }, "slot_start", 300)
-      .then((r) => {
-        const t = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
-        setTodayAppts(r.filter((a) => new Date(new Date(a.slot_start).getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10) === t).length);
-      })
-      .catch(() => {});
+    const load = () => Promise.all([
+      backend.entities.Application.list("-created_date", 200).then((r) => setApps(r.filter((a) => a.status !== "Draft"))).catch(() => setApps([])),
+      backend.entities.Payment.list("-created_date", 200).then(setPayments).catch(() => {}),
+      backend.entities.Appointment.filter({ status: "Booked" }, "slot_start", 300).then(setAppts).catch(() => {}),
+      backend.entities.Shipment.list("-created_date", 100).then(setShips).catch(() => {}),
+    ]);
+    load();
+    const subs = ["Application", "Payment", "Appointment", "Shipment"].map((n) => backend.entities[n]?.subscribe?.(() => load()));
+    return () => subs.forEach((off) => off && off());
   }, []);
 
-  const pending = apps.filter((a) => ["Submitted", "Under Review"].includes(a.status)).length;
-  const actionReq = apps.filter((a) => a.status === "Action Required").length;
-  const completed = apps.filter((a) => a.status === "Completed").length;
-  const pendingPay = payments.filter((p) => p.status === "Pending" && (p.utr || p.payment_proof_uri)).reduce((s, p) => s + (p.total || 0), 0);
+  const list = apps || [];
+  const today = istDay(Date.now());
+  const todayAppts = appts.filter((a) => istDay(a.slot_start) === today);
+  const newOrders = list.filter((a) => !a.admin_seen_at).length;
+  const actionReq = list.filter((a) => a.status === "Action Required").length;
+  const inProgress = list.filter((a) => ["Submitted", "Under Review", "Approved"].includes(a.status)).length;
+  const toVerify = payments.filter((p) => p.status === "Pending" && (p.utr || p.payment_proof_uri));
+  const verifySum = toVerify.reduce((s, p) => s + (Number(p.total) || 0), 0);
+  const parcelsToSend = ships.filter((s) => ["Paid", "Received"].includes(s.status)).length;
+  const todayRevenue = payments.filter((p) => p.status === "Paid" && istDay(p.paid_at || p.created_date) === today).reduce((s, p) => s + (Number(p.total) || 0), 0);
 
-  const stats = [
-    { label: "Total Applications", value: apps.length, icon: FileText, tone: "bg-blue-50 text-blue-700" },
-    { label: "Pending", value: pending, icon: Clock, tone: "bg-amber-50 text-amber-700" },
-    { label: "Action Required", value: actionReq, icon: AlertCircle, tone: "bg-orange-50 text-orange-700" },
-    { label: "Completed", value: completed, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700" },
-    { label: "Today's Appointments", value: todayAppts, icon: Calendar, tone: "bg-violet-50 text-violet-700" },
-    { label: "New Orders", value: apps.filter((a) => !a.admin_seen_at).length, icon: FileText, tone: "bg-indigo-50 text-indigo-700" },
-    { label: "Payments to Verify", value: `₹${pendingPay.toLocaleString()}`, icon: CreditCard, tone: "bg-red-50 text-red-700" },
-    { label: "Open Support Tickets", value: 0, icon: Headphones, tone: "bg-cyan-50 text-cyan-700" },
+  const attention = [
+    { n: newOrders, label: "New orders to open", to: "/admin-orders?tab=New", icon: Sparkles, tile: "bg-[#FFF4DC] text-[#9A5B00]" },
+    { n: toVerify.length, label: `Payments to verify${verifySum ? ` · ₹${verifySum.toLocaleString("en-IN")}` : ""}`, to: "/admin-payments", icon: CreditCard, tile: "bg-red-50 text-red-700" },
+    { n: actionReq, label: "Waiting on the customer", to: "/admin-orders?tab=Action%20Required", icon: AlertCircle, tile: "bg-orange-50 text-orange-700" },
+    { n: todayAppts.length, label: "Appointments today", to: "/admin-appointments", icon: Calendar, tile: "bg-violet-50 text-violet-700" },
+    { n: parcelsToSend, label: "Parcels to send", to: "/admin-shipments", icon: Truck, tile: "bg-sky-50 text-sky-700" },
   ];
-
-  const recentApplications = apps.slice(0, 4);
-  const recentPayments = payments.slice(0, 2);
+  const open = attention.filter((a) => a.n > 0);
 
   return (
-    <AdminLayout title="Admin Dashboard">
-      <BannerEditor />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {stats.map(({ label, value, icon: Icon, tone }) => (
-          <div key={label} className="rounded-2xl border border-border bg-white p-4 shadow-card">
-            <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}>
-              <Icon className="h-4 w-4" />
+    <AdminLayout>
+      {/* Today */}
+      <section className="relative overflow-hidden rounded-3xl bg-navy p-5 text-white shadow-card">
+        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-gold/20" />
+        <p className="text-sm text-white/75">{hello()}{user?.full_name ? `, ${user.full_name.split(" ")[0]}` : ""}</p>
+        <h1 className="mt-0.5 font-heading text-2xl font-extrabold">Today at DocuFast</h1>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {[
+            ["Collected", `₹${todayRevenue.toLocaleString("en-IN")}`],
+            ["In progress", inProgress],
+            ["Appointments", todayAppts.length],
+          ].map(([k, v]) => (
+            <div key={k} className="rounded-2xl bg-white/10 px-3 py-2.5">
+              <p className="font-heading text-lg font-extrabold leading-tight">{apps ? v : "…"}</p>
+              <p className="text-[11px] text-white/70">{k}</p>
             </div>
-            <p className="mt-2 font-heading text-xl font-bold text-foreground">{value}</p>
-            <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      </section>
 
-      <div className="mt-6 space-y-6">
-        <section>
-          <h2 className="mb-3 font-heading text-base font-bold text-navy">Recent Applications</h2>
-          <div className="space-y-2">
-            {recentApplications.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No applications yet.</p>
-            ) : (
-              recentApplications.map((a) => (
-                <div key={a.id} className="rounded-2xl border border-border bg-white p-3.5 shadow-card">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-semibold text-navy">{a.reference}</span>
-                    <StatusBadge status={a.status} />
-                  </div>
-                  <p className="mt-1.5 text-sm font-semibold text-foreground">{a.service_name}</p>
-                  <p className="text-[11px] text-muted-foreground">{a.customer_name} · {fmtDate(a.created_date)}</p>
-                </div>
-              ))
-            )}
+      {/* Needs attention */}
+      <section className="mt-5">
+        <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">Needs attention</h2>
+        {!apps ? <SkeletonList count={2} /> : open.length === 0 ? (
+          <div className="flex items-center gap-3 rounded-2xl border border-border bg-white p-4 shadow-card">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><CheckCircle2 className="h-5 w-5" /></span>
+            <p className="text-sm font-semibold text-navy">All caught up. Nothing waiting right now.</p>
           </div>
-        </section>
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-card">
+            {open.map((a, i) => (
+              <Link key={a.label} to={a.to} className={`flex items-center gap-3 px-4 py-3 ${i ? "border-t border-border" : ""}`}>
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${a.tile}`}><a.icon className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1 text-sm font-semibold text-navy">{a.label}</span>
+                <span className="rounded-full bg-navy px-2.5 py-0.5 text-xs font-bold text-white">{a.n}</span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
 
-        <section>
-          <h2 className="mb-3 font-heading text-base font-bold text-navy">Recent Payments</h2>
-          <div className="space-y-2">
-            {recentPayments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No payments yet.</p>
-            ) : (
-              recentPayments.map((p) => (
-                <div key={p.id} className="flex items-center justify-between rounded-2xl border border-border bg-white p-3.5 shadow-card">
-                  <div>
-                    <p className="font-mono text-xs font-semibold text-navy">{p.reference}</p>
-                    <p className="text-[11px] text-muted-foreground">{p.customer_name} · {fmtDate(p.created_date)}</p>
-                  </div>
-                  <span className="font-heading text-base font-bold text-emerald-600">₹{p.total || 0}</span>
-                </div>
-              ))
-            )}
+      {/* Quick tools */}
+      <section className="mt-5">
+        <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">Tools</h2>
+        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+          {MORE.map((m) => {
+            const body = (<><span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${m.tile}`}><m.icon className="h-5 w-5" /></span><span className="mt-1.5 text-center text-xs font-semibold leading-tight text-navy">{m.label}</span></>);
+            const cls = "flex flex-col items-center rounded-2xl border border-border bg-white px-2 py-3 shadow-card";
+            return m.href ? <a key={m.label} href={m.href} target="_blank" rel="noopener" className={cls}>{body}</a> : <Link key={m.label} to={m.to} className={cls}>{body}</Link>;
+          })}
+          <button type="button" onClick={viewAsCustomer} className="flex flex-col items-center rounded-2xl border border-border bg-white px-2 py-3 shadow-card">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-navy text-white"><Eye className="h-5 w-5" /></span>
+            <span className="mt-1.5 text-center text-xs font-semibold leading-tight text-navy">Customer view</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Latest */}
+      <section className="mt-5">
+        <div className="mb-2 flex items-center justify-between px-1">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Latest applications</h2>
+          <Link to="/admin-orders?tab=All" className="text-xs font-bold text-navy">See all</Link>
+        </div>
+        {!apps ? <SkeletonList count={3} /> : list.length === 0 ? (
+          <p className="px-1 text-sm text-muted-foreground">No applications yet.</p>
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-card">
+            {list.slice(0, 5).map((a, i) => (
+              <Link key={a.id} to={`/admin-orders/${a.id}`} className={`flex items-center gap-3 px-4 py-3 ${i ? "border-t border-border" : ""}`}>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy/5 text-navy"><FileText className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold text-navy">{a.service_name}{!a.admin_seen_at && <span className="ml-1.5 rounded-full bg-gold px-1.5 py-px text-[10px] font-bold text-navy">NEW</span>}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{a.customer_name} · {a.reference} · {fmtDate(a.created_date)}</span>
+                </span>
+                <StatusBadge status={a.status} />
+              </Link>
+            ))}
           </div>
-        </section>
-      </div>
+        )}
+      </section>
     </AdminLayout>
   );
 }

@@ -2,7 +2,8 @@ import React from "react";
 import { cn } from "@/lib/utils";
 
 // Your logo icon: a transparent PNG saved at public/logo-icon.png
-const ICON_MARK = "/logo-icon.png";
+// Small copies for speed (the original PNG is 140 KB): 128 px up to ~42 px on screen, 256 px above.
+const iconFor = (h) => (h > 42 ? "/logo-256.webp" : "/logo-128.webp");
 
 export default function Logo({ className, variant = "dark", showText = true, height = 40, showName = true, nameSize = 18 }) {
   const isLight = variant === "light";
@@ -23,7 +24,7 @@ export default function Logo({ className, variant = "dark", showText = true, hei
             padding: 4,
           }}
         >
-          <img src={ICON_MARK} alt="DocuFast" className="h-full w-full rounded-full object-contain" />
+          <img src={iconFor(height)} decoding="async" alt="DocuFast" className="h-full w-full rounded-full object-contain" />
         </span>
 
         {/* 2) the brand name, a sibling of the frame (NOT inside it) */}
@@ -47,7 +48,7 @@ export default function Logo({ className, variant = "dark", showText = true, hei
         className="flex shrink-0 items-center justify-center rounded-full border border-border shadow-sm"
         style={{ backgroundColor: "#ffffff", height, width: height, padding: 4 }}
       >
-        <img src={ICON_MARK} alt="DocuFast" className="h-full w-full rounded-full object-contain" />
+        <img src={iconFor(height)} decoding="async" alt="DocuFast" className="h-full w-full rounded-full object-contain" />
       </span>
       {showName && (
         <span className="ml-2.5 whitespace-nowrap font-heading font-bold leading-none tracking-tight text-navy" style={{ fontSize: `${nameSize}px` }}>

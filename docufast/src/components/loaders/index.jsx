@@ -1,3 +1,4 @@
+import { showSplash, hideSplash } from "@/lib/splash";
 import React, { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -79,20 +80,27 @@ const TIPS = [
   "Almost ready…",
 ];
 
-/** FullPageLoader – app start and sign-in check. Pen writing on paper with the logo. */
-export function FullPageLoader({ message, rotate = true }) {
-  const [tip, setTip] = useState(0);
-  useEffect(() => {
-    if (message || !rotate) return undefined;
-    const t = setInterval(() => setTip((i) => (i + 1) % TIPS.length), 1800);
-    return () => clearInterval(t);
-  }, [message, rotate]);
-
+/** FullPageLoader – app start and sign-in check: keeps the DocuFast logo splash (index.html) on screen. */
+export function FullPageLoader({ message }) {
+  useEffect(() => { showSplash(); return () => hideSplash(); }, []);
+  // The splash page is part of index.html; if it was removed (tests), show the logo here instead.
+  if (typeof document !== "undefined" && document.getElementById("df-splash")) return <span className="sr-only" role="status">{message || "Opening DocuFast…"}</span>;
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-5 bg-secondary/60 px-6" role="status" aria-live="polite">
-      <PenWriting size={128} label={message || TIPS[tip]} />
-      <Logo height={34} nameSize={18} />
-      <p className="min-h-[1.25rem] text-sm font-medium text-muted-foreground">{message || TIPS[tip]}</p>
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-navy px-6 text-white" role="status" aria-live="polite">
+      <Logo height={56} nameSize={22} variant="light" />
+      <p className="text-sm text-white/75">{message || "Opening DocuFast…"}</p>
+    </div>
+  );
+}
+
+/** PageFallback – a page's code is still downloading (usually a blink). Shows a small spinner only if slow. */
+export function PageFallback() {
+  const [show, setShow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setShow(true), 250); return () => clearTimeout(t); }, []);
+  if (!show) return null;
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-label="Loading">
+      <DocSpinner className="h-6 w-6 text-navy" />
     </div>
   );
 }

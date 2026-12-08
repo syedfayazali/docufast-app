@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Search, Package} from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
 import StatusBadge from "@/components/StatusBadge";
@@ -23,7 +23,8 @@ export default function AdminOrders() {
   const [apps, setApps] = useState([]);
   const [pays, setPays] = useState({});
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState("New");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(() => (TABS.some(([t]) => t === params.get("tab")) ? params.get("tab") : "New"));
   const [q, setQ] = useState("");
 
   const load = async () => {

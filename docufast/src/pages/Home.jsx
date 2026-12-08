@@ -1,15 +1,15 @@
 import { catLabel } from "@/lib/labels";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Search, ShieldCheck, Activity, Headphones, ChevronRight, FileText, Plane, ScrollText, Award, Users, Calendar, Truck, Printer } from "lucide-react";
+import { Search, ShieldCheck, Headphones, ChevronRight, FileText, Plane, ScrollText, Award, Calendar, Truck, Printer } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import LiveOrderCard from "@/components/LiveOrderCard";
+import BannerCarousel from "@/components/BannerCarousel";
 import Footer from "@/components/Footer";
 import ServiceCard from "@/components/ServiceCard";
 import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
-import { Image } from "@/components/ui/image";
 import { useAuth } from "@/lib/AuthContext";
 import { SkeletonList, ServiceCardSkeleton, SearchingLoader, SearchNotFound } from "@/components/loaders";
 
@@ -34,17 +34,13 @@ export default function Home() {
   // Jump to the top when a search starts, so results are right under the search box.
   React.useEffect(() => {
     if (query.trim()) window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [query.trim() === ""]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [query.trim() === ""]);  
   const [services, setServices] = useState(null);
-  const [banner, setBanner] = useState(null);
   const { isAuthenticated } = useAuth();
   React.useEffect(() => {
     backend.entities.Service.list("display_order", 50)
       .then((rows) => setServices(rows.filter((s) => s.active !== false)))
       .catch(() => setServices([]));
-    backend.entities.Banner.filter({ active: true }, "-display_order", 1)
-      .then((rows) => setBanner(rows[0] || null))
-      .catch(() => {});
   }, []);
 
   // Every word must appear somewhere in the service (name, category or description).
@@ -92,32 +88,8 @@ export default function Home() {
           </section>
         ) : (
         <>
-        {/* Promotional banner */}
-        {banner && (
-          <div
-            className="relative mb-4 overflow-hidden rounded-2xl p-5 text-white shadow-card"
-            style={{ backgroundColor: banner.bg_color || "#0A1D4D" }}
-          >
-            {banner.image_url && (
-              <>
-                <Image src={banner.image_url} fittingType="fill" alt="" className="absolute inset-0 h-full w-full" />
-                <div className="absolute inset-0 bg-black/45" />
-              </>
-            )}
-            <div className="relative">
-              <h2 className="font-heading text-lg font-bold">{banner.title}</h2>
-              {banner.subtitle && <p className="mt-1 text-sm text-white/85">{banner.subtitle}</p>}
-              {banner.cta_label && (
-                <Link
-                  to={banner.cta_link || "/services"}
-                  className="mt-3 inline-flex items-center rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy"
-                >
-                  {banner.cta_label}
-                </Link>
-              )}
-            </div>
-          </div>
-        )}
+        {/* Promotions: slide one by one (managed in Admin › Banners) */}
+        <BannerCarousel />
 
         {/* Trust banner */}
         <div className="overflow-hidden rounded-2xl bg-navy p-5 text-white">

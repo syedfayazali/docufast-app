@@ -1,3 +1,4 @@
+import { hideSplash } from '@/lib/splash'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
@@ -16,3 +17,6 @@ consumeHandoff().finally(() => {
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
+
+// Never leave the splash up if something unexpected stops the app from starting.
+setTimeout(hideSplash, 12000)
