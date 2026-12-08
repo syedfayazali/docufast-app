@@ -59,5 +59,5 @@ export default handler(['POST'], async (req, res) => {
   if (!row) return send(res, 200, { sent: 0, reason: 'unknown-ref' });
   send(res, 200, await pushToUser(admin, row.user_id, {
     title: clean(b.title, 80), body: clean(b.body, 160), url, tag: clean(b.tag, 60) || undefined,
-  }));
+  }, { app: false }));   // the print system already tried the app
 });

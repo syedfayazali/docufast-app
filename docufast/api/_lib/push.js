@@ -41,8 +41,45 @@ async function sendTo(admin, rows, payload) {
   return { sent, errors };
 }
 
-/** payload: { title, body, url, tag } */
-export async function pushToUser(admin, userId, payload) {
+const PRINT_BASE = (process.env.PRINT_BASE || 'https://print.docufastindia.com').replace(/\/$/, '');
+
+/**
+ * The DocuFast Android app (2.1+) shows its own notifications. The print system holds the app's
+ * phone list (by the customer's private print reference) and the Firebase sender, so we ask it to
+ * send; it answers how many phones got it. Proved with this project's Vercel sign-in token.
+ * Never throws; 0 means "use the browser notification instead".
+ */
+async function toApp(admin, userId, payload) {
+  if (!process.env.VERCEL) return 0;
+  try {
+    const { data: pr } = await admin.from('print_refs').select('ref').eq('user_id', String(userId)).maybeSingle();
+    if (!pr?.ref) return 0;
+    const { getVercelOidcToken } = await import('@vercel/functions/oidc');
+    const token = await getVercelOidcToken();
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(PRINT_BASE + '/api/customer-notify', {
+      method: 'POST', signal: ctl.signal,
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: pr.ref, ...payload }),
+    }).finally(() => clearTimeout(t));
+    if (!r.ok) { console.warn('[push] app', r.status); return 0; }
+    return Number((await r.json()).sent) || 0;
+  } catch (e) {
+    console.warn('[push] app failed', e?.message);
+    return 0;
+  }
+}
+
+/**
+ * payload: { title, body, url, tag }. The DocuFast app first; the browser notification only when no
+ * phone of the customer has the app, so nobody gets both. opts.app=false skips the app (the print
+ * system already tried it before calling print-push).
+ */
+export async function pushToUser(admin, userId, payload, opts = {}) {
+  if (userId && opts.app !== false) {
+    const n = await toApp(admin, userId, payload);
+    if (n > 0) return { sent: n, via: 'app' };
+  }
   if (!userId || !pushReady()) return { sent: 0, reason: pushReady() ? 'no-user' : 'push-not-configured' };
   try {
     const { data } = await admin.from('push_subscriptions').select('*').eq('user_id', String(userId));
