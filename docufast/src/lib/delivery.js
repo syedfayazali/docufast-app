@@ -86,6 +86,7 @@ export async function payAndVerify(checkout, { description, onConfirming } = {})
     const rzp = new window.Razorpay({
       key: checkout.key_id,
       order_id: checkout.order_id,
+      webview_intent: true,   // show UPI apps (GPay, PhonePe…) inside the DocuFast app
       amount: checkout.amount,
       currency: checkout.currency,
       name: "DocuFast India",

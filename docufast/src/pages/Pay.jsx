@@ -91,6 +91,7 @@ export default function Pay() {
         const rzp = new window.Razorpay({
           key: order.key_id,
           order_id: order.order_id,
+          webview_intent: true,   // show UPI apps (GPay, PhonePe…) inside the DocuFast app
           amount: order.amount,
           currency: order.currency,
           name: "DocuFast India",
