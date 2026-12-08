@@ -9,6 +9,7 @@ import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { safeReturnTo } from "@/lib/authReturnTo";
 import { DocSpinner } from "@/components/loaders";
+import { isNativeApp, useNativeAuthResult } from "@/lib/native";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -33,9 +34,20 @@ export default function Login() {
     }
   };
 
-  const handleGoogle = () => {
-    backend.auth.loginWithProvider("google", returnTo);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const handleGoogle = async () => {
+    setError("");
+    setGoogleBusy(true);
+    try {
+      await backend.auth.loginWithProvider("google", returnTo);
+    } catch (err) {
+      setError(err.message || "Google sign-in did not start. Please try again.");
+    } finally {
+      // in the app, Chrome is open now; the button comes back if the customer returns without signing in
+      if (isNativeApp()) setTimeout(() => setGoogleBusy(false), 1500);
+    }
   };
+  useNativeAuthResult(setError, setGoogleBusy);
 
   return (
     <AuthLayout
@@ -58,6 +70,7 @@ export default function Login() {
         variant="outline"
         className="w-full h-12 text-sm font-medium mb-6"
         onClick={handleGoogle}
+        disabled={googleBusy}
       >
         <GoogleIcon className="w-5 h-5 mr-2" />
         Continue with Google

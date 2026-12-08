@@ -5,7 +5,7 @@
       "destination": "/api/share-target"
     },
     {
-      "source": "/((?!api/|\\.well-known/|icons/|sounds/|sw\\.js|offline\\.html|manifest\\.json).*)",
+      "source": "/((?!api/|\\.well-known/|icons/|sounds/|sw\\.js|offline\\.html|app-auth\\.html|manifest\\.json).*)",
       "destination": "/index.html"
     }
   ],

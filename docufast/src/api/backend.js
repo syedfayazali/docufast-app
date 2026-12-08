@@ -11,6 +11,7 @@
  *   User         ->  profiles
  */
 import { supabase } from '@/lib/supabase';
+import { isNativeApp, nativeGoogleSignIn } from '@/lib/native';
 
 const TABLES = {
   Service: 'services',
@@ -209,6 +210,8 @@ const auth = {
   setToken() {},
 
   loginWithProvider(provider, returnTo = '/') {
+    // In the DocuFast Android app, Google's page opens in Chrome and comes back to the app.
+    if (provider === 'google' && isNativeApp()) return nativeGoogleSignIn(returnTo);
     return supabase.auth.signInWithOAuth({
       provider,
       options: { redirectTo: origin() + returnTo },

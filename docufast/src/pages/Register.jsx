@@ -11,6 +11,7 @@ import GoogleIcon from "@/components/GoogleIcon";
 import { toast } from "@/components/ui/use-toast";
 import { safeReturnTo } from "@/lib/authReturnTo";
 import { DocSpinner } from "@/components/loaders";
+import { isNativeApp, useNativeAuthResult } from "@/lib/native";
 
 export default function Register() {
   const [email, setEmail] = useState("");
@@ -68,9 +69,19 @@ export default function Register() {
     }
   };
 
-  const handleGoogle = () => {
-    backend.auth.loginWithProvider("google", safeReturnTo());
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const handleGoogle = async () => {
+    setError("");
+    setGoogleBusy(true);
+    try {
+      await backend.auth.loginWithProvider("google", safeReturnTo());
+    } catch (err) {
+      setError(err.message || "Google sign-in did not start. Please try again.");
+    } finally {
+      if (isNativeApp()) setTimeout(() => setGoogleBusy(false), 1500);
+    }
   };
+  useNativeAuthResult(setError, setGoogleBusy);
 
   if (showOtp) {
     return (
@@ -147,6 +158,7 @@ export default function Register() {
         variant="outline"
         className="w-full h-12 text-sm font-medium mb-6"
         onClick={handleGoogle}
+        disabled={googleBusy}
       >
         <GoogleIcon className="w-5 h-5 mr-2" />
         Continue with Google

@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
 import '@/index.css'
 import { consumeHandoff } from '@/lib/handoff'
+import '@/lib/native'   // the DocuFast Android app's phone features (nothing in a browser)
 
 // Sign the customer in first when they arrive from the other address (payment hand-off).
 consumeHandoff().finally(() => {
