@@ -9,9 +9,10 @@ import ServiceCard from "@/components/ServiceCard";
 import EmptyState from "@/components/EmptyState";
 import { Link } from "react-router-dom";
 import { backend } from "@/api/backend";
+import { CATEGORIES, categoryNames, categoryMeta, sortServices } from "@/lib/catalog";
 import { SkeletonList, ServiceCardSkeleton, SearchNotFound } from "@/components/loaders";
 
-const defaultFilters = ["All", "Certificates", "Passport", "Deeds", "Government Documents", "Other"];
+const defaultFilters = ["All", ...CATEGORIES.map((c) => c.name)];
 
 export default function Services() {
   const { category: paramCategory } = useParams();
@@ -22,13 +23,10 @@ export default function Services() {
 
   React.useEffect(() => {
     backend.entities.Service.list("display_order", 100)
-      .then((rows) => setServices(rows.filter((s) => s.active !== false)))
+      .then((rows) => setServices(sortServices(rows.filter((s) => s.active !== false))))
       .catch(() => setServices([]));
     backend.entities.Category.list("display_order", 100)
-      .then((rows) => {
-        const cats = rows.filter((c) => c.active).map((c) => c.name);
-        setFilters(cats.length ? ["All", ...cats] : defaultFilters);
-      })
+      .then((rows) => setFilters(["All", ...categoryNames(rows)]))
       .catch(() => {});
   }, []);
 
@@ -74,13 +72,30 @@ export default function Services() {
             query ? (
               <SearchNotFound
                 query={query}
-                suggestions={["Passport", "PAN", "Certificate", "Aadhaar"].filter((w) => w.toLowerCase() !== query.toLowerCase())}
+                suggestions={["Passport", "PAN", "Certificate", "Deed"].filter((w) => w.toLowerCase() !== query.toLowerCase())}
                 onPick={(w) => { setQuery(w); setActive("All"); }}
                 helpLink={<Link to="/help" className="mt-5 inline-flex rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">Ask our team</Link>}
               />
             ) : (
               <EmptyState icon={LayoutGrid} title="No services in this category" description="Try another category." />
             )
+          ) : active === "All" && !query ? (
+            // Everything, grouped under clear category headings
+            categoryNames(null).concat([...new Set(filtered.map((s) => s.category))].filter((c) => !CATEGORIES.some((k) => k.name === c)))
+              .map((cat) => ({ cat, rows: filtered.filter((s) => s.category === cat) }))
+              .filter((g) => g.rows.length)
+              .map(({ cat, rows }) => {
+                const { icon: Icon, color } = categoryMeta(cat);
+                return (
+                  <section key={cat} className="space-y-3">
+                    <h2 className="flex items-center gap-2 px-1 pt-2 font-heading text-sm font-bold text-navy">
+                      <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${color}`}><Icon className="h-4 w-4" /></span>
+                      {catLabel(cat)} <span className="text-xs font-medium text-muted-foreground">· {rows.length}</span>
+                    </h2>
+                    {rows.map((s) => <ServiceCard key={s.id} service={s} />)}
+                  </section>
+                );
+              })
           ) : (
             filtered.map((s) => <ServiceCard key={s.id} service={s} />)
           )}

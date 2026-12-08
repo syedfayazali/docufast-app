@@ -1,7 +1,5 @@
-// Display names for categories. The stored category names stay as they are in the database;
-// only what the customer reads is neutral (we are a private document-help service).
-const MAP = { "Government Documents": "Other Documents", Passport: "Passport & ID", Deeds: "Property Documents" };
-export const catLabel = (c) => MAP[c] || c;
+// Category names are shown exactly as stored, so Admin and the customer app always match.
+export const catLabel = (c) => c;
 
 /** Old orders (before official fees were separated) collected the government fee in the total. Show it only for those. */
 export const govFeeCollected = (a) =>

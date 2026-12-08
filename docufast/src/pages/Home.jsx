@@ -1,7 +1,7 @@
 import { catLabel } from "@/lib/labels";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Search, ShieldCheck, Headphones, ChevronRight, FileText, Plane, ScrollText, Award, Calendar, Truck, Printer } from "lucide-react";
+import { Search, ShieldCheck, Headphones, ChevronRight, Calendar, Truck, Printer } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import LiveOrderCard from "@/components/LiveOrderCard";
@@ -10,15 +10,11 @@ import Footer from "@/components/Footer";
 import ServiceCard from "@/components/ServiceCard";
 import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
+import { CATEGORIES as categories, sortServices } from "@/lib/catalog";
 import { useAuth } from "@/lib/AuthContext";
 import { SkeletonList, ServiceCardSkeleton, SearchingLoader, SearchNotFound } from "@/components/loaders";
 
-const categories = [
-  { name: "Certificates", icon: Award, color: "bg-blue-50 text-blue-700" },
-  { name: "Passport", icon: Plane, color: "bg-amber-50 text-amber-700" },
-  { name: "Deeds", icon: ScrollText, color: "bg-emerald-50 text-emerald-700" },
-  { name: "Government Documents", icon: FileText, color: "bg-violet-50 text-violet-700" },
-];
+
 
 export default function Home() {
   const navigate = useNavigate();
@@ -38,8 +34,8 @@ export default function Home() {
   const [services, setServices] = useState(null);
   const { isAuthenticated } = useAuth();
   React.useEffect(() => {
-    backend.entities.Service.list("display_order", 50)
-      .then((rows) => setServices(rows.filter((s) => s.active !== false)))
+    backend.entities.Service.list("display_order", 100)
+      .then((rows) => setServices(sortServices(rows.filter((s) => s.active !== false))))
       .catch(() => setServices([]));
   }, []);
 
@@ -50,7 +46,7 @@ export default function Home() {
         const text = [s.name, s.category, catLabel(s.category), s.short_description].filter(Boolean).join(" ").toLowerCase();
         return words.every((w) => text.includes(w));
       })
-    : (services || []).slice(0, 4);
+    : categories.map((c) => (services || []).find((s) => s.category === c.name)).filter(Boolean); // one popular service per category
   const suggestions = ["Passport", "PAN", "Certificate", "Aadhaar", "Property"];
 
   return (
@@ -133,16 +129,17 @@ export default function Home() {
         {/* Categories */}
         <h2 className="mt-6 px-1 font-heading text-base font-bold text-foreground">Service Categories</h2>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {categories.map(({ name, icon: Icon, color }) => (
+          {categories.map(({ name, icon: Icon, color, blurb }) => (
             <button
               key={name}
               onClick={() => navigate(`/services/${encodeURIComponent(name)}`)}
-              className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-white p-4 shadow-card transition-all hover:border-gold/60"
+              className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-white p-4 text-center shadow-card transition-all hover:border-gold/60"
             >
               <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${color}`}>
                 <Icon className="h-5 w-5" />
               </div>
               <span className="text-xs font-semibold text-foreground">{catLabel(name)}</span>
+              <span className="text-[10px] leading-tight text-muted-foreground">{blurb}</span>
             </button>
           ))}
         </div>

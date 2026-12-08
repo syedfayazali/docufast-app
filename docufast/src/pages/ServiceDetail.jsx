@@ -6,6 +6,7 @@ import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
 import { backend } from "@/api/backend";
 import { DetailSkeleton } from "@/components/loaders";
+import { serviceIcon } from "@/lib/catalog";
 
 const processSteps = [
   "Tell us what you need and upload your documents",
@@ -60,6 +61,7 @@ export default function ServiceDetail() {
   const gov = service.government_fee || 0;
   const svc = service.service_charge || 0;
   const other = service.other_charges || 0;
+  const Icon = serviceIcon(service);
   const total = svc + other; // what DocuFast collects; the official fee is paid directly to the department
 
   return (
@@ -72,8 +74,8 @@ export default function ServiceDetail() {
 
         {/* Hero */}
         <div className="overflow-hidden rounded-2xl bg-navy p-6 text-white shadow-navy">
-          <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-gold">
-            {service.category}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-gold">
+            <Icon className="h-3.5 w-3.5" /> {service.category}
           </span>
           <h1 className="mt-3 font-heading text-2xl font-bold">{service.name}</h1>
           <p className="mt-2 text-sm text-white/75">{service.short_description}</p>
@@ -93,7 +95,7 @@ export default function ServiceDetail() {
         {/* Description */}
         <section className="mt-5 rounded-2xl border border-border bg-white p-5 shadow-card">
           <h2 className="font-heading text-base font-bold text-navy">About this service</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
             {service.description || service.short_description}
           </p>
           {service.eligibility && (
@@ -130,7 +132,7 @@ export default function ServiceDetail() {
           <p className="mt-1 text-xs text-muted-foreground">You pay DocuFast only for our help. The official fee is separate and goes straight to the department.</p>
           <div className="mt-3 divide-y divide-border">
             <FeeRow label="DocuFast Service Charge" value={svc} />
-            <FeeRow label="Other Charges" value={other} />
+            {other > 0 && <FeeRow label={service.other_charges_note || "Other Charges"} value={other} />}
           </div>
           <div className="mt-3 flex items-center justify-between rounded-xl bg-navy px-4 py-3 text-white">
             <span className="text-sm font-semibold">You pay DocuFast</span>

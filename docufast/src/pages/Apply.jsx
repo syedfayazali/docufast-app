@@ -322,7 +322,7 @@ export default function Apply() {
               {service && (
                 <div className="mt-3 space-y-1.5 rounded-xl bg-secondary/60 p-3 text-sm">
                   <Row label="DocuFast Service Charge" value={`₹${service.service_charge || 0}`} />
-                  {(service.other_charges || 0) > 0 && <Row label="Other Charges" value={`₹${service.other_charges}`} />}
+                  {(service.other_charges || 0) > 0 && <Row label={service.other_charges_note || "Other Charges"} value={`₹${service.other_charges}`} />}
                   <div className="flex justify-between border-t border-border pt-1.5 font-semibold">
                     <span>You pay DocuFast</span>
                     <span className="text-gold">₹{(service.service_charge || 0) + (service.other_charges || 0)}</span>

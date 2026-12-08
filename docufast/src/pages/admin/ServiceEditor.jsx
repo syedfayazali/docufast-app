@@ -4,15 +4,16 @@ import { backend } from "@/api/backend";
 import { Plus, Pencil, Check, Trash2, LayoutGrid, X } from "lucide-react";
 import { DocSpinner } from "@/components/loaders";
 import { dfConfirm } from "@/lib/dialog";
+import { CATEGORIES, sortServices } from "@/lib/catalog";
 
 const empty = {
   name: "", category: "", short_description: "", description: "",
-  government_fee: 0, service_charge: 0, other_charges: 0, processing_info: "",
+  government_fee: 0, service_charge: 0, other_charges: 0, other_charges_note: "", processing_info: "",
   appointment_required: false, active: true, display_order: 0,
   requirements: "", eligibility: "", official_url: "",
 };
 
-const defaultCategories = ["Certificates", "Passport", "Deeds", "Government Documents", "Other"];
+const defaultCategories = CATEGORIES.map((c) => c.name);
 
 export default function ServiceEditor() {
   const [services, setServices] = useState(null);
@@ -25,11 +26,11 @@ export default function ServiceEditor() {
   const [msg, setMsg] = useState("");
 
   const load = () => {
-    backend.entities.Service.list("display_order", 100)
-      .then(setServices)
+    backend.entities.Service.list("display_order", 200)
+      .then((rows) => setServices(sortServices(rows)))
       .catch(() => setServices([]));
     backend.entities.Category.list("display_order", 100)
-      .then((rows) => setCategories(rows.filter((c) => c.active).map((c) => c.name)))
+      .then((rows) => setCategories(rows.filter((c) => c.active).sort((a, b) => (a.display_order || 0) - (b.display_order || 0)).map((c) => c.name)))
       .catch(() => setCategories([]));
   };
 
@@ -91,6 +92,7 @@ export default function ServiceEditor() {
         government_fee: Number(form.government_fee) || 0,
         service_charge: Number(form.service_charge) || 0,
         other_charges: Number(form.other_charges) || 0,
+        other_charges_note: Number(form.other_charges) > 0 ? (String(form.other_charges_note || "").trim() || null) : null,
         display_order: Number(form.display_order) || 0,
         requirements: form.requirements.split("\n").map((r) => r.trim()).filter(Boolean),
       };
@@ -145,6 +147,9 @@ export default function ServiceEditor() {
               <NumField label="Other (₹)" value={form.other_charges} onChange={(v) => set("other_charges", v)} />
             </div>
 
+            {Number(form.other_charges) > 0 && (
+              <Field label="What are the Other charges for? (shown to customers, e.g. PVC card printing and delivery)" value={form.other_charges_note || ""} onChange={(v) => set("other_charges_note", v)} />
+            )}
             <p className="-mt-1 text-[11px] text-muted-foreground">Official fee is only shown to the customer. They pay it directly to the department. Customers pay you only the Service Charge + Other.</p>
             <Field label="Official source link (required for every government-related service, e.g. https://www.passportindia.gov.in). Leave empty only for non-government items like photocopy." value={form.official_url} onChange={(v) => set("official_url", v)} />
             <Area label="Document Requirements (one per line)" value={form.requirements} onChange={(v) => set("requirements", v)} rows={4} />
@@ -226,9 +231,9 @@ export default function ServiceEditor() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <p className="truncate text-sm font-semibold text-foreground">{s.name}</p>
-                      {!s.active && <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Inactive</span>}
+                      {!s.active && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Hidden</span>}
                     </div>
-                    <p className="text-[11px] text-muted-foreground">{s.category} · Govt ₹{s.government_fee || 0} + Charge ₹{s.service_charge || 0}</p>
+                    <p className="text-[11px] text-muted-foreground">{s.category} · Charge ₹{s.service_charge || 0}{Number(s.other_charges) > 0 ? ` + ₹${s.other_charges} ${s.other_charges_note || "other"}` : ""}</p>
                   </div>
                   <button onClick={() => edit(s)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-navy hover:bg-secondary">
                     <Pencil className="h-4 w-4" />
