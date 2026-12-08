@@ -47,7 +47,7 @@ export default function Home() {
         return words.every((w) => text.includes(w));
       })
     : categories.map((c) => (services || []).find((s) => s.category === c.name)).filter(Boolean); // one popular service per category
-  const suggestions = ["Passport", "PAN", "Certificate", "Aadhaar", "Property"];
+  const suggestions = ["Passport", "PAN", "Certificate", "GST", "Property"];
 
   return (
     <div className="min-h-screen bg-secondary/40">
@@ -128,12 +128,13 @@ export default function Home() {
 
         {/* Categories */}
         <h2 className="mt-6 px-1 font-heading text-base font-bold text-foreground">Service Categories</h2>
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {categories.map(({ name, icon: Icon, color, blurb }) => (
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {categories.map(({ name, icon: Icon, color, blurb }, i) => (
             <button
               key={name}
               onClick={() => navigate(`/services/${encodeURIComponent(name)}`)}
-              className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-white p-4 text-center shadow-card transition-all hover:border-gold/60"
+              className={`flex flex-col items-center gap-2 rounded-2xl border border-border bg-white p-4 text-center shadow-card transition-all hover:border-gold/60 ${
+                categories.length % 2 && i === categories.length - 1 ? "col-span-2 sm:col-span-1" : ""}`}
             >
               <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${color}`}>
                 <Icon className="h-5 w-5" />

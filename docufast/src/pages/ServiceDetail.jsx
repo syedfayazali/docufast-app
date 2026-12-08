@@ -16,6 +16,16 @@ const processSteps = [
   "The department decides. We do not issue documents or approve applications",
 ];
 
+// Legal documents are prepared by us (no department involved), so they get their own steps and wording.
+const prepSteps = [
+  "Tell us what the document is for and share the details and ID proofs",
+  "We draft the document in the correct format and send you a preview to check",
+  "We make any corrections you ask for",
+  "We print it on stamp paper or bond paper, ready for signing",
+  "You sign it with witnesses, and before a notary if attestation is needed",
+];
+const isPrep = (s) => s?.category === "Legal Documents";
+
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
 export default function ServiceDetail() {
@@ -129,7 +139,9 @@ export default function ServiceDetail() {
             <ShieldCheck className="h-5 w-5 text-gold" />
             <h2 className="font-heading text-base font-bold text-navy">Fees</h2>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">You pay DocuFast only for our help. The official fee is separate and goes straight to the department.</p>
+          <p className="mt-1 text-xs text-muted-foreground">{isPrep(service)
+            ? "This is our charge for preparing the document. The stamp paper value and any notary fee are extra; we tell you the amounts before printing."
+            : "You pay DocuFast only for our help. The official fee is separate and goes straight to the department."}</p>
           <div className="mt-3 divide-y divide-border">
             <FeeRow label="DocuFast Service Charge" value={svc} />
             {other > 0 && <FeeRow label={service.other_charges_note || "Other Charges"} value={other} />}
@@ -145,12 +157,21 @@ export default function ServiceDetail() {
           )}
           <div className="mt-3 rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">
             <p className="font-semibold text-foreground">What our service charge covers</p>
+            {isPrep(service) ? (
+            <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              <li>Drafting the document in the correct standard format</li>
+              <li>A preview for you to check, and corrections</li>
+              <li>Printing on stamp paper or bond paper, ready to sign</li>
+              <li>Guidance on witnesses and notary attestation</li>
+            </ul>
+            ) : (
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
               <li>Checking that your documents are complete and correct</li>
               <li>Help filling in the application and choosing the right options</li>
               <li>Guidance on submitting it and booking an appointment if needed</li>
               <li>Status tracking and updates in this app</li>
             </ul>
+            )}
           </div>
         </section>
 
@@ -158,7 +179,7 @@ export default function ServiceDetail() {
         <section className="mt-4 rounded-2xl border border-border bg-white p-5 shadow-card">
           <h2 className="font-heading text-base font-bold text-navy">Process</h2>
           <ol className="mt-3 space-y-3">
-            {processSteps.map((step, i) => (
+            {(isPrep(service) ? prepSteps : processSteps).map((step, i) => (
               <li key={i} className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gold/15 text-xs font-bold text-gold">{i + 1}</span>
                 <span className="text-sm text-foreground">{step}</span>
@@ -171,10 +192,12 @@ export default function ServiceDetail() {
         <section className="mt-4 rounded-2xl border border-border bg-white p-5 shadow-card">
           <div className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-navy" />
-            <h2 className="font-heading text-base font-bold text-navy">Our estimate of the time (not official)</h2>
+            <h2 className="font-heading text-base font-bold text-navy">{isPrep(service) ? "How long it takes" : "Our estimate of the time (not official)"}</h2>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
-            {(service.processing_info ? service.processing_info + " " : "") + "This is only our estimate. The department decides the real time and we cannot promise a date."}
+            {(service.processing_info ? service.processing_info + " " : "") + (isPrep(service)
+              ? "This is our usual time once we have all your details."
+              : "This is only our estimate. The department decides the real time and we cannot promise a date.")}
           </p>
         </section>
 
