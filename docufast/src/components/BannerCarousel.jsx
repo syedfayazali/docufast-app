@@ -15,7 +15,7 @@ function Slide({ b, eager }) {
           {(b.title || b.subtitle) && <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent" />}
         </>
       )}
-      <div className="relative flex h-full flex-col justify-center pr-6">
+      <div className={`relative flex h-full flex-col justify-center ${b.image_url ? "max-w-[64%]" : "pr-6"}`}>
         {b.title && <h2 className="font-heading text-lg font-bold leading-snug">{b.title}</h2>}
         {b.subtitle && <p className="mt-1 line-clamp-2 text-sm text-white/85">{b.subtitle}</p>}
         {b.cta_label && (
