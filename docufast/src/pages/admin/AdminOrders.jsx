@@ -76,7 +76,7 @@ export default function AdminOrders() {
                   <StatusBadge status={a.status} />
                 </div>
                 <h3 className="mt-1.5 font-heading text-sm font-semibold text-foreground">{a.service_name}</h3>
-                <p className="text-xs text-foreground">{a.customer_name} · {a.customer_mobile}</p>
+                <p className="text-xs text-foreground">{a.customer_name} · {a.customer_mobile}{a.source === "whatsapp" && <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">WhatsApp</span>}</p>
                 {addr.length > 0 && <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{addr.join(", ")}</p>}
                 <p className="mt-1.5 text-[11px] text-muted-foreground">
                   {p?.status === "Paid" ? <span className="font-semibold text-emerald-700">Paid {inr(p.total)}</span> : <span className="font-semibold text-amber-700">Payment: {p?.status || "—"}</span>} · {when(p?.paid_at || a.created_date)}

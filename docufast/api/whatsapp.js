@@ -1,0 +1,50 @@
+// /api/whatsapp – webhook for the DocuFast WhatsApp assistant (Meta WhatsApp Cloud API).
+//   GET  : Meta checks the webhook once during setup (hub.verify_token must equal WHATSAPP_VERIFY_TOKEN).
+//   POST : incoming customer messages. Only accepted when signed with our Meta App Secret.
+// Meta expects a quick 200; we answer each message before replying, and never throw back to Meta
+// (a non-200 makes Meta resend the same message again and again).
+import { adminClient, readRawBody, send } from './_lib/core.js';
+import { verifyMetaSignature, waConfigured, markRead } from './_lib/whatsapp.js';
+import { handleIncoming } from './_lib/wa-bot.js';
+
+export const config = { api: { bodyParser: false } };
+
+export default async function whatsappWebhook(req, res) {
+  if (req.method === 'GET') {
+    const q = req.query || {};
+    const ok = q['hub.mode'] === 'subscribe' && process.env.WHATSAPP_VERIFY_TOKEN && q['hub.verify_token'] === process.env.WHATSAPP_VERIFY_TOKEN;
+    res.statusCode = ok ? 200 : 403;
+    res.setHeader('Content-Type', 'text/plain');
+    return res.end(ok ? String(q['hub.challenge'] || '') : 'Forbidden');
+  }
+  if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+  if (!waConfigured()) return send(res, 503, { error: 'WhatsApp is not set up yet' });
+
+  const rawBody = await readRawBody(req);
+  if (!verifyMetaSignature(rawBody, req.headers['x-hub-signature-256'])) return send(res, 401, { error: 'Invalid signature' });
+
+  let payload = {};
+  try { payload = JSON.parse(rawBody || '{}'); } catch { return send(res, 200, { ignored: 'bad json' }); }
+
+  const admin = adminClient();
+  for (const entry of payload.entry || []) {
+    for (const change of entry.changes || []) {
+      const v = change.value || {};
+      // Only messages sent to OUR number (a Meta app can serve several numbers).
+      if (process.env.WHATSAPP_PHONE_NUMBER_ID && v.metadata?.phone_number_id !== process.env.WHATSAPP_PHONE_NUMBER_ID) continue;
+      const names = Object.fromEntries((v.contacts || []).map((c) => [c.wa_id, c.profile?.name || '']));
+      for (const msg of v.messages || []) {
+        // Meta may deliver the same message twice; handle each message id once.
+        const { error: dup } = await admin.from('wa_seen').insert({ message_id: msg.id });
+        if (dup) continue;
+        markRead(msg.id);
+        try {
+          await handleIncoming(admin, msg, names[msg.from]);
+        } catch (e) {
+          console.error('[whatsapp]', e?.message || e, e?.body ? JSON.stringify(e.body) : '');
+        }
+      }
+    }
+  }
+  send(res, 200, { ok: true });
+}

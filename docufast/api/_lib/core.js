@@ -177,6 +177,32 @@ export async function settleOrder({ admin, orderId, fetchImpl = fetch }) {
     /* not critical */
   }
 
+  return markPaid({ admin, pay, orderId, rzpPaymentId });
+}
+
+/**
+ * Mark a payment made through a Razorpay Payment Link (sent on WhatsApp) as Paid.
+ * Same rules: Razorpay is asked directly, and the link must be paid in full for this payments row.
+ */
+export async function settlePaymentLink({ admin, linkId, fetchImpl = fetch }) {
+  if (!/^plink_[A-Za-z0-9]+$/.test(String(linkId || ''))) throw new HttpError(400, 'Invalid payment link id');
+  const link = await razorpay(`/payment_links/${encodeURIComponent(linkId)}`, {}, fetchImpl);
+  const rowId = link?.notes?.payment_row_id;
+  if (!rowId) throw new HttpError(400, 'Payment link is not linked to a payment');
+  const { data: pay, error } = await admin.from('payments').select('*').eq('id', rowId).maybeSingle();
+  if (error) throw new HttpError(500, error.message);
+  if (!pay) throw new HttpError(404, 'Payment record not found');
+  if (pay.status === 'Paid') return { alreadyPaid: true, payment: pay };
+  if (pay.status === 'Refunded') throw new HttpError(409, 'Payment was refunded');
+  const expected = Math.round(Number(pay.total) * 100);
+  if (link.status !== 'paid' || Number(link.amount_paid) !== expected || link.currency !== 'INR') {
+    throw new HttpError(400, 'Payment not completed or amount mismatch');
+  }
+  const captured = (link.payments || []).find((p) => p.status === 'captured');
+  return markPaid({ admin, pay, orderId: link.order_id || null, rzpPaymentId: captured?.payment_id || null });
+}
+
+async function markPaid({ admin, pay, orderId, rzpPaymentId }) {
   const { data: updated, error: upErr } = await admin
     .from('payments')
     .update({
@@ -200,6 +226,24 @@ export async function settleOrder({ admin, orderId, fetchImpl = fetch }) {
       .eq('id', pay.application_id)
       .in('status', ['Draft', 'Submitted']);
   }
+  // WhatsApp orders: confirm the payment in the same chat (best effort).
+  if (updated && pay.application_id) {
+    try {
+      const { data: app } = await admin.from('applications').select('source, reference, service_name, form_data').eq('id', pay.application_id).maybeSingle();
+      if (app?.source === 'whatsapp' && app.form_data?.whatsapp) {
+        const { sendMessage, text, waConfigured } = await import('./whatsapp.js');
+        if (waConfigured()) {
+          const te = app.form_data.language === 'te';
+          await sendMessage(app.form_data.whatsapp, text(te
+            ? `✅ ₹${pay.total} చెల్లింపు అందింది (${app.reference}). మీ ${app.service_name} ఆర్డర్ ఇప్పుడు మా టీమ్ పరిశీలనలో ఉంది. ప్రతి దశలో మీకు అప్‌డేట్ ఇస్తాం.`
+            : `✅ Payment of ₹${pay.total} received (${app.reference}). Your ${app.service_name} order is now with our team for review. We will update you at every step.`));
+        }
+      }
+    } catch (e) {
+      console.error('[wa-paid]', e?.message || e);
+    }
+  }
+
   // Phone notifications (best effort; never block the payment).
   if (updated) {
     try {

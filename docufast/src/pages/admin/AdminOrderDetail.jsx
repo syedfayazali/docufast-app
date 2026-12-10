@@ -111,6 +111,12 @@ export default function AdminOrderDetail() {
         <Sec title="Application">
           <Row k="Service" v={app.service_name} />
           <Row k="Category" v={app.category} />
+          {app.source === "whatsapp" && (
+            <div className="flex items-center justify-between py-1 text-sm print:hidden">
+              <span className="text-slate-500">Placed on</span>
+              <a href={`https://wa.me/${app.form_data?.whatsapp || "91" + app.customer_mobile}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-700">WhatsApp · chat with customer</a>
+            </div>
+          )}
           <div className="flex items-center justify-between py-1 text-sm"><span className="text-slate-500">Status</span><span className="font-semibold">{statusLabel(app.status)}</span></div>
           {formRows(app).map(([k, v]) => <Row key={k} k={k} v={v} />)}
           {appts.filter((x) => x.status === "Booked").map((x) => <Row key={x.id} k="Appointment" v={`${when(x.slot_start)} (${x.kind})`} />)}
