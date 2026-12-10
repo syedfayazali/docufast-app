@@ -92,16 +92,27 @@ export async function pushToUser(admin, userId, payload, opts = {}) {
   }
 }
 
+/**
+ * Alerts for DocuFast admins (new orders, WhatsApp orders, "Talk to our team"). Same rule as
+ * customers: the DocuFast app's own notification first; a browser notification (which Android shows
+ * as coming from Chrome) only for an admin whose phone has no DocuFast app.
+ */
 export async function pushToAdmins(admin, payload) {
-  if (!pushReady()) return { sent: 0, reason: 'push-not-configured' };
   try {
     const { data: admins } = await admin.from('profiles').select('id').eq('role', 'admin');
     const ids = (admins || []).map((a) => String(a.id));
     if (!ids.length) return { sent: 0, reason: 'no-admin' };
-    const { data } = await admin.from('push_subscriptions').select('*').in('user_id', ids);
-    if (!data?.length) return { sent: 0, reason: 'no-subscription' };
+    let sent = 0;
+    const webOnly = [];
+    for (const id of ids) {
+      const n = await toApp(admin, id, payload);
+      if (n > 0) sent += n; else webOnly.push(id);
+    }
+    if (!webOnly.length || !pushReady()) return { sent, via: 'app' };
+    const { data } = await admin.from('push_subscriptions').select('*').in('user_id', webOnly);
+    if (!data?.length) return { sent, reason: sent ? undefined : 'no-subscription' };
     const r = await sendTo(admin, data, payload);
-    return { sent: r.sent, subscriptions: data.length, errors: r.errors };
+    return { sent: sent + r.sent, subscriptions: data.length, errors: r.errors };
   } catch (e) {
     console.error('[push]', e);
     return { sent: 0, reason: 'error' };

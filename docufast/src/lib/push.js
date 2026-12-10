@@ -1,8 +1,12 @@
 // Phone notifications (web push) helpers for the browser / installed app.
 import { supabase } from "@/lib/supabase";
 
+// Inside the DocuFast Android app (2.1+) the app shows its own DocuFast notifications (src/lib/native.js).
+// Browser notifications are never used there: Android would show them as coming from Chrome.
+const inDocuFastApp = () => { try { return !!window.DFNative && typeof window.DFNative.customerPush === "function"; } catch { return false; } };
+
 export const pushSupported = () =>
-  typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  typeof window !== "undefined" && !inDocuFastApp() && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 const b64ToBytes = (s) => {
   const pad = "=".repeat((4 - (s.length % 4)) % 4);
