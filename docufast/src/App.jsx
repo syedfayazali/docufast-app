@@ -74,6 +74,7 @@ const AdminAppointments = page(() => import('@/pages/admin/AdminAppointments'));
 const AdminOrders = page(() => import('@/pages/admin/AdminOrders'));
 const AdminOrderDetail = page(() => import('@/pages/admin/AdminOrderDetail'));
 const AdminShipments = page(() => import('@/pages/admin/AdminShipments'));
+const AdminWhatsAppOrders = page(() => import('@/pages/admin/AdminWhatsAppOrders'));
 const AdminShipmentDetail = page(() => import('@/pages/admin/AdminShipmentDetail'));
 const AdminBanners = page(() => import('@/pages/admin/AdminBanners'));
 // After the first screen is up, fetch the other pages while the phone is idle (customer pages first).
@@ -168,6 +169,8 @@ const AuthenticatedApp = () => {
           <Route path="/admin-orders" element={<AdminOrders />} />
           <Route path="/admin-orders/:id" element={<AdminOrderDetail />} />
           <Route path="/admin-shipments" element={<AdminShipments />} />
+          <Route path="/admin-whatsapp" element={<AdminWhatsAppOrders />} />
+          <Route path="/admin-whatsapp-prints" element={<Navigate to="/admin-whatsapp" replace />} />
           <Route path="/admin-shipments/:id" element={<AdminShipmentDetail />} />
           <Route path="/admin-banners" element={<AdminBanners />} />
         </Route>

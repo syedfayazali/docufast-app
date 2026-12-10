@@ -61,3 +61,15 @@ export async function printRefFor(admin, phone) {
 
 /** Price per page for the shop list (paise -> "₹2"). */
 export const perPage = (paise) => `₹${(Number(paise || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
+/** Admin: every print order placed on WhatsApp, newest first, with the customer's number. */
+export async function listWhatsAppPrints(admin, fetchImpl) {
+  const { data: refs, error } = await admin.from('wa_print_refs').select('ref, phone');
+  if (error) throw error;
+  if (!refs?.length) return [];
+  const phoneOf = Object.fromEntries(refs.map((r) => [r.ref, r.phone]));
+  const { data: names } = await admin.from('wa_sessions').select('phone, name').in('phone', [...new Set(refs.map((r) => r.phone))]);
+  const nameOf = Object.fromEntries((names || []).map((n) => [n.phone, n.name]));
+  const { orders } = await call({ action: 'list', refs: refs.map((r) => r.ref) }, fetchImpl);
+  return (orders || []).map(({ ref, ...o }) => ({ ...o, phone: phoneOf[ref] || null, name: nameOf[phoneOf[ref]] || null }));
+}

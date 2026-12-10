@@ -3,8 +3,9 @@ import { Link } from "react-router-dom";
 import AdminLayout, { MORE, useViewAsCustomer } from "@/components/AdminLayout";
 import StatusBadge from "@/components/StatusBadge";
 import {
-  FileText, AlertCircle, Calendar, CreditCard, Sparkles, ChevronRight, Eye, Truck, CheckCircle2,
+  FileText, AlertCircle, Calendar, CreditCard, Sparkles, ChevronRight, Eye, Truck, CheckCircle2, MessageCircle,
 } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
 import { SkeletonList } from "@/components/loaders";
@@ -20,6 +21,7 @@ export default function AdminDashboard() {
   const [payments, setPayments] = useState([]);
   const [appts, setAppts] = useState([]);
   const [ships, setShips] = useState([]);
+  const [waPrints, setWaPrints] = useState(null);
 
   useEffect(() => {
     const load = () => Promise.all([
@@ -29,8 +31,17 @@ export default function AdminDashboard() {
       backend.entities.Shipment.list("-created_date", 100).then(setShips).catch(() => {}),
     ]);
     load();
+    // Print orders placed on WhatsApp live in the print system; admins only (best effort).
+    const loadPrints = async () => {
+      const { data } = await supabase.auth.getSession();
+      const r = await fetch("/api/whatsapp?admin=prints", { headers: { Authorization: `Bearer ${data?.session?.access_token || ""}` } });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) setWaPrints(j.orders || []);
+    };
+    loadPrints().catch(() => {});
+    const t = setInterval(() => loadPrints().catch(() => {}), 60000);
     const subs = ["Application", "Payment", "Appointment", "Shipment"].map((n) => backend.entities[n]?.subscribe?.(() => load()));
-    return () => subs.forEach((off) => off && off());
+    return () => { clearInterval(t); subs.forEach((off) => off && off()); };
   }, []);
 
   const list = apps || [];
@@ -52,6 +63,10 @@ export default function AdminDashboard() {
     { n: parcelsToSend, label: "Parcels to send", to: "/admin-shipments", icon: Truck, tile: "bg-sky-50 text-sky-700" },
   ];
   const open = attention.filter((a) => a.n > 0);
+  const waServices = list.filter((a) => a.source === "whatsapp");
+  const waServiceOpen = waServices.filter((a) => !["Completed", "Rejected", "Cancelled"].includes(a.status)).length;
+  const waPrintWaiting = (waPrints || []).filter((o) => ["paid", "printing", "print_failed"].includes(o.status)).length;
+  const waToday = waServices.filter((a) => istDay(a.created_date) === today).length + (waPrints || []).filter((o) => istDay(o.createdAt) === today && !["pending_payment", "on_hold", "expired"].includes(o.status)).length;
 
   return (
     <AdminLayout>
@@ -94,6 +109,33 @@ export default function AdminDashboard() {
             ))}
           </div>
         )}
+      </section>
+
+      {/* WhatsApp orders */}
+      <section className="mt-5">
+        <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">WhatsApp orders</h2>
+        <Link to="/admin-whatsapp" className="block rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-card">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white"><MessageCircle className="h-5 w-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-bold text-emerald-900">Orders from the WhatsApp bot</span>
+              <span className="block text-xs text-emerald-800">Service orders and print orders in one place</span>
+            </span>
+            <ChevronRight className="h-4 w-4 text-emerald-700" />
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {[
+              ["Paid today", waToday],
+              ["Services open", waServiceOpen],
+              ["Prints to do", waPrints ? waPrintWaiting : "…"],
+            ].map(([k, v]) => (
+              <div key={k} className="rounded-xl bg-white/80 px-3 py-2">
+                <p className="font-heading text-base font-extrabold leading-tight text-emerald-900">{apps ? v : "…"}</p>
+                <p className="text-[11px] text-emerald-800">{k}</p>
+              </div>
+            ))}
+          </div>
+        </Link>
       </section>
 
       {/* Quick tools */}

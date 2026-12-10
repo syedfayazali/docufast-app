@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Search, Package} from "lucide-react";
+import { Search, Package, Printer } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
 import StatusBadge from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
@@ -11,6 +11,7 @@ import { InlineLoader } from "@/components/loaders";
 const PAID = (a) => a.status !== "Draft";
 const TABS = [
   ["New", (a) => PAID(a) && !a.admin_seen_at],
+  ["WhatsApp", (a) => a.source === "whatsapp"],
   ["In progress", (a) => ["Submitted", "Under Review", "Approved"].includes(a.status)],
   ["Action Required", (a) => a.status === "Action Required"],
   ["Completed", (a) => a.status === "Completed"],
@@ -59,6 +60,13 @@ export default function AdminOrders() {
           </button>
         ))}
       </div>
+      {tab === "WhatsApp" && (
+        <Link to="/admin-whatsapp" className="mt-3 flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-emerald-800">
+          <Printer className="h-5 w-5 shrink-0" />
+          <span className="text-xs"><b className="block text-sm">All WhatsApp orders</b>Service orders and print orders together, with print status</span>
+          <span className="ml-auto text-sm font-bold">→</span>
+        </Link>
+      )}
 
       <div className="mt-4 space-y-2.5">
         {loading ? (

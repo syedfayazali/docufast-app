@@ -1,15 +1,32 @@
 // /api/whatsapp – webhook for the DocuFast WhatsApp assistant (Meta WhatsApp Cloud API).
 //   GET  : Meta checks the webhook once during setup (hub.verify_token must equal WHATSAPP_VERIFY_TOKEN).
 //   POST : incoming customer messages. Only accepted when signed with our Meta App Secret.
+//   GET ?admin=prints : admin only – print orders customers placed on WhatsApp (Admin › WhatsApp prints).
+//                       Lives here because the Vercel Hobby plan allows 12 functions.
 // Meta expects a quick 200; we answer each message before replying, and never throw back to Meta
 // (a non-200 makes Meta resend the same message again and again).
-import { adminClient, readRawBody, send } from './_lib/core.js';
+import { adminClient, readRawBody, send, requireUser, HttpError } from './_lib/core.js';
 import { verifyMetaSignature, waConfigured, markRead } from './_lib/whatsapp.js';
 import { handleIncoming } from './_lib/wa-bot.js';
+import { listWhatsAppPrints } from './_lib/wa-print.js';
 
 export const config = { api: { bodyParser: false } };
 
 export default async function whatsappWebhook(req, res) {
+  if (req.method === 'GET' && new URL(req.url, 'https://x').searchParams.get('admin') === 'prints') {
+    try {
+      const admin = adminClient();
+      const user = await requireUser(req, admin);
+      const { data: prof } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
+      if (prof?.role !== 'admin') throw new HttpError(403, 'Not allowed');
+      res.setHeader('Cache-Control', 'no-store');
+      return send(res, 200, { orders: await listWhatsAppPrints(admin) });
+    } catch (e) {
+      if (e instanceof HttpError) return send(res, e.status, { error: e.message });
+      console.error('[whatsapp] prints list', e?.message);
+      return send(res, 502, { error: 'Could not load WhatsApp print orders right now.' });
+    }
+  }
   if (req.method === 'GET') {
     // Read the query straight from the URL (dots in "hub.mode" must not be treated as nesting).
     const q = Object.fromEntries(new URL(req.url, 'https://x').searchParams);

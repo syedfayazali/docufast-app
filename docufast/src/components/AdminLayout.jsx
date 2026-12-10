@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon,
-  Store, X, ChevronRight,
+  Store, X, ChevronRight, MessageCircle,
 } from "lucide-react";
 import Logo from "@/components/Logo";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,7 @@ const tabs = [
   { to: "/admin-appointments", label: "Bookings", icon: Calendar },
 ];
 export const MORE = [
+  { to: "/admin-whatsapp", label: "WhatsApp orders", note: "Service and print orders from the WhatsApp bot", icon: MessageCircle, tile: "bg-emerald-50 text-emerald-700" },
   { to: "/admin-payments", label: "Payments", note: "Verify UPI payments, refunds", icon: CreditCard, tile: "bg-emerald-50 text-emerald-700" },
   { to: "/admin-banners", label: "Banners", note: "Home screen promotions", icon: ImageIcon, tile: "bg-rose-50 text-rose-700" },
   { to: "/service-editor", label: "Services", note: "Prices, documents, categories", icon: Settings, tile: "bg-sky-50 text-sky-700" },
