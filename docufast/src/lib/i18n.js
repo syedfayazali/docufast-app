@@ -5,6 +5,8 @@ import TE from "@/lib/lang/te";
 // Text is written in English in the code; t("…") swaps in the Telugu line when Telugu is on.
 // A line with no Telugu yet simply stays in English, so nothing ever shows blank.
 const KEY = "df_lang";
+// Telugu is built but on hold: while false the app stays in English and the switch is hidden.
+export const TELUGU_ENABLED = false;
 const DICTS = { te: TE };
 export const LANGUAGES = [
   { code: "en", label: "English" },
@@ -12,6 +14,7 @@ export const LANGUAGES = [
 ];
 
 const read = () => {
+  if (!TELUGU_ENABLED) return "en";
   try { return localStorage.getItem(KEY) === "te" ? "te" : "en"; } catch { return "en"; }
 };
 let current = read();
@@ -21,7 +24,7 @@ apply();
 
 export const getLang = () => current;
 export function setLang(code) {
-  current = code === "te" ? "te" : "en";
+  current = TELUGU_ENABLED && code === "te" ? "te" : "en";
   try { localStorage.setItem(KEY, current); } catch { /* ignore */ }
   apply();
   listeners.forEach((fn) => fn());

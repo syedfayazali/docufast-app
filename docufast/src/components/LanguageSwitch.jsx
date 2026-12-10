@@ -1,10 +1,11 @@
 import React from "react";
 import { Languages } from "lucide-react";
-import { LANGUAGES, useLang } from "@/lib/i18n";
+import { LANGUAGES, useLang, TELUGU_ENABLED } from "@/lib/i18n";
 
 // English / తెలుగు switch. The whole app redraws in the chosen language.
 export default function LanguageSwitch({ className = "", dark = false }) {
   const { lang, setLang, t } = useLang();
+  if (!TELUGU_ENABLED) return null;
   return (
     <div className={`flex items-center gap-3 ${className}`}>
       <Languages className={`h-5 w-5 shrink-0 ${dark ? "text-gold" : "text-navy"}`} />

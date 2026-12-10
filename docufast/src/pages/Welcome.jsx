@@ -31,7 +31,7 @@ export default function Welcome() {
             <Logo variant="light" />
           </div>
           <LanguageSwitch dark className="mt-6 max-w-sm rounded-2xl bg-white/5 px-3 py-2" />
-          <div className="mt-10 max-w-xl">
+          <div className="mt-12 max-w-xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-gold">
               <span className="h-1.5 w-1.5 rounded-full bg-gold" /> {t("100% Transparent Pricing")}
             </span>

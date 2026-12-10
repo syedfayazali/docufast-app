@@ -8,6 +8,7 @@ import MembershipCard from "@/components/MembershipCard";
 import AddressPicker from "@/components/AddressPicker";
 import PushToggle from "@/components/PushToggle";
 import LanguageSwitch from "@/components/LanguageSwitch";
+import { TELUGU_ENABLED } from "@/lib/i18n";
 import AvatarCropper from "@/components/AvatarCropper";
 import NameDialog from "@/components/NameDialog";
 import {
@@ -207,9 +208,11 @@ export default function Profile() {
         <AvatarCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={saveCropped} />
         <NameDialog open={nameOpen} initial={user?.full_name} onCancel={() => setNameOpen(false)} onSave={saveName} />
 
-        <div className="mt-4 rounded-2xl border border-border bg-white px-4 py-3 shadow-card">
-          <LanguageSwitch />
-        </div>
+        {TELUGU_ENABLED && (
+          <div className="mt-4 rounded-2xl border border-border bg-white px-4 py-3 shadow-card">
+            <LanguageSwitch />
+          </div>
+        )}
 
         <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-white shadow-card">
           {items.map(({ label, icon: Icon, to }, i) => (
