@@ -7,6 +7,7 @@ import { sendMessage, text, buttons, listMenu, linkButton, downloadMedia } from 
 import { razorpay, makeReceipt } from './core.js';
 import { pushToAdmins } from './push.js';
 import { sendBrevo, layout, inr, siteBase } from './mail.js';
+import { PRINT_MAX_BYTES, PRINT_TYPES, printableShops, uploadPrintFile, createPrintOrder, printRefFor, perPage } from './wa-print.js';
 
 // Category order and Telugu names (the database keeps English names).
 export const CATS = [
@@ -113,6 +114,7 @@ const langPicker = () => buttons(S.en.pickLang + '\n\n' + S.te.pickLang.split('\
 function mainMenu(lang) {
   const L = S[lang];
   return listMenu(L.menu, L.menuBtn, [
+    { id: 'print_help', title: 'Print a document', description: 'Send a PDF or photo, collect the prints at a shop' },
     ...CATS.map(([en, te], i) => ({ id: `cat:${i}:0`, title: lang === 'te' ? te : en })),
     { id: 'orders', title: L.myOrders, description: L.myOrdersD },
     { id: 'team', title: L.team, description: L.teamD },
@@ -244,7 +246,7 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
 
   // English only while Telugu is on hold.
   if (!TELUGU() && s.lang !== 'en') { s.lang = 'en'; if (s.state === 'start') s.state = 'menu'; }
-  if (!TELUGU() && !s.data.welcomed && s.state === 'menu' && !reply) {
+  if (!TELUGU() && !s.data.welcomed && s.state === 'menu' && !reply && !media) {
     s.data.welcomed = true;
     await saveSession(admin, s);
     await send(text('Welcome to *DocuFast India* 👋\nWe help you with passports, PAN, certificates, property and legal documents, and business registrations.'));
@@ -267,7 +269,7 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
   const L = S[lang];
 
   // Global commands.
-  if (reply === 'menu' || (body && MENU_WORDS.test(body) && s.state !== 'ask_name')) {
+  if (reply === 'menu' || (body && MENU_WORDS.test(body) && s.state !== 'ask_name' && !(s.state === 'print_copies' && /^\d+$/.test(body)))) {
     s.state = 'menu'; s.data = {};
     await saveSession(admin, s);
     return send(mainMenu(lang));
@@ -302,6 +304,10 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
     await saveSession(admin, s);
     return send(text(L.askName));
   }
+
+  // ---------- printing ----------
+  if (reply === 'print_help') return send(text(P.help));
+  if (await handlePrint(admin, s, { reply, body, media }, send)) return;
 
   // Step: name.
   if (s.state === 'ask_name') {
@@ -354,6 +360,107 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
   return send(listMenu(L.unknown, L.menuBtn, mainMenu(lang).interactive.action.sections[0].rows, L.cats));
 }
 
+// ---------- printing on WhatsApp ----------
+// Customer sends a PDF / Word file / photo -> copies -> B&W or colour -> one or both sides -> shop
+// -> the print system makes the order and we send its pay link. After payment the print system
+// puts it in the shop's print queue and messages back here (api/print-push.js) when it is printed.
+const P = {
+  help: '🖨️ *Print a document*\nSend the *PDF, Word (.docx) file or photo* you want printed, right here in this chat. Max 20 MB.\n\nYou choose copies, colour and a shop, pay online, and collect the prints at the shop.',
+  got: (n) => `📄 Got *${n}*.\nHow many copies do you want printed?`,
+  copiesOther: 'Type the number of copies (1–100).',
+  badCopies: 'Please type a number from 1 to 100.',
+  color: 'Black & white or colour?',
+  sides: 'Print on one side of the paper, or both sides?',
+  shop: (rows) => `Where do you want to collect your prints?\n\n${rows}`,
+  noShop: 'Sorry, no DocuFast print shop is taking orders right now (shops are closed or the printer is off). Please try again later.',
+  badType: 'Sorry, we can print *PDF*, *Word (.docx)* files and *photos* (JPG/PNG). Please send one of those.',
+  tooBig: 'This file is too large to print from WhatsApp (max 20 MB). Please send a smaller file.',
+  working: '⏳ Counting the pages and preparing your order…',
+  fail: 'Sorry, we could not place your print order. Please try again, or tap *Talk to our team*.',
+  placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n📄 ${o.pages} page${o.pages > 1 ? 's' : ''} × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.`,
+  pay: (amt) => `Pay ${amt}`,
+};
+const MAX_COPIES = 100;
+const printFlow = (st) => typeof st === 'string' && st.startsWith('print_');
+
+async function askShop(s, send) {
+  let shops = [];
+  try { shops = await printableShops(); } catch (e) { console.error('[wa-print] shops', e); }
+  if (!shops.length) {
+    s.state = 'menu'; s.data = {};
+    return { state: s, msg: buttons(P.noShop, [{ id: 'team', title: S.en.team }, { id: 'menu', title: S.en.menuBtn }]) };
+  }
+  const isColor = s.data.print.colorMode === 'color';
+  const rows = shops.slice(0, 9).map((sh) => {
+    const pr = sh.prices || {};
+    const price = isColor ? pr.color : pr.bw;
+    return { id: `pshop:${sh.slug}`, title: sh.name, description: [`${isColor ? 'Colour' : 'B&W'} ${perPage(price)}/page`, sh.area || sh.city || ''].filter(Boolean).join(' · ') };
+  });
+  s.state = 'print_shop';
+  s.data.print.shops = Object.fromEntries(shops.slice(0, 9).map((sh) => [sh.slug, sh.name]));
+  return { state: s, msg: listMenu(P.shop('Tap *Shops* and pick one.'), 'Shops', [...rows, { id: 'cancel', title: 'Cancel' }], 'Print shops') };
+}
+
+/** True when the message belonged to a print order (and was answered). */
+async function handlePrint(admin, s, { reply, body, media }, send) {
+  const save = () => saveSession(admin, s);
+  const out = async (m) => { await send(m); return true; };
+  // A file outside a service order starts a print order (even in the middle of another print order).
+  if (media && s.state !== 'docs') {
+    const mime = String(media.mime_type || '').split(';')[0];
+    if (!PRINT_TYPES[mime]) return out(text(P.badType));
+    if (Number(media.file_size) > PRINT_MAX_BYTES) return out(text(P.tooBig));
+    const name = media.filename ? safeName(media.filename) : `photo.${PRINT_TYPES[mime]}`;
+    s.state = 'print_copies';
+    s.data = { print: { media_id: media.id, mime, filename: name, image: mime.startsWith('image/') } };
+    await save();
+    return out(buttons(P.got(name), [{ id: 'pc:1', title: '1 copy' }, { id: 'pc:2', title: '2 copies' }, { id: 'pc:more', title: 'More copies' }]));
+  }
+  if (!printFlow(s.state) || !s.data?.print) return false;
+  const pr = s.data.print;
+
+  if (s.state === 'print_copies') {
+    if (reply === 'pc:more') return out(text(P.copiesOther));
+    const n = reply?.startsWith('pc:') ? Number(reply.slice(3)) : Number(body);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_COPIES) return out(text(P.badCopies));
+    pr.copies = n; s.state = 'print_color'; await save();
+    return out(buttons(P.color, [{ id: 'pm:bw', title: 'Black & white' }, { id: 'pm:color', title: 'Colour' }, { id: 'cancel', title: 'Cancel' }]));
+  }
+  if (s.state === 'print_color') {
+    if (reply !== 'pm:bw' && reply !== 'pm:color') return out(buttons(P.color, [{ id: 'pm:bw', title: 'Black & white' }, { id: 'pm:color', title: 'Colour' }, { id: 'cancel', title: 'Cancel' }]));
+    pr.colorMode = reply === 'pm:color' ? 'color' : 'bw';
+    if (pr.image) { pr.duplex = false; const r = await askShop(s, send); await save(); return out(r.msg); }
+    s.state = 'print_sides'; await save();
+    return out(buttons(P.sides, [{ id: 'ps:1', title: 'One side' }, { id: 'ps:2', title: 'Both sides' }, { id: 'cancel', title: 'Cancel' }]));
+  }
+  if (s.state === 'print_sides') {
+    if (reply !== 'ps:1' && reply !== 'ps:2') return out(buttons(P.sides, [{ id: 'ps:1', title: 'One side' }, { id: 'ps:2', title: 'Both sides' }, { id: 'cancel', title: 'Cancel' }]));
+    pr.duplex = reply === 'ps:2';
+    const r = await askShop(s, send); await save(); return out(r.msg);
+  }
+  if (s.state === 'print_shop') {
+    const slug = reply?.startsWith('pshop:') ? reply.slice(6) : null;
+    if (!slug || !pr.shops?.[slug]) { const r = await askShop(s, send); await save(); return out(r.msg); }
+    await send(text(P.working));
+    try {
+      const { buffer, mime } = await downloadMedia(pr.media_id);
+      if (buffer.length > PRINT_MAX_BYTES) { s.state = 'menu'; s.data = {}; await save(); return out(text(P.tooBig)); }
+      const blobUrl = await uploadPrintFile(buffer, pr.filename, PRINT_TYPES[mime] ? mime : pr.mime);
+      const appRef = await printRefFor(admin, s.phone);
+      const o = await createPrintOrder({ blobUrl, filename: pr.filename, copies: pr.copies, colorMode: pr.colorMode, duplex: !!pr.duplex, shopSlug: slug, appRef });
+      const shop = pr.shops[slug];
+      s.state = 'menu'; s.data = { last_print: o.code };
+      await save();
+      return out(linkButton(P.placed(o, shop, pr), P.pay(perPage(o.amount)), o.payUrl));
+    } catch (e) {
+      console.error('[wa-print] order', e?.status, e?.message);
+      const msg = e?.userFacing ? `Sorry: ${e.message}` : P.fail;
+      return out(buttons(msg, [{ id: `pshop:${slug}`, title: 'Try again' }, { id: 'team', title: S.en.team }, { id: 'cancel', title: 'Cancel' }]));
+    }
+  }
+  return false;
+}
+
 // ---------- status updates we send (need an approved template) ----------
 /** Tell a WhatsApp customer their order status changed. Template body example:
  *  "Hello {{1}}, your DocuFast order {{2}} for {{3}} is now: {{4}}. Reply MENU for options." */
@@ -371,3 +478,23 @@ export async function sendStatusUpdate(app, send = sendMessage) {
 }
 
 export const _test = { S, phone10, docList, mainMenu, MENU_WORDS };
+
+/** A print order update (paid, printed, rider…) for a WhatsApp customer. Inside WhatsApp's 24-hour
+ *  window a normal message is free; outside it Meta only allows an approved template, so we fall
+ *  back to the order_update template. */
+export async function printUpdateOnWhatsApp(phone, { title, body }, send = sendMessage) {
+  try {
+    await send(phone, buttons(`*${title}*\n${body}`, [{ id: 'menu', title: S.en.menuBtn }]));
+    return { sent: 1 };
+  } catch (e) {
+    try {
+      const { template } = await import('./whatsapp.js');
+      const code = (String(body).match(/\b[A-HJ-NP-Z2-9]{6}\b/) || [''])[0] || '-';
+      await send(phone, template(process.env.WHATSAPP_STATUS_TEMPLATE || 'order_update', 'en', ['Customer', code, 'Printing', title]));
+      return { sent: 1, template: true };
+    } catch (e2) {
+      console.error('[wa-print] update failed', e?.message, e2?.message);
+      return { sent: 0, reason: 'whatsapp-failed' };
+    }
+  }
+}

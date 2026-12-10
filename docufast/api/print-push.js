@@ -6,6 +6,7 @@
 import crypto from 'node:crypto';
 import { adminClient, handler, readJson, send, HttpError } from './_lib/core.js';
 import { pushToUser } from './_lib/push.js';
+import { printUpdateOnWhatsApp } from './_lib/wa-bot.js';
 
 const TEAM = process.env.VERCEL_TEAM_SLUG || 'fayazs-projects-3047564a';
 const ISSUER = `https://oidc.vercel.com/${TEAM}`;
@@ -56,7 +57,13 @@ export default handler(['POST'], async (req, res) => {
 
   const admin = adminClient();
   const { data: row } = await admin.from('print_refs').select('user_id').eq('ref', ref).maybeSingle();
-  if (!row) return send(res, 200, { sent: 0, reason: 'unknown-ref' });
+  if (!row) {
+    // A print order placed on WhatsApp: tell the customer in that chat.
+    const { data: wa } = await admin.from('wa_print_refs').select('phone').eq('ref', ref).maybeSingle();
+    if (!wa) return send(res, 200, { sent: 0, reason: 'unknown-ref' });
+    return send(res, 200, await printUpdateOnWhatsApp(wa.phone, { title: clean(b.title, 80), body: clean(b.body, 400) }));
+  }
+  if (b.waOnly) return send(res, 200, { sent: 0, reason: 'app-user' });   // the app already shows this
   send(res, 200, await pushToUser(admin, row.user_id, {
     title: clean(b.title, 80), body: clean(b.body, 160), url, tag: clean(b.tag, 60) || undefined,
   }, { app: false }));   // the print system already tried the app

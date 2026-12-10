@@ -1,0 +1,63 @@
+// Printing on WhatsApp: talks to the DocuFast print system (print.docufastindia.com).
+// The print system counts the pages, sets the price, takes the payment and sends the order to the
+// shop's printer, exactly like a website order. We only pass on the file and the customer's choices.
+// We prove who we are with Vercel's own sign-in token (OIDC); no shared secret exists.
+import crypto from 'node:crypto';
+import { put } from '@vercel/blob/client';
+
+export const PRINT_BASE = (process.env.PRINT_BASE || 'https://print.docufastindia.com').replace(/\/$/, '');
+export const PRINT_MAX_BYTES = 20 * 1024 * 1024;
+export const PRINT_TYPES = {
+  'application/pdf': 'pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+};
+
+// Swappable in the offline tests only.
+export const hooks = {
+  put,
+  oidc: async () => (await import('@vercel/functions/oidc')).getVercelOidcToken(),
+};
+const oidc = () => hooks.oidc();
+
+async function call(body, fetchImpl = fetch) {
+  const r = await fetchImpl(`${PRINT_BASE}/api/app/whatsapp-print`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await oidc()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || `Print system error ${r.status}`); e.status = r.status; e.userFacing = r.status < 500 && !!j.error; throw e; }
+  return j;
+}
+
+/** Shops that can print right now (open, printer online). */
+export async function printableShops(fetchImpl = fetch) {
+  const r = await fetchImpl(`${PRINT_BASE}/api/nearby`);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Could not load shops');
+  return (j.shops || []).filter((s) => s.canPrint);
+}
+
+/** Puts the customer's file into the print system's private store. Returns its URL. */
+export async function uploadPrintFile(buffer, filename, mime, fetchImpl) {
+  const { token, pathname } = await call({ action: 'upload', filename }, fetchImpl);
+  const blob = await hooks.put(pathname, buffer, { access: 'private', token, contentType: mime });
+  return blob.url;
+}
+
+/** Creates the order. Returns { code, amount (paise), pages, copies, payUrl }. */
+export const createPrintOrder = (o, fetchImpl) => call({ action: 'create', ...o }, fetchImpl);
+
+/** The private reference this WhatsApp number's print orders carry (made once, kept). */
+export async function printRefFor(admin, phone) {
+  const { data } = await admin.from('wa_print_refs').select('ref').eq('phone', phone).order('created_at').limit(1).maybeSingle();
+  if (data?.ref) return data.ref;
+  const ref = crypto.randomBytes(24).toString('hex');
+  const { error } = await admin.from('wa_print_refs').insert({ ref, phone });
+  if (error) throw error;
+  return ref;
+}
+
+/** Price per page for the shop list (paise -> "₹2"). */
+export const perPage = (paise) => `₹${(Number(paise || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
