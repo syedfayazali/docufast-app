@@ -31,9 +31,9 @@
     --chart-4: 43 74% 56%;
     --chart-5: 27 87% 60%;
     --radius: 0.75rem;
-    --font-heading: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-heading: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Telugu", sans-serif;
+    --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Telugu", sans-serif;
+    --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Telugu", sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     --sidebar-background: 223 77% 17%;
     --sidebar-foreground: 222 20% 90%;

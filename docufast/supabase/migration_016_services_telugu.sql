@@ -1,0 +1,72 @@
+-- 016: Telugu text for services (customer app language switch).
+-- Adds Telugu columns; English stays the main text and is shown whenever a Telugu field is empty.
+alter table public.services add column if not exists name_te text, add column if not exists short_description_te text,
+  add column if not exists description_te text, add column if not exists eligibility_te text,
+  add column if not exists requirements_te text[], add column if not exists processing_info_te text,
+  add column if not exists other_charges_note_te text;
+
+update public.services set name_te='నోటరీ అటెస్టేషన్ (ట్రూ కాపీ)', short_description_te='సర్టిఫికెట్లు, ఐడీలు, ఇతర పత్రాలకు నోటరీ చేసిన ట్రూ కాపీలు.' where id='362f20e8-57b3-4a24-8110-b138cae2acf2';
+update public.services set name_te='విద్యా సర్టిఫికెట్ల అటెస్టేషన్ (తెలంగాణ)', short_description_te='SSC, ఇంటర్, డిగ్రీ ఇతర సర్టిఫికెట్లకు రాష్ట్ర అటెస్టేషన్.' where id='721352ff-8db0-477b-8b42-c6e0fead970b';
+update public.services set name_te='వ్యక్తిగత పత్రాల అటెస్టేషన్ (GAD తెలంగాణ)', short_description_te='జనన, వివాహ, మరణ ఇతర వ్యక్తిగత సర్టిఫికెట్లకు రాష్ట్ర అటెస్టేషన్.' where id='bf95416c-52f9-42d8-81eb-e3cc87c04502';
+update public.services set name_te='MEA అపోస్టిల్', short_description_te='అపోస్టిల్ సభ్య దేశాల కోసం విదేశాంగ మంత్రిత్వ శాఖ (MEA) అపోస్టిల్.' where id='1b930da5-1f3b-4b7e-825f-d0b247f64174';
+update public.services set name_te='MEA అటెస్టేషన్ (ఎంబసీ కోసం)', short_description_te='అపోస్టిల్ అంగీకరించని దేశాల కోసం MEA అటెస్టేషన్.' where id='f3297e97-3351-4a17-a976-03fce4dfa218';
+update public.services set name_te='ఎంబసీ అటెస్టేషన్', short_description_te='MEA అటెస్టేషన్ తర్వాత ఎంబసీ/కాన్సులేట్ అటెస్టేషన్ – ఉద్యోగ, ఫ్యామిలీ వీసాల కోసం.' where id='eda8a04f-8242-4eb1-915f-ab5908f39acb';
+update public.services set name_te='వాణిజ్య పత్రాల అటెస్టేషన్', short_description_te='ఇన్‌వాయిస్‌లు, POA, కంపెనీ పత్రాలు, సర్టిఫికెట్ ఆఫ్ ఆరిజిన్ అటెస్టేషన్.' where id='0464b637-a5f8-44a0-9478-cb16003840dc';
+update public.services set name_te='ఉద్యమ్ రిజిస్ట్రేషన్ (MSME)', short_description_te='మీ వ్యాపారాన్ని సూక్ష్మ, చిన్న లేదా మధ్యతరహా పరిశ్రమగా నమోదు చేయండి.' where id='cca76c8c-f23d-40a9-8526-3cee8d155999';
+update public.services set name_te='GST రిజిస్ట్రేషన్', short_description_te='సరైన HSN/SAC కోడ్‌లతో మీ వ్యాపారానికి GSTIN పొందండి.' where id='fc964f7a-995d-45b6-a997-cb1e743e80cf';
+update public.services set name_te='GST రిటర్న్ ఫైలింగ్', short_description_te='చిన్న వ్యాపారాలకు నెలవారీ లేదా త్రైమాసిక GSTR-1, GSTR-3B ఫైలింగ్.' where id='ae33f70e-bd76-4cc8-9794-7845bba59585';
+update public.services set name_te='ట్రేడ్ లైసెన్స్ (తెలంగాణ) – కొత్తది లేదా రెన్యువల్', short_description_te='మీ పట్టణంలో షాపు లేదా వ్యాపారం నడపడానికి మున్సిపల్ ట్రేడ్ లైసెన్స్.' where id='d1a3fac4-8425-4604-99e6-c653b427066b';
+update public.services set name_te='లేబర్ లైసెన్స్ (షాప్స్ & ఎస్టాబ్లిష్‌మెంట్స్ రిజిస్ట్రేషన్)', short_description_te='తెలంగాణ షాప్స్ & ఎస్టాబ్లిష్‌మెంట్స్ రిజిస్ట్రేషన్ – సాధారణంగా లేబర్ లైసెన్స్ అంటారు.' where id='e3c52d49-f933-4094-9dab-0c654b09e133';
+update public.services set name_te='ఫర్మ్, కంపెనీ లేదా ట్రస్ట్‌కు పాన్', short_description_te='పార్ట్‌నర్‌షిప్ ఫర్మ్, LLP, కంపెనీ, ట్రస్ట్ లేదా సొసైటీకి కొత్త పాన్.' where id='c32a049f-c06a-41ef-85ba-a6efff19dd5f';
+update public.services set name_te='TAN రిజిస్ట్రేషన్', short_description_te='TDS కట్ చేసే వ్యాపారాలకు టాక్స్ డిడక్షన్ అకౌంట్ నంబర్.' where id='67cc8f6a-f774-41ac-9b7d-5953ec3fa339';
+update public.services set name_te='ప్రొఫెషనల్ టాక్స్ రిజిస్ట్రేషన్ (తెలంగాణ)', short_description_te='యజమానులు, స్వయం ఉపాధి పొందేవారికి ప్రొఫెషనల్ టాక్స్ నమోదు.' where id='4e6163d9-85ef-4a05-9a0d-7ae1c75cd395';
+update public.services set name_te='FSSAI ఫుడ్ లైసెన్స్ / రిజిస్ట్రేషన్', short_description_te='హోటళ్లు, బేకరీలు, స్వీట్ షాపులు, ఆహార విక్రేతలకు ఫుడ్ రిజిస్ట్రేషన్ లేదా లైసెన్స్.' where id='e746a4c6-8267-48a1-a35b-6335b102f23a';
+update public.services set name_te='పార్ట్‌నర్‌షిప్ ఫర్మ్ రిజిస్ట్రేషన్', short_description_te='రిజిస్ట్రార్ ఆఫ్ ఫర్మ్స్, తెలంగాణలో మీ పార్ట్‌నర్‌షిప్ ఫర్మ్ నమోదు.' where id='25220dcd-b221-4fb9-829a-a9f7334bd89d';
+update public.services set name_te='ఇంపోర్ట్ ఎక్స్‌పోర్ట్ కోడ్ (IEC)', short_description_te='సరుకులు, సేవల దిగుమతి/ఎగుమతి కోసం DGFT నుంచి IEC.' where id='a70382ca-c3e6-4630-b5be-e67b956d94dd';
+update public.services set name_te='ఆదాయ సర్టిఫికెట్', short_description_te='తహసీల్దార్ నుంచి మీ కుటుంబ వార్షిక ఆదాయ సర్టిఫికెట్.' where id='6a99a3625cee4eafc7da75d3';
+update public.services set name_te='నివాస సర్టిఫికెట్', short_description_te='ఉద్యోగాలు, అడ్మిషన్లు, స్థానిక కోటా కోసం మీరు ఎక్కడ నివసిస్తున్నారో రుజువు.' where id='6a99a3625cee4eafc7da75d4';
+update public.services set name_te='కుల సర్టిఫికెట్', short_description_te='అడ్మిషన్లు, ఉద్యోగాలు, పథకాల కోసం SC, ST, BC కమ్యూనిటీ సర్టిఫికెట్.' where id='5aeaf526-4a48-4b1d-b2a9-31263f0151dc';
+update public.services set name_te='ఇంటిగ్రేటెడ్ సర్టిఫికెట్ (కులం, జనన తేదీ & నివాసం)', short_description_te='కులం, పుట్టిన తేదీ, నివాసం అన్నీ ఒకే తెలంగాణ సర్టిఫికెట్‌లో.' where id='59dea9c8-b4e2-4ef2-aac0-a9ea46e6eb62';
+update public.services set name_te='EWS సర్టిఫికెట్', short_description_te='10% EWS కోటా కోసం ఆర్థికంగా బలహీన వర్గాల సర్టిఫికెట్.' where id='3897e205-67a6-4649-a58b-19e292d44a60';
+update public.services set name_te='జనన సర్టిఫికెట్', short_description_te='జనన సర్టిఫికెట్, సవరించిన కాపీ లేదా ఆలస్య జనన నమోదు.' where id='6a99a3625cee4eafc7da75d2';
+update public.services set name_te='మరణ సర్టిఫికెట్', short_description_te='మరణ సర్టిఫికెట్ పొందండి లేదా నమోదు కాని మరణాన్ని నమోదు చేయండి.' where id='75f69339-ad66-4723-8b8b-aae29b36fe7a';
+update public.services set name_te='కుటుంబ సభ్యుల సర్టిఫికెట్', short_description_te='ఒక వ్యక్తి కుటుంబ సభ్యుల వివరాలతో తహసీల్దార్ సర్టిఫికెట్.' where id='6a99a3625cee4eafc7da75d5';
+update public.services set name_te='అఫిడవిట్ – సాధారణ అవసరం', short_description_te='మీకు కావలసిన ఏ ప్రమాణ పత్రమైనా సరిగ్గా తయారు చేసి, సంతకానికి సిద్ధంగా.' where id='376b2f7d-b368-4aab-8a42-a8d64df1edc0';
+update public.services set name_te='అఫిడవిట్ – పేరు మార్పు / ఒకే వ్యక్తి', short_description_te='పేరు మార్పు లేదా రెండు స్పెల్లింగ్‌లు ఒకే వ్యక్తివని ప్రకటన.' where id='397200a0-c96f-4937-ab2b-6a3cfefcb842';
+update public.services set name_te='అఫిడవిట్ – చిరునామా రుజువు / నివాస ప్రకటన', short_description_te='సాధారణ చిరునామా రుజువు లేనప్పుడు మీ చిరునామా స్వీయ ప్రకటన.' where id='13978040-6d43-4521-96f0-8a691fee8cb0';
+update public.services set name_te='అఫిడవిట్ – పుట్టిన తేదీ', short_description_te='జనన సర్టిఫికెట్ లేనప్పుడు పుట్టిన తేదీపై ప్రమాణ ప్రకటన.' where id='ee1fe7ee-8226-4888-9a78-c349abda06b7';
+update public.services set name_te='అఫిడవిట్ – ఆదాయ స్వీయ ప్రకటన', short_description_te='స్కాలర్‌షిప్‌లు, పథకాలు, అడ్మిషన్ల కోసం కుటుంబ ఆదాయ స్వీయ ప్రకటన.' where id='e766f395-2303-4086-b2ac-2579e3cf6f21';
+update public.services set name_te='అఫిడవిట్ – పోయిన పత్రం', short_description_te='సర్టిఫికెట్, మార్కుల మెమో, ఐడీ లేదా ఇతర పత్రం పోయినట్లు ప్రకటన.' where id='0ba9dfab-068a-4f3b-b351-33dd67b5d9e5';
+update public.services set name_te='అఫిడవిట్ – గ్యాప్ ఇయర్ (విద్యార్థులు)', short_description_te='అడ్మిషన్లు, స్కాలర్‌షిప్‌లు, ఉద్యోగాల కోసం చదువులో గ్యాప్‌కు వివరణ.' where id='2091f397-b57a-4d0e-89f6-9f031e4089ba';
+update public.services set name_te='ఇండెమ్నిటీ బాండ్ / అండర్‌టేకింగ్', short_description_te='బ్యాంకులు, ఆఫీసులు, డూప్లికేట్ పత్రాల కోసం ఇండెమ్నిటీ బాండ్ లేదా అండర్‌టేకింగ్.' where id='71efc190-b0a2-4d80-9e02-8e5757297111';
+update public.services set name_te='నో అబ్జెక్షన్ సర్టిఫికెట్ (NOC) లేఖ', short_description_te='ఆస్తి యజమాని, తల్లిదండ్రులు, యజమాని లేదా సహ-యజమాని నుంచి NOC లేఖ.' where id='17dbe1ae-7187-4790-bb0e-d6481c464d5c';
+update public.services set name_te='అద్దె / లీజ్ అగ్రిమెంట్', short_description_te='ఇల్లు లేదా షాపు అద్దె అగ్రిమెంట్ – ఇ-స్టాంప్ పేపర్‌పై ప్రింట్‌కు సిద్ధం.' where id='22399341-255d-496a-91ad-a7563b91358a';
+update public.services set name_te='అగ్రిమెంట్ ఆఫ్ సేల్', short_description_te='ఆస్తి సేల్ డీడ్‌కు ముందు కొనుగోలుదారు, అమ్మకందారు మధ్య ఒప్పందం.' where id='80e386ce-4d5f-4614-8d9d-85019f63ca46';
+update public.services set name_te='పార్ట్‌నర్‌షిప్ డీడ్', short_description_te='పెట్టుబడి, లాభాల పంపకం, భాగస్వాముల బాధ్యతలతో పార్ట్‌నర్‌షిప్ డీడ్.' where id='e22a5bb9-54fb-4652-adad-be097dde9acd';
+update public.services set name_te='పవర్ ఆఫ్ అటార్నీ (GPA / SPA)', short_description_te='మీ తరఫున మరొకరు పని చేయడానికి జనరల్ లేదా స్పెషల్ పవర్ ఆఫ్ అటార్నీ.' where id='4d7c9b01-28f1-40f6-a5fa-21c8c2f13833';
+update public.services set name_te='లోన్ అగ్రిమెంట్ (వ్యక్తిగత)', short_description_te='స్నేహితులు, బంధువులు లేదా వ్యాపారాల మధ్య అప్పుకు రాతపూర్వక ఒప్పందం.' where id='d587f9dc-351e-4028-9939-9f6f97384f05';
+update public.services set name_te='వీలునామా (విల్)', short_description_te='మీ ఆస్తి, పొదుపు మీ ఇష్టం ప్రకారం అందేలా సాధారణ వీలునామా.' where id='2563bd76-ab13-4381-805c-63e93067e5cb';
+update public.services set name_te='పాన్ కార్డ్ – కొత్తది', short_description_te='బ్యాంకింగ్, టాక్స్, ఉద్యోగాలకు అవసరమైన మీ మొదటి పాన్ కార్డ్.' where id='6aa2413589963d05902a81ed';
+update public.services set name_te='పాన్ కార్డ్ – సవరణ / అప్‌డేట్', short_description_te='పాన్‌పై పేరు, పుట్టిన తేదీ, ఫోటో లేదా ఇతర వివరాల సవరణ.' where id='774e5d04-0a93-4a80-af91-caeee233092c';
+update public.services set name_te='పాన్ కార్డ్ – రీప్రింట్ (పోయినది / పాడైనది)', short_description_te='పాన్ కార్డ్ పోయినా, పాడైనా కొత్త కాపీ పొందండి.' where id='74cb5bc5-dfa1-4a92-8ab5-7b5d901643fc';
+update public.services set name_te='పాన్–ఆధార్ లింకింగ్', short_description_te='మీ పాన్ యాక్టివ్‌గా ఉండేందుకు ఆధార్‌తో లింక్ చేయండి.' where id='678d73a6-304e-485e-9057-c6421f4f0eed';
+update public.services set name_te='ఆధార్ PVC కార్డ్', short_description_te='సెక్యూరిటీ ఫీచర్లతో, పర్సులో పెట్టుకునే గట్టి ఆధార్ కార్డ్.' where id='6aa24842a2d44750d840d3b9';
+update public.services set name_te='ఓటర్ ఐడీ PVC కార్డ్', short_description_te='మీ ఓటర్ ఐడీ (EPIC) పర్సు సైజ్ PVC కార్డ్.' where id='6aa3c6f623febc151e5fa9a4';
+update public.services set name_te='ఓటర్ ఐడీ – కొత్త నమోదు', short_description_te='కొత్త ఓటరుగా నమోదు చేసుకుని EPIC పొందండి (ఫారం 6).' where id='44ab91ee-4e0e-43c7-b2e2-e7dc7d709531';
+update public.services set name_te='ఓటర్ ఐడీ – సవరణ / చిరునామా మార్పు', short_description_te='ఓటర్ జాబితాలో వివరాల సవరణ లేదా చిరునామా మార్పు (ఫారం 8).' where id='862e7880-ddb0-4156-9d1b-3c64f668bbea';
+update public.services set name_te='డ్రైవింగ్ లైసెన్స్ PVC కార్డ్', short_description_te='మీ డ్రైవింగ్ లైసెన్స్ పర్సు సైజ్ PVC కార్డ్.' where id='6aa3c7d5c884ea881185326d';
+update public.services set name_te='రేషన్ కార్డ్ PVC కార్డ్', short_description_te='మీ తెలంగాణ రేషన్ కార్డ్ (ఆహార భద్రత కార్డ్) పర్సు సైజ్ PVC కార్డ్.' where id='6aa2427bb3d3ad0d64849324';
+update public.services set name_te='పాస్‌పోర్ట్ – కొత్తది (నార్మల్)', short_description_te='సాధారణ ప్రాసెసింగ్‌లో మీ మొదటి భారతీయ పాస్‌పోర్ట్.' where id='6a99a3625cee4eafc7da75d6';
+update public.services set name_te='పాస్‌పోర్ట్ – కొత్తది (తత్కాల్)', short_description_te='అత్యవసర ప్రయాణానికి వేగవంతమైన తత్కాల్ ప్రాసెసింగ్‌తో మొదటి పాస్‌పోర్ట్.' where id='6a99a3625cee4eafc7da75d7';
+update public.services set name_te='పాస్‌పోర్ట్ – రెన్యువల్ / రీ-ఇష్యూ', short_description_te='గడువు ముగుస్తున్న పాస్‌పోర్ట్ రెన్యువల్ లేదా పేరు, చిరునామా ఇతర వివరాల మార్పు.' where id='6a99a3625cee4eafc7da75d8';
+update public.services set name_te='పాస్‌పోర్ట్ – మైనర్ (18 ఏళ్ల లోపు)', short_description_te='తల్లిదండ్రుల అనుమతితో 18 ఏళ్ల లోపు పిల్లలకు పాస్‌పోర్ట్.' where id='6a99a3625cee4eafc7da75d9';
+update public.services set name_te='పాస్‌పోర్ట్ – పోయినది / పాడైనది', short_description_te='పోయిన, దొంగిలించబడిన లేదా పాడైన పాస్‌పోర్ట్ స్థానంలో కొత్తది.' where id='6a99a3625cee4eafc7da75da';
+update public.services set name_te='పోలీస్ క్లియరెన్స్ సర్టిఫికెట్ (PCC)', short_description_te='విదేశీ ఉద్యోగాలు, గల్ఫ్ ఉద్యోగ వీసాలు, రెసిడెన్సీ, ఇమిగ్రేషన్ కోసం PCC.' where id='84b7bd6c-ef8a-436a-9944-b1c7d3baa9f5';
+update public.services set name_te='సేల్ డీడ్', short_description_te='ఆస్తి కొనుగోలు/అమ్మకానికి డ్రాఫ్టింగ్, రిజిస్ట్రేషన్ సహాయం.' where id='6a99a3625cee4eafc7da75db';
+update public.services set name_te='గిఫ్ట్ డీడ్', short_description_te='ఆస్తిని బహుమతిగా బదిలీ చేయడం, సాధారణంగా కుటుంబంలో.' where id='6a99a3625cee4eafc7da75dc';
+update public.services set name_te='సెటిల్‌మెంట్ డీడ్', short_description_te='యజమాని జీవిత కాలంలోనే కుటుంబ సభ్యుల మధ్య ఆస్తి పంపకం.' where id='6a99a3625cee4eafc7da75dd';
+update public.services set name_te='మార్టగేజ్ డీడ్', short_description_te='లోన్ కోసం ఆస్తి తనఖా నమోదు.' where id='6a99a3625cee4eafc7da75de';
+update public.services set name_te='ఎక్స్‌చేంజ్ డీడ్', short_description_te='ఇద్దరు యజమానుల మధ్య ఒక ఆస్తికి బదులు మరొక ఆస్తి మార్పిడి.' where id='6a99a3625cee4eafc7da75df';
+update public.services set name_te='పార్టిషన్ డీడ్', short_description_te='ఉమ్మడి లేదా కుటుంబ ఆస్తిని సహ-యజమానుల మధ్య పంపకం.' where id='6a99a3625cee4eafc7da75e0';
+update public.services set name_te='ఎన్‌కంబరెన్స్ సర్టిఫికెట్ (EC)', short_description_te='కొనే ముందు ఆస్తిపై నమోదైన లావాదేవీలు, అప్పులు చెక్ చేయండి.' where id='b9fa67f4-5235-46e6-beac-71bc5e08cdc7';
+update public.services set name_te='రిజిస్టర్డ్ డాక్యుమెంట్ సర్టిఫైడ్ కాపీ', short_description_te='సబ్-రిజిస్ట్రార్ నుంచి నమోదైన డీడ్ అధికారిక సర్టిఫైడ్ కాపీ.' where id='05e46474-b111-40d4-b39e-45dca696828d';

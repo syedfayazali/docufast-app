@@ -1,5 +1,6 @@
-// Category names are shown exactly as stored, so Admin and the customer app always match.
-export const catLabel = (c) => c;
+// Category names are stored in English (Admin and the database use them as keys); shown in the customer's language.
+import { t, tf } from "@/lib/i18n";
+export const catLabel = (c) => t(c);
 
 /** Old orders (before official fees were separated) collected the government fee in the total. Show it only for those. */
 export const govFeeCollected = (a) =>

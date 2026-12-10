@@ -1,4 +1,5 @@
 import React from "react";
+import { t, tf } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const statusStyles = {
@@ -13,7 +14,7 @@ const statusStyles = {
 };
 
 // "Draft" is how the database stores an application that has not been paid for yet.
-export const statusLabel = (status) => (status === "Draft" ? "Awaiting Payment" : status);
+export const statusLabel = (status) => t(status === "Draft" ? "Awaiting Payment" : status);
 
 export default function StatusBadge({ status, className }) {
   return (

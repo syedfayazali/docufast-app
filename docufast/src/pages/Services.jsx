@@ -1,4 +1,5 @@
 import { catLabel } from "@/lib/labels";
+import { t, tf } from "@/lib/i18n";
 import React, { useState } from "react";
 import { useParams } from "react-router-dom";
 import { Search, LayoutGrid } from "lucide-react";
@@ -33,20 +34,20 @@ export default function Services() {
   const filtered = (services || []).filter((s) => {
     const matchCat = active === "All" || s.category === active;
     const matchQuery = !query ||
-      [s.name, s.short_description, s.category].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase());
+      [s.name, s.name_te, s.short_description, s.short_description_te, s.category, catLabel(s.category)].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase());
     return matchCat && matchQuery;
   });
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header title="All Services" />
+      <Header title={t("All Services")} />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
         <div className="flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2.5 shadow-card">
           <Search className="h-5 w-5 text-muted-foreground" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search services"
+            placeholder={t("Search services")}
             className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </div>
@@ -74,10 +75,10 @@ export default function Services() {
                 query={query}
                 suggestions={["Passport", "PAN", "Certificate", "Deed"].filter((w) => w.toLowerCase() !== query.toLowerCase())}
                 onPick={(w) => { setQuery(w); setActive("All"); }}
-                helpLink={<Link to="/help" className="mt-5 inline-flex rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">Ask our team</Link>}
+                helpLink={<Link to="/help" className="mt-5 inline-flex rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">{t("Ask our team")}</Link>}
               />
             ) : (
-              <EmptyState icon={LayoutGrid} title="No services in this category" description="Try another category." />
+              <EmptyState icon={LayoutGrid} title={t("No services in this category")} description={t("Try another category.")} />
             )
           ) : active === "All" && !query ? (
             // Everything, grouped under clear category headings
@@ -102,7 +103,7 @@ export default function Services() {
         </div>
 
         <p className="mt-5 text-center text-[11px] text-muted-foreground">
-          * Prices shown are our service charge only. Any official fee is set by the department, is paid by you directly to it, and may change. Each service page links to the official website.
+          {t("* Prices shown are our service charge only. Any official fee is set by the department, is paid by you directly to it, and may change. Each service page links to the official website.")}
         </p>
       </main>
       <Footer />

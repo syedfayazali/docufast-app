@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { t, tf } from "@/lib/i18n";
 import { useNavigate } from "react-router-dom";
 import { Bell, Search as SearchIcon, User, X } from "lucide-react";
 import Logo from "@/components/Logo";
@@ -22,7 +23,7 @@ export default function Header({ title, showSearch = false, onSearch, searchValu
           <button
             onClick={() => navigate("/notifications")}
             className="relative flex h-11 w-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
-            aria-label={dot ? "Notifications, new updates" : "Notifications"}
+            aria-label={dot ? t("Notifications, new updates") : t("Notifications")}
           >
             <Bell className="h-5 w-5" />
             {dot && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-gold" />}
@@ -30,7 +31,7 @@ export default function Header({ title, showSearch = false, onSearch, searchValu
           <button
             onClick={() => navigate("/profile")}
             className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-white/10 text-white hover:bg-white/20"
-            aria-label="Profile"
+            aria-label={t("Profile")}
           >
             {user?.avatar_url && !photoFailed ? (
               <img src={user.avatar_url} alt="" onError={() => setPhotoFailed(true)} className="h-full w-full object-cover" />
@@ -52,12 +53,12 @@ export default function Header({ title, showSearch = false, onSearch, searchValu
             <input
               {...(searchValue !== undefined ? { value: searchValue } : {})}
               onChange={(e) => onSearch?.(e.target.value)}
-              placeholder="What service do you need?"
+              placeholder={t("What service do you need?")}
               enterKeyHint="search"
               className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
             {searchValue && (
-              <button onClick={() => onSearch?.("")} aria-label="Clear search" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+              <button onClick={() => onSearch?.("")} aria-label={t("Clear search")} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
                 <X className="h-4 w-4" />
               </button>
             )}

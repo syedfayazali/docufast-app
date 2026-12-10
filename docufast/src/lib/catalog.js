@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import {
   Plane, CreditCard, FileText, ScrollText, ShieldCheck, Link2, IdCard, Vote, Car, Award, Home, Baby, Users,
   Search, Copy, KeyRound, LayoutGrid,
@@ -24,8 +25,10 @@ const ICONS = {
   Scale, FileSignature, GraduationCap, FileCheck, PenLine, HandCoins, Feather, BadgeCheck,
 };
 
-export const categoryMeta = (name) =>
-  CATEGORIES.find((c) => c.name === name) || { name, icon: LayoutGrid, color: "bg-slate-100 text-slate-700", blurb: "" };
+export const categoryMeta = (name) => {
+  const c = CATEGORIES.find((x) => x.name === name) || { name, icon: LayoutGrid, color: "bg-slate-100 text-slate-700", blurb: "" };
+  return { ...c, blurb: t(c.blurb) };
+};
 
 /** Icon for one service: its own icon if set, otherwise its category's icon. */
 export const serviceIcon = (s) => ICONS[s?.icon] || categoryMeta(s?.category).icon;

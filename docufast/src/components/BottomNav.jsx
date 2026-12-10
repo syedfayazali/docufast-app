@@ -1,4 +1,5 @@
 import React from "react";
+import { t, tf } from "@/lib/i18n";
 import { NavLink } from "react-router-dom";
 import { Home, LayoutGrid, ShoppingBag, Bell, User, CalendarCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,7 @@ export default function BottomNav() {
             {({ isActive: navActive }) => { const isActive = navActive || (also || []).some((x) => window.location.pathname.startsWith(x)); return (
               <>
                 <Icon className={cn("h-5 w-5", isActive && "stroke-[2.4]")} />
-                <span>{label}</span>
+                <span>{t(label)}</span>
               </>
             ); }}
           </NavLink>

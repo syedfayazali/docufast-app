@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { t, tf } from "@/lib/i18n";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Clock, ShieldCheck, FileText, UserCheck, ArrowRight, ExternalLink } from "lucide-react";
 import Header from "@/components/Header";
@@ -59,8 +60,8 @@ export default function ServiceDetail() {
         <Header />
         <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
           <div className="rounded-2xl border border-dashed border-border bg-white p-10 text-center">
-            <p className="font-heading text-base font-semibold">Service not found</p>
-            <Link to="/services" className="mt-3 inline-block text-sm font-semibold text-gold">Back to services</Link>
+            <p className="font-heading text-base font-semibold">{t("Service not found")}</p>
+            <Link to="/services" className="mt-3 inline-block text-sm font-semibold text-gold">{t("Back to services")}</Link>
           </div>
         </main>
         <BottomNav />
@@ -79,16 +80,16 @@ export default function ServiceDetail() {
       <Header />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
         <button onClick={() => navigate(-1)} className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> Back
+          <ArrowLeft className="h-4 w-4" /> {t("Back")}
         </button>
 
         {/* Hero */}
         <div className="overflow-hidden rounded-2xl bg-navy p-6 text-white shadow-navy">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-gold">
-            <Icon className="h-3.5 w-3.5" /> {service.category}
+            <Icon className="h-3.5 w-3.5" /> {t(service.category)}
           </span>
-          <h1 className="mt-3 font-heading text-2xl font-bold">{service.name}</h1>
-          <p className="mt-2 text-sm text-white/75">{service.short_description}</p>
+          <h1 className="mt-3 font-heading text-2xl font-bold">{tf(service, "name")}</h1>
+          <p className="mt-2 text-sm text-white/75">{tf(service, "short_description")}</p>
         </div>
 
         {/* Official source */}
@@ -96,37 +97,37 @@ export default function ServiceDetail() {
           <a href={service.official_url} target="_blank" rel="noopener noreferrer" className="mt-4 flex items-start gap-3 rounded-2xl border border-border bg-white p-4 shadow-card">
             <ExternalLink className="mt-0.5 h-5 w-5 shrink-0 text-gold" />
             <span>
-              <span className="block text-sm font-semibold text-navy">Official source: {hostOf(service.official_url)}</span>
-              <span className="block text-xs text-muted-foreground">This is the government website for this service. DocuFast is a private service and is not connected with it. You can always apply there directly.</span>
+              <span className="block text-sm font-semibold text-navy">{t("Official source:")} {hostOf(service.official_url)}</span>
+              <span className="block text-xs text-muted-foreground">{t("This is the government website for this service. DocuFast is a private service and is not connected with it. You can always apply there directly.")}</span>
             </span>
           </a>
         )}
 
         {/* Description */}
         <section className="mt-5 rounded-2xl border border-border bg-white p-5 shadow-card">
-          <h2 className="font-heading text-base font-bold text-navy">About this service</h2>
+          <h2 className="font-heading text-base font-bold text-navy">{t("About this service")}</h2>
           <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-            {service.description || service.short_description}
+            {tf(service, "description") || tf(service, "short_description")}
           </p>
           {service.eligibility && (
             <div className="mt-4 flex items-start gap-2 rounded-xl bg-blue-50 p-3">
               <UserCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
-              <p className="text-xs text-blue-800"><span className="font-semibold">Who can apply?</span> {service.eligibility}</p>
+              <p className="text-xs text-blue-800"><span className="font-semibold">{t("Who can apply?")}</span> {tf(service, "eligibility")}</p>
             </div>
           )}
         </section>
 
         {/* Documents required */}
         <section className="mt-4 rounded-2xl border border-border bg-white p-5 shadow-card">
-          <h2 className="font-heading text-base font-bold text-navy">Documents Required</h2>
+          <h2 className="font-heading text-base font-bold text-navy">{t("Documents Required")}</h2>
           <div className="mt-3 space-y-2">
             {(service.requirements || []).length === 0 ? (
-              <p className="text-sm text-muted-foreground">Requirements will be shown here once configured.</p>
+              <p className="text-sm text-muted-foreground">{t("Requirements will be shown here once configured.")}</p>
             ) : (
-              (service.requirements || []).map((r) => (
+              (service.requirements || []).map((r, ri) => (
                 <div key={r} className="flex items-start gap-2 rounded-xl border border-border p-3">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                  <span className="text-sm text-foreground">{r}</span>
+                  <span className="text-sm text-foreground">{(tf(service, "requirements") || [])[ri] || r}</span>
                 </div>
               ))
             )}
@@ -137,39 +138,39 @@ export default function ServiceDetail() {
         <section className="mt-4 rounded-2xl border border-border bg-white p-5 shadow-card">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-gold" />
-            <h2 className="font-heading text-base font-bold text-navy">Fees</h2>
+            <h2 className="font-heading text-base font-bold text-navy">{t("Fees")}</h2>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">{isPrep(service)
-            ? "This is our charge for preparing the document. The stamp paper value and any notary fee are extra; we tell you the amounts before printing."
-            : "You pay DocuFast only for our help. The official fee is separate and goes straight to the department."}</p>
+            ? t("This is our charge for preparing the document. The stamp paper value and any notary fee are extra; we tell you the amounts before printing.")
+            : t("You pay DocuFast only for our help. The official fee is separate and goes straight to the department.")}</p>
           <div className="mt-3 divide-y divide-border">
-            <FeeRow label="DocuFast Service Charge" value={svc} />
-            {other > 0 && <FeeRow label={service.other_charges_note || "Other Charges"} value={other} />}
+            <FeeRow label={t("DocuFast Service Charge")} value={svc} />
+            {other > 0 && <FeeRow label={tf(service, "other_charges_note") || t("Other Charges")} value={other} />}
           </div>
           <div className="mt-3 flex items-center justify-between rounded-xl bg-navy px-4 py-3 text-white">
-            <span className="text-sm font-semibold">You pay DocuFast</span>
+            <span className="text-sm font-semibold">{t("You pay DocuFast")}</span>
             <span className="font-heading text-lg font-bold text-gold">₹{total}</span>
           </div>
           {gov > 0 && (
             <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
-              Official fee: <b>₹{gov}</b>. This is set by the department. It is <b>not</b> collected by DocuFast. You pay it directly on the official website or at the office, and it may change.
+              {t("Official fee: ₹{gov}. This is set by the department. It is not collected by DocuFast. You pay it directly on the official website or at the office, and it may change.", { gov })}
             </p>
           )}
           <div className="mt-3 rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">
-            <p className="font-semibold text-foreground">What our service charge covers</p>
+            <p className="font-semibold text-foreground">{t("What our service charge covers")}</p>
             {isPrep(service) ? (
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
-              <li>Drafting the document in the correct standard format</li>
-              <li>A preview for you to check, and corrections</li>
-              <li>Printing on stamp paper or bond paper, ready to sign</li>
-              <li>Guidance on witnesses and notary attestation</li>
+              <li>{t("Drafting the document in the correct standard format")}</li>
+              <li>{t("A preview for you to check, and corrections")}</li>
+              <li>{t("Printing on stamp paper or bond paper, ready to sign")}</li>
+              <li>{t("Guidance on witnesses and notary attestation")}</li>
             </ul>
             ) : (
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
-              <li>Checking that your documents are complete and correct</li>
-              <li>Help filling in the application and choosing the right options</li>
-              <li>Guidance on submitting it and booking an appointment if needed</li>
-              <li>Status tracking and updates in this app</li>
+              <li>{t("Checking that your documents are complete and correct")}</li>
+              <li>{t("Help filling in the application and choosing the right options")}</li>
+              <li>{t("Guidance on submitting it and booking an appointment if needed")}</li>
+              <li>{t("Status tracking and updates in this app")}</li>
             </ul>
             )}
           </div>
@@ -177,12 +178,12 @@ export default function ServiceDetail() {
 
         {/* Process */}
         <section className="mt-4 rounded-2xl border border-border bg-white p-5 shadow-card">
-          <h2 className="font-heading text-base font-bold text-navy">Process</h2>
+          <h2 className="font-heading text-base font-bold text-navy">{t("Process")}</h2>
           <ol className="mt-3 space-y-3">
             {(isPrep(service) ? prepSteps : processSteps).map((step, i) => (
               <li key={i} className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gold/15 text-xs font-bold text-gold">{i + 1}</span>
-                <span className="text-sm text-foreground">{step}</span>
+                <span className="text-sm text-foreground">{t(step)}</span>
               </li>
             ))}
           </ol>
@@ -192,10 +193,10 @@ export default function ServiceDetail() {
         <section className="mt-4 rounded-2xl border border-border bg-white p-5 shadow-card">
           <div className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-navy" />
-            <h2 className="font-heading text-base font-bold text-navy">{isPrep(service) ? "How long it takes" : "Our estimate of the time (not official)"}</h2>
+            <h2 className="font-heading text-base font-bold text-navy">{t(isPrep(service) ? "How long it takes" : "Our estimate of the time (not official)")}</h2>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
-            {(service.processing_info ? service.processing_info + " " : "") + (isPrep(service)
+            {(service.processing_info ? tf(service, "processing_info") + " " : "") + t(isPrep(service)
               ? "This is our usual time once we have all your details."
               : "This is only our estimate. The department decides the real time and we cannot promise a date.")}
           </p>
@@ -207,7 +208,7 @@ export default function ServiceDetail() {
             onClick={() => navigate(`/apply/${service.id}`)}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-gold py-3.5 text-sm font-bold text-navy shadow-navy transition-transform active:scale-[0.98]"
           >
-            Submit to DocuFast <ArrowRight className="h-4 w-4" />
+            {t("Submit to DocuFast")} <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       </main>

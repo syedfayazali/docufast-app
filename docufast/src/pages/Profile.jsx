@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { t, tf } from "@/lib/i18n";
 import { useNavigate } from "react-router-dom";
 import { Pencil, FileText, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar } from "lucide-react";
 import Header from "@/components/Header";
@@ -6,6 +7,7 @@ import BottomNav from "@/components/BottomNav";
 import MembershipCard from "@/components/MembershipCard";
 import AddressPicker from "@/components/AddressPicker";
 import PushToggle from "@/components/PushToggle";
+import LanguageSwitch from "@/components/LanguageSwitch";
 import AvatarCropper from "@/components/AvatarCropper";
 import NameDialog from "@/components/NameDialog";
 import {
@@ -150,7 +152,7 @@ export default function Profile() {
         <PushToggle className="mt-4" />
 
         <div className="mt-4 rounded-2xl border border-border bg-white p-4 shadow-card">
-          <h2 className="px-1 font-heading text-sm font-bold text-navy">Account Information</h2>
+          <h2 className="px-1 font-heading text-sm font-bold text-navy">{t("Account Information")}</h2>
           <dl className="mt-3 divide-y divide-border text-sm">
             <div className="flex items-center justify-between py-2.5">
               <dt className="text-muted-foreground">Name</dt>
@@ -161,9 +163,9 @@ export default function Profile() {
                 </button>
               </dd>
             </div>
-            <InfoRow label="Email" value={user?.email || "—"} />
-            <InfoRow label="Account Type" value={user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : "Customer"} />
-            <InfoRow label="Member Since" value={memberSince} />
+            <InfoRow label={t("Email")} value={user?.email || "—"} />
+            <InfoRow label={t("Account Type")} value={user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : "Customer"} />
+            <InfoRow label={t("Member Since")} value={memberSince} />
           </dl>
           <AlertDialog>
             <AlertDialogTrigger asChild>
@@ -193,9 +195,9 @@ export default function Profile() {
         </div>
 
         <div className="mt-4 rounded-2xl border border-border bg-white p-4 shadow-card">
-          <h2 className="px-1 font-heading text-sm font-bold text-navy">Saved Addresses</h2>
+          <h2 className="px-1 font-heading text-sm font-bold text-navy">{t("Saved Addresses")}</h2>
           <p className="mb-3 px-1 text-[11px] text-muted-foreground">
-            Saved once, used on every application — no need to type it again.
+            {t("Saved once, used on every request — no need to type it again.")}
           </p>
           <AddressPicker selectable={false} />
         </div>
@@ -205,6 +207,10 @@ export default function Profile() {
         <AvatarCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={saveCropped} />
         <NameDialog open={nameOpen} initial={user?.full_name} onCancel={() => setNameOpen(false)} onSave={saveName} />
 
+        <div className="mt-4 rounded-2xl border border-border bg-white px-4 py-3 shadow-card">
+          <LanguageSwitch />
+        </div>
+
         <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-white shadow-card">
           {items.map(({ label, icon: Icon, to }, i) => (
             <button
@@ -213,7 +219,7 @@ export default function Profile() {
               className={`flex w-full items-center gap-3 px-4 py-3.5 text-left ${i !== menu.length - 1 ? "border-b border-border" : ""}`}
             >
               <Icon className="h-5 w-5 text-navy" />
-              <span className="flex-1 text-sm font-medium text-foreground">{label}</span>
+              <span className="flex-1 text-sm font-medium text-foreground">{t(label)}</span>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
             </button>
           ))}
@@ -223,7 +229,7 @@ export default function Profile() {
           onClick={handleLogout}
           className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 py-3.5 text-sm font-semibold text-red-600"
         >
-          <LogOut className="h-4 w-4" /> Logout
+          <LogOut className="h-4 w-4" /> {t("Logout")}
         </button>
       </main>
       <BottomNav />
