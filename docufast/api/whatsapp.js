@@ -23,10 +23,18 @@ export default async function whatsappWebhook(req, res) {
     return res.end(ok ? String(q['hub.challenge'] || '') : 'Forbidden');
   }
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-  if (!waConfigured()) return send(res, 503, { error: 'WhatsApp is not set up yet' });
+  if (!waConfigured()) {
+    console.warn('[whatsapp] not set up', { token: !!process.env.WHATSAPP_TOKEN, phoneId: !!process.env.WHATSAPP_PHONE_NUMBER_ID, appSecret: !!process.env.WHATSAPP_APP_SECRET });
+    return send(res, 503, { error: 'WhatsApp is not set up yet' });
+  }
 
   const rawBody = await readRawBody(req);
-  if (!verifyMetaSignature(rawBody, req.headers['x-hub-signature-256'])) return send(res, 401, { error: 'Invalid signature' });
+  if (!verifyMetaSignature(rawBody, req.headers['x-hub-signature-256'])) {
+    // Lengths only, never the values.
+    console.warn('[whatsapp] bad signature', { hasHeader: !!req.headers['x-hub-signature-256'], secretLength: String(process.env.WHATSAPP_APP_SECRET || '').trim().length, bodyLength: (rawBody || '').length });
+    return send(res, 401, { error: 'Invalid signature' });
+  }
+  console.log('[whatsapp] webhook received', { bytes: (rawBody || '').length });
 
   let payload = {};
   try { payload = JSON.parse(rawBody || '{}'); } catch { return send(res, 200, { ignored: 'bad json' }); }

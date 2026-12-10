@@ -13,7 +13,7 @@ export const waConfigured = () =>
   Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID && process.env.WHATSAPP_APP_SECRET);
 
 /** True only if the body was signed by Meta with our App Secret. */
-export function verifyMetaSignature(rawBody, header, secret = process.env.WHATSAPP_APP_SECRET) {
+export function verifyMetaSignature(rawBody, header, secret = String(process.env.WHATSAPP_APP_SECRET || '').trim()) {
   if (!secret || !header || !String(header).startsWith('sha256=')) return false;
   const expected = crypto.createHmac('sha256', secret).update(rawBody || '').digest('hex');
   const got = String(header).slice(7);
