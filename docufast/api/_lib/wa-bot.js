@@ -19,6 +19,8 @@ export const CATS = [
   ['Business Registrations', 'వ్యాపార రిజిస్ట్రేషన్లు'],
 ];
 
+// Telugu on WhatsApp is on hold like in the app; set WHATSAPP_TELUGU=on in Vercel to offer it.
+const TELUGU = () => process.env.WHATSAPP_TELUGU === 'on';
 const MAX_FILES = 15;
 const MAX_BYTES = 10 * 1024 * 1024;
 const PAGE = 8; // services per list page (WhatsApp lists hold 10 rows; we keep room for "More" and "Back")
@@ -114,7 +116,7 @@ function mainMenu(lang) {
     ...CATS.map(([en, te], i) => ({ id: `cat:${i}:0`, title: lang === 'te' ? te : en })),
     { id: 'orders', title: L.myOrders, description: L.myOrdersD },
     { id: 'team', title: L.team, description: L.teamD },
-    { id: 'lang', title: L.lang, description: L.langD },
+    ...(TELUGU() ? [{ id: 'lang', title: L.lang, description: L.langD }] : []),
   ], L.cats);
 }
 
@@ -240,14 +242,23 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
   const body = msg.type === 'text' ? String(msg.text?.body || '').trim() : '';
   const media = msg.type === 'image' ? msg.image : msg.type === 'document' ? msg.document : null;
 
+  // English only while Telugu is on hold.
+  if (!TELUGU() && s.lang !== 'en') { s.lang = 'en'; if (s.state === 'start') s.state = 'menu'; }
+  if (!TELUGU() && !s.data.welcomed && s.state === 'menu' && !reply) {
+    s.data.welcomed = true;
+    await saveSession(admin, s);
+    await send(text('Welcome to *DocuFast India* 👋\nWe help you with passports, PAN, certificates, property and legal documents, and business registrations.'));
+    return send(mainMenu('en'));
+  }
+
   // Language first.
-  if (reply === 'lang_en' || reply === 'lang_te') {
+  if (TELUGU() && (reply === 'lang_en' || reply === 'lang_te')) {
     s.lang = reply === 'lang_te' ? 'te' : 'en';
     s.state = 'menu';
     await saveSession(admin, s);
     return send(mainMenu(s.lang));
   }
-  if (!s.lang || reply === 'lang' || /^(language|భాష)$/i.test(body)) {
+  if (TELUGU() && (!s.lang || reply === 'lang' || /^(language|భాష)$/i.test(body))) {
     s.state = 'start';
     await saveSession(admin, s);
     return send(langPicker());
