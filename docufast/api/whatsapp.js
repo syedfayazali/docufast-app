@@ -11,8 +11,13 @@ export const config = { api: { bodyParser: false } };
 
 export default async function whatsappWebhook(req, res) {
   if (req.method === 'GET') {
-    const q = req.query || {};
-    const ok = q['hub.mode'] === 'subscribe' && process.env.WHATSAPP_VERIFY_TOKEN && q['hub.verify_token'] === process.env.WHATSAPP_VERIFY_TOKEN;
+    // Read the query straight from the URL (dots in "hub.mode" must not be treated as nesting).
+    const q = Object.fromEntries(new URL(req.url, 'https://x').searchParams);
+    const expected = String(process.env.WHATSAPP_VERIFY_TOKEN || '').trim();
+    const got = String(q['hub.verify_token'] || '').trim();
+    const ok = q['hub.mode'] === 'subscribe' && expected.length > 0 && got === expected;
+    // Lengths only, never the values: helps spot a missing setting or a pasted space.
+    if (!ok) console.warn('[whatsapp] verify failed', { mode: q['hub.mode'] || null, hasSetting: expected.length > 0, settingLength: expected.length, sentLength: got.length });
     res.statusCode = ok ? 200 : 403;
     res.setHeader('Content-Type', 'text/plain');
     return res.end(ok ? String(q['hub.challenge'] || '') : 'Forbidden');
