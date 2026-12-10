@@ -92,7 +92,7 @@ export default function LoadingKit() {
 
         <Section id="empty" title="Empty states">
           <div className="space-y-3">
-            <EmptyState icon={FileText} title="No applications yet" description="Apply for a service to get started." action={<span className="rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">Browse Services</span>} />
+            <EmptyState icon={FileText} title="No applications yet" description="Request a service to get started." action={<span className="rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">Browse Services</span>} />
             <EmptyState icon={Bell} title="No notifications" description="Updates about your applications will appear here." />
             <EmptyState icon={CreditCard} title="No payments yet" description="Your payment history will appear here." />
             <EmptyState icon={Calendar} title="No appointments yet" description="Pick a time that suits you." />

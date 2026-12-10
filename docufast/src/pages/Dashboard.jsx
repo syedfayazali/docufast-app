@@ -12,7 +12,7 @@ import { fmtFull } from "@/lib/appointments";
 import { SkeletonList } from "@/components/loaders";
 
 const quickActions = [
-  { label: "Apply for Service", icon: FileText, to: "/services" },
+  { label: "Request a Service", icon: FileText, to: "/services" },
   { label: "Track Application", icon: Activity, to: "/applications" },
   { label: "Upload Documents", icon: Upload, to: "/applications" },
   { label: "Book Appointment", icon: Calendar, to: "/book-appointment" },
@@ -95,7 +95,7 @@ export default function Dashboard() {
           {loading ? (
             <SkeletonList count={2} />
           ) : activeApps.length === 0 ? (
-            <EmptyState icon={FileText} title="No active applications" description="Apply for a service to get started." action={<Link to="/services" className="rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">Browse Services</Link>} />
+            <EmptyState icon={FileText} title="No active applications" description="Request a service to get started." action={<Link to="/services" className="rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">Browse Services</Link>} />
           ) : (
             activeApps.slice(0, 3).map((a) => (
               <Link key={a.id} to={`/applications/${a.id}`} className="block rounded-2xl border border-border bg-white p-4 shadow-card">

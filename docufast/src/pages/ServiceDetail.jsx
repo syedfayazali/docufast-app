@@ -207,7 +207,7 @@ export default function ServiceDetail() {
             onClick={() => navigate(`/apply/${service.id}`)}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-gold py-3.5 text-sm font-bold text-navy shadow-navy transition-transform active:scale-[0.98]"
           >
-            Apply Now <ArrowRight className="h-4 w-4" />
+            Submit to DocuFast <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       </main>

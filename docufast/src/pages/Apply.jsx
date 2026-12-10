@@ -198,7 +198,7 @@ export default function Apply() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <SavingOverlay open={submitting} message="Saving your application…" note="Uploading your documents. Keep this page open." />
+      <SavingOverlay open={submitting} message="Sending to DocuFast…" note="Uploading your documents. Keep this page open." />
       <Header />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
         <button onClick={() => navigate(-1)} className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
@@ -343,7 +343,7 @@ export default function Apply() {
                 </span>
               </label>
               <p className="mt-2 text-[11px] text-muted-foreground">
-                Your application is submitted to our team as soon as your payment is confirmed.
+                Your request reaches the DocuFast team as soon as your payment is confirmed.
               </p>
             </div>
           )}

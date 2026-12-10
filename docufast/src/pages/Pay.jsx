@@ -271,7 +271,7 @@ export default function Pay() {
             <div className="mb-4 rounded-2xl border border-border bg-white p-5 shadow-card">
               {!application ? (
                 <p className="text-center text-sm text-muted-foreground">
-                  No application found. Please apply for a service first.
+                  No application found. Please request a service first.
                 </p>
               ) : amount <= 0 ? (
                 <p className="text-center text-sm text-muted-foreground">

@@ -166,7 +166,7 @@ export default function Orders() {
         </div>
 
         <div className="mt-5 grid grid-cols-3 gap-2 text-center text-[11px] font-semibold">
-          <Link to="/services" className="rounded-xl border border-border bg-white py-2.5 text-navy">Apply for a service</Link>
+          <Link to="/services" className="rounded-xl border border-border bg-white py-2.5 text-navy">Request a service</Link>
           <Link to="/print" className="rounded-xl border border-border bg-white py-2.5 text-navy">Print near you</Link>
           <Link to="/send" className="rounded-xl border border-border bg-white py-2.5 text-navy">Send a parcel</Link>
         </div>

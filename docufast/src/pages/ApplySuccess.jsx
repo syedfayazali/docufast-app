@@ -18,19 +18,19 @@ export default function ApplySuccess() {
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
             <CheckCircle2 className="h-8 w-8" />
           </div>
-          <h1 className="mt-4 font-heading text-xl font-bold text-navy">Application Submitted Successfully</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Your application for {service} has been received.</p>
+          <h1 className="mt-4 font-heading text-xl font-bold text-navy">Submitted to DocuFast</h1>
+          <p className="mt-2 text-sm text-muted-foreground">DocuFast has received your request for {service}. Our team will check your documents and contact you.</p>
           <div className="mt-5 rounded-xl bg-navy p-4 text-white">
-            <p className="text-xs text-white/70">Your Application Number</p>
+            <p className="text-xs text-white/70">Your DocuFast Reference</p>
             <p className="mt-1 font-mono text-lg font-bold text-gold">{ref}</p>
           </div>
-          <p className="mt-3 text-[11px] text-muted-foreground">Save this reference number to track your application.</p>
+          <p className="mt-3 text-[11px] text-muted-foreground">Save this reference number to track your request.</p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <button onClick={() => navigate(state?.id ? `/pay?app=${state.id}` : "/pay")} className="flex items-center justify-center gap-2 rounded-xl bg-gold px-6 py-3 text-sm font-bold text-navy">
               Pay Now <ArrowRight className="h-4 w-4" />
             </button>
             <button onClick={() => navigate(state?.id ? `/applications/${state.id}` : "/applications")} className="flex items-center justify-center gap-2 rounded-xl border border-border px-6 py-3 text-sm font-semibold text-foreground">
-              Track Application <ArrowRight className="h-4 w-4" />
+              Track Request <ArrowRight className="h-4 w-4" />
             </button>
             <button onClick={() => navigate("/dashboard")} className="flex items-center justify-center gap-2 rounded-xl border border-border px-6 py-3 text-sm font-semibold text-foreground">
               <Home className="h-4 w-4" /> Go to Dashboard
