@@ -373,19 +373,35 @@ const P = {
   sides: 'Print on one side of the paper, or both sides?',
   shop: (rows) => `Where do you want to collect your prints?\n\n${rows}`,
   noShop: 'Sorry, no DocuFast print shop is taking orders right now (shops are closed or the printer is off). Please try again later.',
+  noColorShop: 'Sorry, the shops open right now print *black & white only*. Do you want it in black & white?',
+  noDuplexShop: 'Sorry, the shops open right now print on *one side only*. Do you want it printed on one side?',
   badType: 'Sorry, we can print *PDF*, *Word (.docx)* files and *photos* (JPG/PNG). Please send one of those.',
   tooBig: 'This file is too large to print from WhatsApp (max 20 MB). Please send a smaller file.',
   working: '⏳ Counting the pages and preparing your order…',
   fail: 'Sorry, we could not place your print order. Please try again, or tap *Talk to our team*.',
-  placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n📄 ${o.pages} page${o.pages > 1 ? 's' : ''} × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.`,
+  paper: (from) => `Which paper?\n\n• *Normal paper*\n• *Glossy photo paper*${from ? ` (from ${from} per page)` : ''}: shiny photo finish`,
+  placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n📄 ${o.pages} page${o.pages > 1 ? 's' : ''} × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.`,
   pay: (amt) => `Pay ${amt}`,
 };
 const MAX_COPIES = 100;
 const printFlow = (st) => typeof st === 'string' && st.startsWith('print_');
 
 async function askShop(s, send) {
-  let shops = [];
-  try { shops = await printableShops(); } catch (e) { console.error('[wa-print] shops', e); }
+  let all = [];
+  try { all = await printableShops(); } catch (e) { console.error('[wa-print] shops', e); }
+  // Only shops whose printer can do what the customer chose (colour, both sides).
+  const wantColor = s.data.print.colorMode === 'color', wantDuplex = !!s.data.print.duplex;
+  const wantGlossy = s.data.print.paper === 'glossy';
+  const shops = all.filter((sh) => (!wantColor || sh.can?.color !== false) && (!wantDuplex || sh.can?.duplex !== false) && (!wantGlossy || sh.prices?.glossy));
+  if (all.length && !shops.length) {
+    // Shops are open, but none can print this: offer the choice they can.
+    if (wantColor && all.some((sh) => sh.can?.color !== false) === false) {
+      s.state = 'print_color'; s.data.print.colorMode = null;
+      return { state: s, msg: buttons(P.noColorShop, [{ id: 'pm:bw', title: 'Black & white' }, { id: 'cancel', title: 'Cancel' }]) };
+    }
+    s.state = 'print_sides'; s.data.print.duplex = null;
+    return { state: s, msg: buttons(P.noDuplexShop, [{ id: 'ps:1', title: 'One side' }, { id: 'cancel', title: 'Cancel' }]) };
+  }
   if (!shops.length) {
     s.state = 'menu'; s.data = {};
     return { state: s, msg: buttons(P.noShop, [{ id: 'team', title: S.en.team }, { id: 'menu', title: S.en.menuBtn }]) };
@@ -393,8 +409,9 @@ async function askShop(s, send) {
   const isColor = s.data.print.colorMode === 'color';
   const rows = shops.slice(0, 9).map((sh) => {
     const pr = sh.prices || {};
-    const price = isColor ? pr.color : pr.bw;
-    return { id: `pshop:${sh.slug}`, title: sh.name, description: [`${isColor ? 'Colour' : 'B&W'} ${perPage(price)}/page`, sh.area || sh.city || ''].filter(Boolean).join(' · ') };
+    const glossyPick = s.data.print.paper === 'glossy';
+    const price = glossyPick ? pr.glossy : isColor ? pr.color : pr.bw;
+    return { id: `pshop:${sh.slug}`, title: sh.name, description: [`${glossyPick ? 'Glossy' : isColor ? 'Colour' : 'B&W'} ${perPage(price)}/page`, sh.area || sh.city || ''].filter(Boolean).join(' · ') };
   });
   s.state = 'print_shop';
   s.data.print.shops = Object.fromEntries(shops.slice(0, 9).map((sh) => [sh.slug, sh.name]));
@@ -428,13 +445,39 @@ async function handlePrint(admin, s, { reply, body, media }, send) {
   }
   if (s.state === 'print_color') {
     if (reply !== 'pm:bw' && reply !== 'pm:color') return out(buttons(P.color, [{ id: 'pm:bw', title: 'Black & white' }, { id: 'pm:color', title: 'Colour' }, { id: 'cancel', title: 'Cancel' }]));
+    if (reply === 'pm:color') {
+      // Say it now if no open shop can print colour (instead of after the next question).
+      const open = await printableShops().catch(() => []);
+      if (open.length && !open.some((sh) => sh.can?.color !== false)) return out(buttons(P.noColorShop, [{ id: 'pm:bw', title: 'Black & white' }, { id: 'cancel', title: 'Cancel' }]));
+    }
     pr.colorMode = reply === 'pm:color' ? 'color' : 'bw';
-    if (pr.image) { pr.duplex = false; const r = await askShop(s, send); await save(); return out(r.msg); }
+    if (pr.image) {
+      pr.duplex = false;
+      // Photos: offer glossy photo paper when an open shop has it.
+      const open = await printableShops().catch(() => []);
+      const glossy = open.filter((sh) => sh.prices?.glossy && (pr.colorMode !== 'color' || sh.can?.color !== false));
+      if (glossy.length) {
+        s.state = 'print_paper'; await save();
+        const from = Math.min(...glossy.map((sh) => sh.prices.glossy));
+        return out(buttons(P.paper(perPage(from)), [{ id: 'pp:plain', title: 'Normal paper' }, { id: 'pp:glossy', title: 'Glossy photo paper' }, { id: 'cancel', title: 'Cancel' }]));
+      }
+      const r = await askShop(s, send); await save(); return out(r.msg);
+    }
     s.state = 'print_sides'; await save();
     return out(buttons(P.sides, [{ id: 'ps:1', title: 'One side' }, { id: 'ps:2', title: 'Both sides' }, { id: 'cancel', title: 'Cancel' }]));
   }
+  if (s.state === 'print_paper') {
+    if (reply !== 'pp:plain' && reply !== 'pp:glossy') return out(buttons(P.paper(''), [{ id: 'pp:plain', title: 'Normal paper' }, { id: 'pp:glossy', title: 'Glossy photo paper' }, { id: 'cancel', title: 'Cancel' }]));
+    pr.paper = reply === 'pp:glossy' ? 'glossy' : null;
+    const r = await askShop(s, send); await save(); return out(r.msg);
+  }
   if (s.state === 'print_sides') {
     if (reply !== 'ps:1' && reply !== 'ps:2') return out(buttons(P.sides, [{ id: 'ps:1', title: 'One side' }, { id: 'ps:2', title: 'Both sides' }, { id: 'cancel', title: 'Cancel' }]));
+    if (reply === 'ps:2') {
+      const open = await printableShops().catch(() => []);
+      const fits = (sh) => sh.can?.duplex !== false && (pr.colorMode !== 'color' || sh.can?.color !== false);
+      if (open.length && !open.some(fits)) return out(buttons(P.noDuplexShop, [{ id: 'ps:1', title: 'One side' }, { id: 'cancel', title: 'Cancel' }]));
+    }
     pr.duplex = reply === 'ps:2';
     const r = await askShop(s, send); await save(); return out(r.msg);
   }
@@ -447,7 +490,7 @@ async function handlePrint(admin, s, { reply, body, media }, send) {
       if (buffer.length > PRINT_MAX_BYTES) { s.state = 'menu'; s.data = {}; await save(); return out(text(P.tooBig)); }
       const blobUrl = await uploadPrintFile(buffer, pr.filename, PRINT_TYPES[mime] ? mime : pr.mime);
       const appRef = await printRefFor(admin, s.phone);
-      const o = await createPrintOrder({ blobUrl, filename: pr.filename, copies: pr.copies, colorMode: pr.colorMode, duplex: !!pr.duplex, shopSlug: slug, appRef });
+      const o = await createPrintOrder({ blobUrl, filename: pr.filename, copies: pr.copies, colorMode: pr.colorMode, duplex: !!pr.duplex, shopSlug: slug, appRef, paper: pr.paper === 'glossy' ? 'glossy' : undefined });
       const shop = pr.shops[slug];
       s.state = 'menu'; s.data = { last_print: o.code };
       await save();

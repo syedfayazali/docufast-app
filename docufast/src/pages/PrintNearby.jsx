@@ -12,7 +12,11 @@ const FILTERS = [
   ["open", "Open now", (s) => s.openNow !== false],
   ["verified", "Verified", (s) => s.verified],
   ["rated", "4.0 and up", (s) => (s.rating || 0) >= 4],
+  ["color", "Colour printing", (s) => s.can?.color !== false],
+  ["duplex", "Double-sided", (s) => s.can?.duplex !== false],
 ];
+// What a shop's printer can't do, shown on its card (the print page greys these out too).
+export const limitsOf = (s) => [s.can?.color === false && "B&W only", s.can?.duplex === false && "One side only"].filter(Boolean);
 
 export function Stars({ size = "h-3.5 w-3.5" }) {
   return <Star className={`${size} fill-amber-400 text-amber-400`} aria-hidden="true" />;
@@ -46,7 +50,12 @@ export function ShopRow({ s }) {
           </span>
           {s.hours && <span className="text-muted-foreground">· {hoursText(s)}</span>}
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">B&amp;W {perPage(s.prices.bw)} · Colour {perPage(s.prices.color)} per page</p>
+        <p className="mt-1 text-xs text-muted-foreground">B&amp;W {perPage(s.prices.bw)}{s.can?.color === false ? "" : ` · Colour ${perPage(s.prices.color)}`} per page</p>
+        {limitsOf(s).length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {limitsOf(s).map((l) => <span key={l} className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{l}</span>)}
+          </div>
+        )}
       </Link>
       {s.canPrint ? (
         <div className="mt-3 grid grid-cols-2 gap-2">

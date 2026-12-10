@@ -187,7 +187,7 @@ function PrintCard({ o, st }) {
       </div>
       <h3 className="mt-1.5 truncate font-heading text-sm font-semibold text-foreground">{o.filename || "Document"}</h3>
       <p className="text-xs text-foreground">
-        {o.pages} page{o.pages > 1 ? "s" : ""} × {o.copies} · {o.colorMode === "color" ? "Colour" : "B&W"} · {o.duplex ? "Both sides" : "One side"} · <span className="font-semibold">{paise(o.amount)}</span>
+        {o.pages} page{o.pages > 1 ? "s" : ""} × {o.copies} · {o.colorMode === "color" ? "Colour" : "B&W"} · {o.duplex ? "Both sides" : "One side"}{o.paper === "glossy" ? " · Glossy paper" : ""} · <span className="font-semibold">{paise(o.amount)}</span>
       </p>
       <p className="mt-0.5 text-xs text-muted-foreground">{o.name || "Customer"} · {phoneText(o.phone)} · {o.shop || "—"}</p>
       <p className="mt-1 text-[11px] text-muted-foreground">Ordered {when(o.createdAt)}{o.printedAt ? ` · Printed ${when(o.printedAt)}` : ""}</p>

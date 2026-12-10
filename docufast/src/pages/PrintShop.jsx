@@ -25,11 +25,13 @@ export default function PrintShop() {
   if (!s) return <div className="min-h-screen bg-secondary/40"><Header title="Shop details" /><main className="mx-auto max-w-xl px-4 pt-4"><DetailSkeleton /></main><BottomNav /></div>;
 
   const total = (s.breakdown || []).reduce((a, b) => a + b.count, 0) || 1;
+  const noColor = s.can?.color === false, noDuplex = s.can?.duplex === false;
   const priceRows = [
     ["Black & white", s.prices.bw],
-    ["Colour", s.prices.color],
-    s.prices.duplexBw && ["B&W double-sided", s.prices.duplexBw],
-    s.prices.duplexColor && ["Colour double-sided", s.prices.duplexColor],
+    ["Colour", noColor ? null : s.prices.color],
+    !noDuplex && s.prices.duplexBw && ["B&W double-sided", s.prices.duplexBw],
+    !noDuplex && !noColor && s.prices.duplexColor && ["Colour double-sided", s.prices.duplexColor],
+    s.prices.glossy && ["Glossy photo paper", s.prices.glossy],
   ].filter(Boolean);
 
   return (
@@ -71,8 +73,9 @@ export default function PrintShop() {
         <section className="rounded-2xl border border-border bg-white p-4 shadow-card">
           <h2 className="mb-2 font-heading text-sm font-bold">Prices</h2>
           {priceRows.map(([k, v]) => (
-            <div key={k} className="flex justify-between border-b border-border py-2 text-sm last:border-0"><span className="text-muted-foreground">{k}</span><span className="font-semibold">{perPage(v)} per page</span></div>
+            <div key={k} className="flex justify-between border-b border-border py-2 text-sm last:border-0"><span className="text-muted-foreground">{k}</span>{v == null ? <span className="text-xs font-semibold text-slate-500">Not available here</span> : <span className="font-semibold">{perPage(v)} per page</span>}</div>
           ))}
+          {(noColor || noDuplex) && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11.5px] text-slate-600">This shop prints {noColor ? "black & white only" : ""}{noColor && noDuplex ? ", " : ""}{noDuplex ? "on one side only" : ""}.{noColor ? " Passport photos and photo collages need a colour printer." : ""}</p>}
         </section>
 
         <section className="rounded-2xl border border-border bg-white p-4 shadow-card">
