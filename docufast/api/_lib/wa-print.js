@@ -27,7 +27,7 @@ async function call(body, fetchImpl = fetch) {
     body: JSON.stringify(body),
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.error || `Print system error ${r.status}`); e.status = r.status; e.userFacing = r.status < 500 && !!j.error; throw e; }
+  if (!r.ok) { const e = new Error(j.error || `Print system error ${r.status}`); e.status = r.status; e.userFacing = r.status < 500 && !!j.error; e.code = j.code || null; throw e; }
   return j;
 }
 

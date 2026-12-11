@@ -379,6 +379,7 @@ const P = {
   tooBig: 'This file is too large to print from WhatsApp (max 20 MB). Please send a smaller file.',
   working: '⏳ Counting the pages and preparing your order…',
   fail: 'Sorry, we could not place your print order. Please try again, or tap *Talk to our team*.',
+  locked: 'This PDF is locked with a password, so we can\'t print it from WhatsApp yet.\n\nPlease open it on your phone with its password, save/print it as a new PDF, and send that file here. Or tap *Talk to our team* and we\'ll help.\n\n_e-Aadhaar password = first 4 letters of your name in CAPITALS + birth year, e.g. RAVI1998._',
   paper: (from) => `Which paper?\n\n• *Normal paper*\n• *Glossy photo paper*${from ? ` (from ${from} per page)` : ''}: shiny photo finish`,
   placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n📄 ${o.pages} page${o.pages > 1 ? 's' : ''} × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.`,
   pay: (amt) => `Pay ${amt}`,
@@ -497,6 +498,11 @@ async function handlePrint(admin, s, { reply, body, media }, send) {
       return out(linkButton(P.placed(o, shop, pr), P.pay(perPage(o.amount)), o.payUrl));
     } catch (e) {
       console.error('[wa-print] order', e?.status, e?.message);
+      if (e?.code === 'pdf_password' || /password/i.test(String(e?.message || ''))) {
+        // Trying again with the same locked file can never work: ask for an unlocked copy instead.
+        s.state = 'menu'; s.data = {}; await save();
+        return out(buttons(P.locked, [{ id: 'team', title: S.en.team }, { id: 'menu', title: S.en.menuBtn }]));
+      }
       const msg = e?.userFacing ? `Sorry: ${e.message}` : P.fail;
       return out(buttons(msg, [{ id: `pshop:${slug}`, title: 'Try again' }, { id: 'team', title: S.en.team }, { id: 'cancel', title: 'Cancel' }]));
     }
