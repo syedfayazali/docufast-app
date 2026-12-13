@@ -7,7 +7,7 @@ import { sendMessage, text, buttons, listMenu, linkButton, downloadMedia } from 
 import { razorpay, makeReceipt } from './core.js';
 import { pushToAdmins } from './push.js';
 import { sendBrevo, layout, inr, siteBase } from './mail.js';
-import { PRINT_MAX_BYTES, PRINT_TYPES, printableShops, uploadPrintFile, createPrintOrder, printRefFor, perPage } from './wa-print.js';
+import { PRINT_MAX_BYTES, PRINT_TYPES, printableShops, uploadPrintFile, createPrintOrder, printRefFor, perPage, listPrintsForPhone } from './wa-print.js';
 import { needsPassword, unlockPdf } from './pdf-unlock.js';
 
 // Category order and Telugu names (the database keeps English names).
@@ -25,6 +25,7 @@ export const CATS = [
 const TELUGU = () => process.env.WHATSAPP_TELUGU === 'on';
 const MAX_FILES = 15;
 const MAX_BYTES = 10 * 1024 * 1024;
+const ORDER_ROWS = 8; // orders shown by "My orders"
 const PAGE = 8; // services per list page (WhatsApp lists hold 10 rows; we keep room for "More" and "Back")
 
 const S = {
@@ -55,6 +56,12 @@ const S = {
     teamOk: 'Thank you! Someone from our team will contact you on this WhatsApp number soon (Mon–Sat, 10 am – 7 pm).',
     noOrders: 'We could not find any orders for this number yet. Send *menu* to place one.',
     orders: (rows) => `*Your recent orders:*\n${rows}\n\nFor full details, open the DocuFast app: ${siteBase()}`,
+    ordersMore: `(Showing your latest ${ORDER_ROWS} orders.)`,
+    ordersPartial: 'Some of your orders could not be loaded just now. Please try *My orders* again in a minute.',
+    ordersFail: 'Sorry, we could not load your orders right now. Please try again in a minute, or tap *Talk to our team*.',
+    print: 'Print', parcel: 'Parcel', to: 'to', pages: (n) => `${n} page${n > 1 ? 's' : ''}`,
+    printStatus: { unpaid: 'Not paid', counter: 'Pay at counter', printing: 'Printing', printed: 'Ready to collect', collected: 'Collected', refunded: 'Refunded', expired: 'Expired' },
+    parcelStatus: { 'Pending payment': 'Not paid yet', Paid: 'Waiting for drop-off', Received: 'Received at DocuFast' },
     unknown: 'Sorry, I did not understand that. Tap *Menu* to see our services.',
     paidNote: '(official fee paid by you to the department)',
     status: { Draft: 'Waiting for payment', Submitted: 'Submitted', 'Under Review': 'Under review', 'Action Required': 'Action needed from you', Approved: 'Approved', Completed: 'Completed', Rejected: 'Rejected', Cancelled: 'Cancelled' },
@@ -86,6 +93,12 @@ const S = {
     teamOk: 'ధన్యవాదాలు! మా టీమ్ నుంచి ఒకరు త్వరలో ఈ వాట్సాప్ నంబర్‌కు సంప్రదిస్తారు (సోమ–శని, ఉదయం 10 – సాయంత్రం 7).',
     noOrders: 'ఈ నంబర్‌పై ఇంకా ఆర్డర్లు కనబడలేదు. ఆర్డర్ చేయడానికి *menu* పంపండి.',
     orders: (rows) => `*మీ ఇటీవలి ఆర్డర్లు:*\n${rows}\n\nపూర్తి వివరాలకు డాక్యుఫాస్ట్ యాప్ తెరవండి: ${siteBase()}`,
+    ordersMore: `(మీ చివరి ${ORDER_ROWS} ఆర్డర్లు చూపిస్తున్నాం.)`,
+    ordersPartial: 'కొన్ని ఆర్డర్లు ఇప్పుడు లోడ్ కాలేదు. ఒక నిమిషం తర్వాత *నా ఆర్డర్లు* మళ్ళీ ప్రయత్నించండి.',
+    ordersFail: 'క్షమించండి, మీ ఆర్డర్లు ఇప్పుడు లోడ్ కాలేదు. ఒక నిమిషం తర్వాత మళ్ళీ ప్రయత్నించండి, లేదా *మా టీమ్‌తో మాట్లాడండి* నొక్కండి.',
+    print: 'ప్రింట్', parcel: 'పార్సెల్', to: '→', pages: (n) => `${n} పేజీలు`,
+    printStatus: { unpaid: 'చెల్లించలేదు', counter: 'కౌంటర్‌లో చెల్లించండి', printing: 'ప్రింట్ అవుతోంది', printed: 'తీసుకెళ్లడానికి సిద్ధం', collected: 'తీసుకున్నారు', refunded: 'రీఫండ్ అయింది', expired: 'గడువు ముగిసింది' },
+    parcelStatus: {},
     unknown: 'క్షమించండి, అర్థం కాలేదు. మా సేవలు చూడటానికి *మెనూ* నొక్కండి.',
     status: { Draft: 'చెల్లింపు కోసం వేచి ఉంది', Submitted: 'సమర్పించారు', 'Under Review': 'పరిశీలనలో ఉంది', 'Action Required': 'మీ చర్య అవసరం', Approved: 'ఆమోదించబడింది', Completed: 'పూర్తయింది', Rejected: 'తిరస్కరించబడింది', Cancelled: 'రద్దు చేయబడింది' },
   },
@@ -225,12 +238,37 @@ async function notifyTeam(admin, s, lastText) {
   }
 }
 
+// "My orders": everything this WhatsApp number ordered, like the app's My Orders page:
+// document applications, prints (placed here on WhatsApp) and parcels, newest first.
+const printState = (o) => (o.collectedAt ? 'collected'
+  : ({ pending_payment: 'unpaid', on_hold: 'counter', paid: 'printing', printed: 'printed', refunded: 'refunded', expired: 'expired' }[o.status] || 'printing'));
+const rows = (q) => q.then(({ data, error }) => { if (error) throw error; return data || []; });
+
 async function myOrders(admin, wa, lang) {
   const L = S[lang];
-  const { data } = await admin.from('applications').select('reference,service_name,status,created_date')
-    .eq('customer_mobile', phone10(wa)).order('created_date', { ascending: false }).limit(5);
-  if (!data?.length) return text(L.noOrders);
-  return text(L.orders(data.map((a) => `• ${a.reference} – ${a.service_name}: *${L.status[a.status] || a.status}*`).join('\n')));
+  const p10 = phone10(wa);
+  // Match the last 10 digits, so numbers saved as 0XXXXXXXXXX or +91XXXXXXXXXX are found too.
+  const like = `%${p10}`;
+  const failed = (what) => (e) => { console.error(`[wa-orders] ${what}`, e?.status || '', e?.message || e); return null; };
+  const [apps, prints, ships] = p10.length < 10 ? [[], [], []] : await Promise.all([
+    rows(admin.from('applications').select('reference,service_name,status,created_date')
+      .ilike('customer_mobile', like).order('created_date', { ascending: false }).limit(ORDER_ROWS)).catch(failed('applications')),
+    listPrintsForPhone(admin, wa).catch(failed('prints')),
+    rows(admin.from('shipments').select('reference,status,receiver_pin,created_date')
+      .ilike('sender_phone', like).order('created_date', { ascending: false }).limit(ORDER_ROWS)).catch(failed('shipments')),
+  ]);
+  const all = [
+    ...(apps || []).map((a) => ({ at: a.created_date, line: `• ${a.reference} – ${a.service_name}: *${L.status[a.status] || a.status}*` })),
+    ...(prints || []).filter((o) => !o.isTest).map((o) => ({ at: o.createdAt,
+      line: `• 🖨️ ${L.print} ${o.code}${o.pages ? ` (${L.pages(o.pages)})` : ''}: *${L.printStatus[printState(o)]}*` })),
+    ...(ships || []).map((p) => ({ at: p.created_date,
+      line: `• 📦 ${L.parcel} ${p.reference}${p.receiver_pin ? ` ${L.to} ${p.receiver_pin}` : ''}: *${L.parcelStatus[p.status] || p.status}*` })),
+  ].sort((x, y) => new Date(y.at) - new Date(x.at));
+  const partial = [apps, prints, ships].some((r) => r === null);
+  if (!all.length) return text(partial ? L.ordersFail : L.noOrders);
+  const shown = all.slice(0, ORDER_ROWS).map((r) => r.line);
+  if (all.length > ORDER_ROWS) shown.push(L.ordersMore);
+  return text(L.orders(shown.join('\n')) + (partial ? `\n\n${L.ordersPartial}` : ''));
 }
 
 // ---------- the conversation ----------
@@ -574,7 +612,7 @@ export async function sendStatusUpdate(app, send = sendMessage) {
   return { sent: 1 };
 }
 
-export const _test = { S, phone10, docList, mainMenu, MENU_WORDS };
+export const _test = { S, phone10, docList, mainMenu, MENU_WORDS, myOrders };
 
 /** A print order update (paid, printed, rider…) for a WhatsApp customer. Inside WhatsApp's 24-hour
  *  window a normal message is free; outside it Meta only allows an approved template, so we fall

@@ -59,6 +59,15 @@ export async function printRefFor(admin, phone) {
   return ref;
 }
 
+/** One WhatsApp number's print orders (newest first), for the bot's "My orders". */
+export async function listPrintsForPhone(admin, phone, fetchImpl) {
+  const { data: refs, error } = await admin.from('wa_print_refs').select('ref').eq('phone', String(phone));
+  if (error) throw error;
+  if (!refs?.length) return [];
+  const { orders } = await call({ action: 'list', refs: refs.map((r) => r.ref) }, fetchImpl);
+  return orders || [];
+}
+
 /** Price per page for the shop list (paise -> "₹2"). */
 export const perPage = (paise) => `₹${(Number(paise || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
