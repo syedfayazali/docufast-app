@@ -2,13 +2,17 @@
 // Customers can: pick English or Telugu, browse services, see prices and documents needed,
 // place an order (name + document photos/PDFs), get a payment link, check their orders,
 // or ask for a person. Every order lands in Admin › Orders like an app order (source = whatsapp).
+// The same assistant answers Instagram DMs (api/instagram.js): there the customer is "ig:<id>" instead of
+// a phone number, files are photos only, orders carry source = instagram, and a one-time "LINK 123456"
+// code sent to this WhatsApp bot links the customer's WhatsApp (see instagram.js and migration 019).
 import crypto from 'node:crypto';
 import { sendMessage, text, buttons, listMenu, linkButton, downloadMedia } from './whatsapp.js';
 import { razorpay, makeReceipt } from './core.js';
 import { pushToAdmins } from './push.js';
 import { sendBrevo, layout, inr, siteBase } from './mail.js';
-import { PRINT_MAX_BYTES, PRINT_TYPES, printableShops, uploadPrintFile, createPrintOrder, printRefFor, perPage, listPrintsForPhone } from './wa-print.js';
+import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, uploadPrintFile, createPrintOrder, printRefFor, perPage, listPrintsForPhone } from './wa-print.js';
 import { needsPassword, unlockPdf } from './pdf-unlock.js';
+import { isIg, igId, igKey, newLinkCode, LINK_TTL_MS, LINK_WORDS, whatsappBotNumber, igLinkedPhone, sendInstagram } from './instagram.js';
 
 // Category order and Telugu names (the database keeps English names).
 export const CATS = [
@@ -104,6 +108,35 @@ const S = {
   },
 };
 
+// What changes on Instagram (English only): photos instead of PDFs, a typed mobile number, replies in the chat.
+const IG = {
+  printRow: { id: 'print_help', title: 'Print a photo', description: 'Send a photo, collect the prints at a shop' },
+  linkRow: { id: 'link_wa', title: 'Updates on WhatsApp', description: 'Link your WhatsApp for order updates' },
+  teamD: 'A person will reply in this chat',
+  menu: 'How can we help you today? Pick an option below.',
+  unknown: 'Sorry, I did not understand that. Pick an option below.',
+  printHelp: () => `🖨️ *Print a photo*\nSend the photo you want printed, right here in this chat. Max 20 MB.\n\nInstagram can't send PDF or Word files. To print one, upload it on our print site: ${PRINT_BASE}\n\nYou choose copies, colour and a shop, pay online, and collect the prints at the shop.`,
+  badType: () => `Sorry, here we can print *photos* (JPG/PNG). For a PDF or Word file, upload it on our print site: ${PRINT_BASE}`,
+  askMobile: 'Thank you. Please type the *10-digit mobile number* our team can call about this order.',
+  badMobile: 'Please type a valid 10-digit mobile number, like 9876543210.',
+  askDocs: (docs) => `Thank you. Now send *photos* of these documents, one by one:\n${docs}\n\nWhen you have sent everything, tap *Done*.`,
+  needFile: 'Please send at least one photo of your documents first.',
+  tooBig: 'This photo is too large (max 10 MB). Please send a smaller photo.',
+  notFile: 'Please send a photo of your documents, or tap *Done* when finished.',
+  teamOk: 'Thank you! Someone from our team will reply here in this chat soon (Mon–Sat, 10 am – 7 pm).',
+  placedNoPay: (ref) => `🎉 Your order is placed! Reference: *${ref}*. Our team will call you on the number you gave shortly.`,
+  noOrders: 'We could not find any orders from this Instagram account yet. Send *menu* to place one.',
+  linkOffer: (code) => `📲 *Get order updates on WhatsApp*\nInstagram lets us message you only within 24 hours of your last message. To hear from us later (payment received, ready to collect), tap the button below and send the message that opens in WhatsApp.\n\nYour code: ${code} (works for 2 days).`,
+  linkBtn: 'Link WhatsApp',
+  linkNoBot: 'Sorry, WhatsApp linking is not available right now. Please try again later.',
+  linkedAlready: (last4) => `Your WhatsApp number ending ${last4} is already linked ✅. To link a different number, tap the button below.`,
+};
+// Sent on WhatsApp when a customer links their Instagram.
+const LINK = {
+  ok: '✅ Linked! Your Instagram orders now show in *My orders* here, and their updates will also come to this WhatsApp chat.',
+  bad: 'Sorry, that code is wrong or has expired. Open our Instagram chat and tap *Updates on WhatsApp* to get a new code.',
+};
+
 const MENU_WORDS = /^(hi+|hello|hey|hai|menu|start|0|namaste|namaskaram|salam|assalamualaikum|మెనూ|నమస్కారం|హాయ్)\b/i;
 const phone10 = (wa) => String(wa).replace(/\D/g, '').slice(-10);
 const rupees = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
@@ -125,15 +158,20 @@ const langPicker = () => buttons(S.en.pickLang + '\n\n' + S.te.pickLang.split('\
   { id: 'lang_en', title: 'English' }, { id: 'lang_te', title: 'తెలుగు' },
 ]);
 
-function mainMenu(lang) {
+function mainMenu(lang, ig = false) {
   const L = S[lang];
-  return listMenu(L.menu, L.menuBtn, [
-    { id: 'print_help', title: 'Print a document', description: 'Send a PDF or photo, collect the prints at a shop' },
+  const rows = [
+    ig ? IG.printRow : { id: 'print_help', title: 'Print a document', description: 'Send a PDF or photo, collect the prints at a shop' },
     ...CATS.map(([en, te], i) => ({ id: `cat:${i}:0`, title: lang === 'te' ? te : en })),
     { id: 'orders', title: L.myOrders, description: L.myOrdersD },
-    { id: 'team', title: L.team, description: L.teamD },
-    ...(TELUGU() ? [{ id: 'lang', title: L.lang, description: L.langD }] : []),
-  ], L.cats);
+    { id: 'team', title: L.team, description: ig ? IG.teamD : L.teamD },
+    ...(ig ? [IG.linkRow] : []),
+    ...(TELUGU() && !ig ? [{ id: 'lang', title: L.lang, description: L.langD }] : []),
+  ];
+  const m = listMenu(ig ? IG.menu : L.menu, L.menuBtn, rows, L.cats);
+  // WhatsApp lists hold 10 rows; Instagram shows up to 13 quick replies, so it gets them all.
+  if (ig) m.interactive.action.sections[0].rows = rows;
+  return m;
 }
 
 async function categoryMenu(admin, lang, idx, page) {
@@ -173,11 +211,12 @@ function serviceCard(svc, lang) {
 const docsButtons = (lang, body) => buttons(body, [{ id: 'done', title: S[lang].done }, { id: 'cancel', title: S[lang].cancel }]);
 
 // ---------- actions ----------
-async function saveFile(admin, wa, media) {
-  const { buffer, mime } = await downloadMedia(media.id);
+async function saveFile(admin, wa, media, download = downloadMedia) {
+  const { buffer, mime } = await download(media.id);
   if (buffer.length > MAX_BYTES) return { tooBig: true };
   const base = media.filename ? safeName(media.filename) : `document.${EXT[mime] || 'bin'}`;
-  const path = `whatsapp/${phone10(wa)}/${crypto.randomUUID()}-${base}`;
+  const path = isIg(wa) ? `instagram/${igId(wa).replace(/\W/g, '')}/${crypto.randomUUID()}-${base}`
+    : `whatsapp/${phone10(wa)}/${crypto.randomUUID()}-${base}`;
   const { error } = await admin.storage.from('private-files').upload(path, buffer, { contentType: mime, upsert: false });
   if (error) throw error;
   return { path, label: base };
@@ -188,12 +227,18 @@ async function placeOrder(admin, s) {
   if (!svc) throw new Error('Service no longer available');
   const ref = `DFI-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`;
   const files = s.data.files || [];
-  const docPaths = Object.fromEntries(files.map((f, i) => [`WhatsApp file ${i + 1} (${f.label})`, f.path]));
+  const ig = isIg(s.phone);
+  const where = ig ? 'Instagram' : 'WhatsApp';
+  // On Instagram the customer typed their mobile number (Instagram never shares one).
+  const mobile = ig ? s.data.mobile : phone10(s.phone);
+  const docPaths = Object.fromEntries(files.map((f, i) => [`${where} file ${i + 1} (${f.label})`, f.path]));
   const { data: app, error } = await admin.from('applications').insert({
     reference: ref, service_id: svc.id, service_name: svc.name, customer_name: s.data.name,
-    customer_mobile: phone10(s.phone), status: 'Draft', source: 'whatsapp',
-    form_data: { fullName: s.data.name, mobile: phone10(s.phone), whatsapp: s.phone, language: s.lang, _doc_paths: docPaths },
-    documents: Object.keys(docPaths), notes: 'Order placed on WhatsApp',
+    customer_mobile: mobile, status: 'Draft', source: ig ? 'instagram' : 'whatsapp',
+    form_data: ig
+      ? { fullName: s.data.name, mobile, instagram: igId(s.phone), language: s.lang, _doc_paths: docPaths }
+      : { fullName: s.data.name, mobile: phone10(s.phone), whatsapp: s.phone, language: s.lang, _doc_paths: docPaths },
+    documents: Object.keys(docPaths), notes: `Order placed on ${where}`,
   }).select().single();
   if (error) throw error;
   const { data: pay, error: pErr } = await admin.from('payments').insert({
@@ -203,7 +248,7 @@ async function placeOrder(admin, s) {
   if (pErr) throw pErr;
 
   // Tell the owner straight away (best effort).
-  pushToAdmins(admin, { title: 'New WhatsApp order', body: `${s.data.name} · ${svc.name} · ${files.length} file(s)`, url: `/admin-orders/${app.id}`, tag: `wa-${app.id}` }).catch(() => {});
+  pushToAdmins(admin, { title: `New ${where} order`, body: `${s.data.name} · ${svc.name} · ${files.length} file(s)`, url: `/admin-orders/${app.id}`, tag: `wa-${app.id}` }).catch(() => {});
 
   let link = null;
   const amount = Math.round(Number(pay.total) * 100);
@@ -214,10 +259,10 @@ async function placeOrder(admin, s) {
         amount, currency: 'INR', accept_partial: false,
         reference_id: makeReceipt(pay.id),
         description: `${svc.name} – ${ref}`.slice(0, 2048),
-        customer: { name: s.data.name, contact: `+91${phone10(s.phone)}` },
+        customer: { name: s.data.name, contact: `+91${mobile}` },
         notify: { sms: false, email: false }, reminder_enable: false,
         expire_by: Math.floor(Date.now() / 1000) + 7 * 24 * 3600,
-        notes: { payment_row_id: pay.id, application_id: app.id, source: 'whatsapp' },
+        notes: { payment_row_id: pay.id, application_id: app.id, source: ig ? 'instagram' : 'whatsapp' },
       }),
     });
     await admin.from('payments').update({ razorpay_link_id: link.id }).eq('id', pay.id);
@@ -227,6 +272,19 @@ async function placeOrder(admin, s) {
 
 async function notifyTeam(admin, s, lastText) {
   const who = s.name || 'A customer';
+  if (isIg(s.phone)) {
+    // Instagram: answer from the Instagram app's inbox (a person replying there has 7 days).
+    await pushToAdmins(admin, { title: 'Instagram: customer wants to talk', body: `${who} · reply in the Instagram inbox`, url: '/admin-orders', tag: `ig-team-${igId(s.phone)}` }).catch(() => {});
+    if (process.env.MAIL_ADMIN_COPY) {
+      await sendBrevo({
+        to: process.env.MAIL_ADMIN_COPY, subject: `Instagram: please reply to ${who}`, tags: ['staff', 'instagram'],
+        mail: layout({ staff: true, badge: 'Instagram', tone: 'brand', title: 'A customer asked to talk to the team',
+          lines: [`Please reply to ${who} in the DocuFast India Instagram inbox.`, lastText ? `Last message: "${String(lastText).slice(0, 300)}"` : ''].filter(Boolean),
+          button: { url: 'https://www.instagram.com/direct/inbox/', label: 'Open Instagram inbox' } }),
+      }).catch(() => {});
+    }
+    return;
+  }
   await pushToAdmins(admin, { title: 'WhatsApp: customer wants to talk', body: `${who} · +${s.phone}`, url: '/admin-orders', tag: `wa-team-${s.phone}` }).catch(() => {});
   if (process.env.MAIL_ADMIN_COPY) {
     await sendBrevo({
@@ -244,37 +302,117 @@ const printState = (o) => (o.collectedAt ? 'collected'
   : ({ pending_payment: 'unpaid', on_hold: 'counter', paid: 'printing', printed: 'printed', refunded: 'refunded', expired: 'expired' }[o.status] || 'printing'));
 const rows = (q) => q.then(({ data, error }) => { if (error) throw error; return data || []; });
 
-async function myOrders(admin, wa, lang) {
-  const L = S[lang];
+const failed = (what) => (e) => { console.error(`[wa-orders] ${what}`, e?.status || '', e?.message || e); return null; };
+const orderLines = (L, apps, prints, ships) => [
+  ...(apps || []).map((a) => ({ key: a.reference, at: a.created_date, line: `• ${a.reference} – ${a.service_name}: *${L.status[a.status] || a.status}*` })),
+  ...(prints || []).filter((o) => !o.isTest).map((o) => ({ key: `print:${o.code}`, at: o.createdAt,
+    line: `• 🖨️ ${L.print} ${o.code}${o.pages ? ` (${L.pages(o.pages)})` : ''}: *${L.printStatus[printState(o)]}*` })),
+  ...(ships || []).map((p) => ({ key: `ship:${p.reference}`, at: p.created_date,
+    line: `• 📦 ${L.parcel} ${p.reference}${p.receiver_pin ? ` ${L.to} ${p.receiver_pin}` : ''}: *${L.parcelStatus[p.status] || p.status}*` })),
+];
+
+/** Everything one WhatsApp number ordered. lists = [apps, prints, ships]; null = that source failed. */
+async function phoneOrders(admin, wa) {
   const p10 = phone10(wa);
   // Match the last 10 digits, so numbers saved as 0XXXXXXXXXX or +91XXXXXXXXXX are found too.
   const like = `%${p10}`;
-  const failed = (what) => (e) => { console.error(`[wa-orders] ${what}`, e?.status || '', e?.message || e); return null; };
-  const [apps, prints, ships] = p10.length < 10 ? [[], [], []] : await Promise.all([
+  return p10.length < 10 ? [[], [], []] : Promise.all([
     rows(admin.from('applications').select('reference,service_name,status,created_date')
       .ilike('customer_mobile', like).order('created_date', { ascending: false }).limit(ORDER_ROWS)).catch(failed('applications')),
     listPrintsForPhone(admin, wa).catch(failed('prints')),
     rows(admin.from('shipments').select('reference,status,receiver_pin,created_date')
       .ilike('sender_phone', like).order('created_date', { ascending: false }).limit(ORDER_ROWS)).catch(failed('shipments')),
   ]);
-  const all = [
-    ...(apps || []).map((a) => ({ at: a.created_date, line: `• ${a.reference} – ${a.service_name}: *${L.status[a.status] || a.status}*` })),
-    ...(prints || []).filter((o) => !o.isTest).map((o) => ({ at: o.createdAt,
-      line: `• 🖨️ ${L.print} ${o.code}${o.pages ? ` (${L.pages(o.pages)})` : ''}: *${L.printStatus[printState(o)]}*` })),
-    ...(ships || []).map((p) => ({ at: p.created_date,
-      line: `• 📦 ${L.parcel} ${p.reference}${p.receiver_pin ? ` ${L.to} ${p.receiver_pin}` : ''}: *${L.parcelStatus[p.status] || p.status}*` })),
-  ].sort((x, y) => new Date(y.at) - new Date(x.at));
-  const partial = [apps, prints, ships].some((r) => r === null);
-  if (!all.length) return text(partial ? L.ordersFail : L.noOrders);
+}
+
+/** Everything one Instagram customer ("ig:<id>") ordered on Instagram: [apps, prints]. */
+async function instagramOrders(admin, key) {
+  return Promise.all([
+    rows(admin.from('applications').select('reference,service_name,status,created_date')
+      .eq('source', 'instagram').eq('form_data->>instagram', igId(key)).order('created_date', { ascending: false }).limit(ORDER_ROWS)).catch(failed('ig applications')),
+    listPrintsForPhone(admin, key).catch(failed('ig prints')),
+  ]);
+}
+
+/** The Instagram accounts linked to a WhatsApp number (none if the link table isn't there yet). */
+async function linkedIgKeys(admin, wa) {
+  try {
+    const { data, error } = await admin.from('ig_links').select('ig').eq('phone', String(wa));
+    if (error) return [];
+    return (data || []).map((r) => igKey(r.ig));
+  } catch { return []; }
+}
+
+async function myOrders(admin, wa, lang) {
+  const L = S[lang];
+  const ig = isIg(wa);
+  // Instagram: its own orders, plus the linked WhatsApp number's. WhatsApp: its own, plus any linked Instagram's.
+  const linkedPhone = ig ? await igLinkedPhone(admin, wa).catch(() => null) : null;
+  const [mine, others] = await Promise.all([
+    ig ? instagramOrders(admin, wa) : phoneOrders(admin, wa),
+    ig ? (linkedPhone ? phoneOrders(admin, linkedPhone).then((l) => [l]) : [])
+      : linkedIgKeys(admin, wa).then((keys) => Promise.all(keys.map((k) => instagramOrders(admin, k)))),
+  ]);
+  const seen = new Set();
+  const all = [mine, ...others]
+    .flatMap(([apps, prints, ships]) => orderLines(L, apps, prints, ships))
+    .filter((r) => (seen.has(r.key) ? false : seen.add(r.key)))
+    .sort((x, y) => new Date(y.at) - new Date(x.at));
+  // A failed source only counts for the customer's own orders (a linked account's failure stays quiet).
+  const partial = (ig ? [mine, ...others] : [mine]).some((l) => l.some((r) => r === null));
+  if (!all.length) return text(partial ? L.ordersFail : (ig ? IG.noOrders : L.noOrders));
   const shown = all.slice(0, ORDER_ROWS).map((r) => r.line);
   if (all.length > ORDER_ROWS) shown.push(L.ordersMore);
   return text(L.orders(shown.join('\n')) + (partial ? `\n\n${L.ordersPartial}` : ''));
 }
 
 // ---------- the conversation ----------
-/** Handle one incoming WhatsApp message. send(msgObject) defaults to the real API. */
-export async function handleIncoming(admin, msg, contactName, send = (m) => sendMessage(msg.from, m)) {
+/** The main menu with another message on top (e.g. "Sorry, I did not understand that"). */
+function menuWith(body, lang, ig) {
+  const L = S[lang];
+  const rows = mainMenu(lang, ig).interactive.action.sections[0].rows;
+  const m = listMenu(body, L.menuBtn, rows, L.cats);
+  if (ig) m.interactive.action.sections[0].rows = rows;
+  return m;
+}
+
+/** WhatsApp: "LINK 123456" sent from the customer's own WhatsApp links their Instagram (see instagram.js). */
+async function linkFromWhatsApp(admin, wa, code) {
+  try {
+    const { data } = await admin.from('ig_links').select('ig, code_expires').eq('code', code).maybeSingle();
+    if (!data || !data.code_expires || new Date(data.code_expires) < new Date()) return buttons(LINK.bad, [{ id: 'menu', title: S.en.menuBtn }]);
+    const { error } = await admin.from('ig_links').update({ phone: String(wa), code: null, code_expires: null, linked_at: new Date().toISOString() }).eq('ig', data.ig);
+    if (error) throw error;
+    return buttons(LINK.ok, [{ id: 'orders', title: S.en.myOrders }, { id: 'menu', title: S.en.menuBtn }]);
+  } catch (e) {
+    console.error('[ig-link]', e?.message || e);
+    return buttons(LINK.bad, [{ id: 'menu', title: S.en.menuBtn }]);
+  }
+}
+
+/** Instagram: a fresh code and the "Link WhatsApp" button (wa.me link with "LINK 123456" typed in). */
+async function linkOffer(admin, key) {
+  const number = await whatsappBotNumber();
+  if (!number) return text(IG.linkNoBot);
+  let code = null;
+  for (let i = 0; i < 3 && !code; i++) {
+    const c = newLinkCode();
+    const { error } = await admin.from('ig_links').upsert({ ig: igId(key), code: c, code_expires: new Date(Date.now() + LINK_TTL_MS).toISOString() }, { onConflict: 'ig' });
+    if (!error) code = c;
+    else if (!/duplicate|unique/i.test(error.message || '')) { console.error('[ig-link] code', error.message); break; }
+  }
+  if (!code) return text(IG.linkNoBot);
+  return linkButton(IG.linkOffer(code), IG.linkBtn, `https://wa.me/${number}?text=${encodeURIComponent(`LINK ${code}`)}`);
+}
+
+/**
+ * Handle one incoming WhatsApp message (or an Instagram one, turned into WhatsApp's shape by instagram.js).
+ * send(msgObject) defaults to the real WhatsApp API. io.download fetches a customer's file (default WhatsApp).
+ */
+export async function handleIncoming(admin, msg, contactName, send = (m) => sendMessage(msg.from, m), io = {}) {
   const wa = msg.from;
+  const ig = isIg(wa);
+  const download = io.download || downloadMedia;
   const s = await loadSession(admin, wa);
   if (contactName && !s.name) s.name = contactName;
   s.data = s.data || {};
@@ -283,23 +421,27 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
   const body = msg.type === 'text' ? String(msg.text?.body || '').trim() : '';
   const media = msg.type === 'image' ? msg.image : msg.type === 'document' ? msg.document : null;
 
-  // English only while Telugu is on hold.
-  if (!TELUGU() && s.lang !== 'en') { s.lang = 'en'; if (s.state === 'start') s.state = 'menu'; }
-  if (!TELUGU() && !s.data.welcomed && s.state === 'menu' && !reply && !media) {
+  // WhatsApp: a customer linking their Instagram ("LINK 123456").
+  const linkCode = !ig && body ? LINK_WORDS.exec(body)?.[1] : null;
+  if (linkCode) return send(await linkFromWhatsApp(admin, wa, linkCode));
+
+  // English only while Telugu is on hold (Instagram is English only).
+  if ((!TELUGU() || ig) && s.lang !== 'en') { s.lang = 'en'; if (s.state === 'start') s.state = 'menu'; }
+  if ((!TELUGU() || ig) && !s.data.welcomed && s.state === 'menu' && !reply && !media) {
     s.data.welcomed = true;
     await saveSession(admin, s);
     await send(text('Welcome to *DocuFast India* 👋\nWe help you with passports, PAN, certificates, property and legal documents, and business registrations.'));
-    return send(mainMenu('en'));
+    return send(mainMenu('en', ig));
   }
 
   // Language first.
-  if (TELUGU() && (reply === 'lang_en' || reply === 'lang_te')) {
+  if (TELUGU() && !ig && (reply === 'lang_en' || reply === 'lang_te')) {
     s.lang = reply === 'lang_te' ? 'te' : 'en';
     s.state = 'menu';
     await saveSession(admin, s);
     return send(mainMenu(s.lang));
   }
-  if (TELUGU() && (!s.lang || reply === 'lang' || /^(language|భాష)$/i.test(body))) {
+  if (TELUGU() && !ig && (!s.lang || reply === 'lang' || /^(language|భాష)$/i.test(body))) {
     s.state = 'start';
     await saveSession(admin, s);
     return send(langPicker());
@@ -308,10 +450,10 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
   const L = S[lang];
 
   // Global commands.
-  if (reply === 'menu' || (body && MENU_WORDS.test(body) && s.state !== 'ask_name' && !(s.state === 'print_copies' && /^\d+$/.test(body)) && !(s.state === 'print_password' && !/^(menu|hi|hello)$/i.test(body)))) {
+  if (reply === 'menu' || (body && MENU_WORDS.test(body) && s.state !== 'ask_name' && s.state !== 'ask_mobile' && !(s.state === 'print_copies' && /^\d+$/.test(body)) && !(s.state === 'print_password' && !/^(menu|hi|hello)$/i.test(body)))) {
     s.state = 'menu'; s.data = {};
     await saveSession(admin, s);
-    return send(mainMenu(lang));
+    return send(mainMenu(lang, ig));
   }
   if (reply === 'cancel' || /^(cancel|రద్దు)$/i.test(body)) {
     s.state = 'menu'; s.data = {};
@@ -322,9 +464,14 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
     await notifyTeam(admin, s, s.data.last_text);
     s.state = 'menu';
     await saveSession(admin, s);
-    return send(buttons(L.teamOk, [{ id: 'menu', title: L.menuBtn }]));
+    return send(buttons(ig ? IG.teamOk : L.teamOk, [{ id: 'menu', title: L.menuBtn }]));
   }
   if (reply === 'orders') return send(await myOrders(admin, wa, lang));
+  if (ig && reply === 'link_wa') {
+    const linked = await igLinkedPhone(admin, wa).catch(() => null);
+    if (linked) await send(text(IG.linkedAlready(String(linked).slice(-4))));
+    return send(await linkOffer(admin, wa));
+  }
 
   if (reply?.startsWith('cat:')) {
     const [, i, p] = reply.split(':');
@@ -333,30 +480,47 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
   }
   if (reply?.startsWith('svc:')) {
     const svc = await getService(admin, reply.slice(4));
-    if (!svc) return send(mainMenu(lang));
+    if (!svc) return send(mainMenu(lang, ig));
     return send(serviceCard(svc, lang));
   }
   if (reply?.startsWith('start:')) {
     const svc = await getService(admin, reply.slice(6));
-    if (!svc) return send(mainMenu(lang));
+    if (!svc) return send(mainMenu(lang, ig));
     s.state = 'ask_name'; s.data = { service_id: svc.id, files: [] };
     await saveSession(admin, s);
     return send(text(L.askName));
   }
 
   // ---------- printing ----------
-  if (reply === 'print_help') return send(text(P.help));
-  if (await handlePrint(admin, s, { reply, body, media }, send)) return;
+  if (reply === 'print_help') return send(text(ig ? IG.printHelp() : P.help));
+  if (await handlePrint(admin, s, { reply, body, media }, send, download)) return;
 
   // Step: name.
   if (s.state === 'ask_name') {
     const name = body.replace(/\s+/g, ' ');
     if (!name || name.length < 2 || name.length > 60 || /\d{4,}/.test(name)) return send(text(L.badName));
     s.data.name = name; s.name = s.name || name;
+    if (ig) {
+      // Instagram never shares a phone number: ask for one the team can call.
+      s.state = 'ask_mobile';
+      await saveSession(admin, s);
+      return send(text(IG.askMobile));
+    }
     s.state = 'docs';
     await saveSession(admin, s);
     const svc = await getService(admin, s.data.service_id);
     return send(docsButtons(lang, L.askDocs(svc ? docList(svc, lang) : '')));
+  }
+
+  // Step (Instagram): mobile number.
+  if (s.state === 'ask_mobile') {
+    const digits = body.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
+    if (!/^[6-9]\d{9}$/.test(digits)) return send(text(IG.badMobile));
+    s.data.mobile = digits;
+    s.state = 'docs';
+    await saveSession(admin, s);
+    const svc = await getService(admin, s.data.service_id);
+    return send(docsButtons(lang, IG.askDocs(svc ? docList(svc, lang) : '')));
   }
 
   // Step: documents.
@@ -365,8 +529,8 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
       const files = s.data.files || [];
       if (files.length >= MAX_FILES) return send(docsButtons(lang, L.tooMany));
       try {
-        const saved = await saveFile(admin, wa, media);
-        if (saved.tooBig) return send(docsButtons(lang, L.tooBig));
+        const saved = await saveFile(admin, wa, media, download);
+        if (saved.tooBig) return send(docsButtons(lang, ig ? IG.tooBig : L.tooBig));
         files.push(saved);
         s.data.files = files;
         await saveSession(admin, s);
@@ -377,26 +541,33 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
       }
     }
     if (reply === 'done' || /^(done|పూర్తయింది|ok)$/i.test(body)) {
-      if (!(s.data.files || []).length) return send(docsButtons(lang, L.needFile));
+      if (!(s.data.files || []).length) return send(docsButtons(lang, ig ? IG.needFile : L.needFile));
       try {
         const { app, pay, svc, link } = await placeOrder(admin, s);
         s.state = 'menu'; s.data = { last_order: app.id };
         await saveSession(admin, s);
         const amt = rupees(pay.total);
-        if (link?.short_url) return send(linkButton(L.placed(app.reference, field(svc, 'name', lang), amt), L.pay(amt), link.short_url));
-        return send(text(L.placedNoPay(app.reference)));
+        if (link?.short_url) await send(linkButton(L.placed(app.reference, field(svc, 'name', lang), amt), L.pay(amt), link.short_url));
+        else await send(text(ig ? IG.placedNoPay(app.reference) : L.placedNoPay(app.reference)));
+        // Instagram: offer WhatsApp updates, unless already linked.
+        if (ig) {
+          try {
+            if (!(await igLinkedPhone(admin, wa))) await send(await linkOffer(admin, wa));
+          } catch (e) { console.error('[ig-link] offer', e?.message); }
+        }
+        return;
       } catch (e) {
         console.error('[wa-order]', e);
         return send(buttons(L.orderFail, [{ id: 'done', title: L.done }, { id: 'team', title: L.team }]));
       }
     }
-    return send(docsButtons(lang, L.notFile));
+    return send(docsButtons(lang, ig ? IG.notFile : L.notFile));
   }
 
   // Anything else: remember it (for the team) and show the menu.
   if (body) { s.data.last_text = body.slice(0, 500); await saveSession(admin, s); }
-  if (s.state === 'start') { s.state = 'menu'; await saveSession(admin, s); return send(mainMenu(lang)); }
-  return send(listMenu(L.unknown, L.menuBtn, mainMenu(lang).interactive.action.sections[0].rows, L.cats));
+  if (s.state === 'start') { s.state = 'menu'; await saveSession(admin, s); return send(mainMenu(lang, ig)); }
+  return send(menuWith(ig ? IG.unknown : L.unknown, lang, ig));
 }
 
 // ---------- printing on WhatsApp ----------
@@ -459,24 +630,24 @@ async function askShop(s, send) {
   });
   s.state = 'print_shop';
   s.data.print.shops = Object.fromEntries(shops.slice(0, 9).map((sh) => [sh.slug, sh.name]));
-  return { state: s, msg: listMenu(P.shop('Tap *Shops* and pick one.'), 'Shops', [...rows, { id: 'cancel', title: 'Cancel' }], 'Print shops') };
+  return { state: s, msg: listMenu(P.shop(isIg(s.phone) ? 'Pick a shop below.' : 'Tap *Shops* and pick one.'), 'Shops', [...rows, { id: 'cancel', title: 'Cancel' }], 'Print shops') };
 }
 
 /** True when the message belonged to a print order (and was answered). */
-async function handlePrint(admin, s, { reply, body, media }, send) {
+async function handlePrint(admin, s, { reply, body, media }, send, download = downloadMedia) {
   const save = () => saveSession(admin, s);
   const out = async (m) => { await send(m); return true; };
   // A file outside a service order starts a print order (even in the middle of another print order).
   if (media && s.state !== 'docs') {
     const mime = String(media.mime_type || '').split(';')[0];
-    if (!PRINT_TYPES[mime]) return out(text(P.badType));
+    if (!PRINT_TYPES[mime]) return out(text(isIg(s.phone) ? IG.badType() : P.badType));
     if (Number(media.file_size) > PRINT_MAX_BYTES) return out(text(P.tooBig));
     const name = media.filename ? safeName(media.filename) : `photo.${PRINT_TYPES[mime]}`;
     s.data = { print: { media_id: media.id, mime, filename: name, image: mime.startsWith('image/') } };
     // A PDF that needs a password: ask for it now, before any other question.
     if (mime === 'application/pdf') {
       try {
-        const { buffer } = await downloadMedia(media.id);
+        const { buffer } = await download(media.id);
         if (await needsPassword(buffer)) {
           s.state = 'print_password'; s.data.print.tries = 0; await save();
           return out(buttons(P.askPassword(name), [{ id: 'cancel', title: 'Cancel' }]));
@@ -494,7 +665,7 @@ async function handlePrint(admin, s, { reply, body, media }, send) {
     if (!body) return out(buttons(P.askPassword(pr.filename), [{ id: 'cancel', title: 'Cancel' }]));
     let r;
     try {
-      const { buffer } = await downloadMedia(pr.media_id);
+      const { buffer } = await download(pr.media_id);
       r = await unlockPdf(buffer, body);   // the password lives only in this call
     } catch (e) { console.error('[wa-print] unlock', e?.message); r = { ok: false, error: 'download' }; }
     if (r.ok) {
@@ -572,7 +743,7 @@ async function handlePrint(admin, s, { reply, body, media }, send) {
     try {
       let blobUrl = pr.blob_url || null;   // already uploaded (a PDF the customer unlocked with its password)
       if (!blobUrl) {
-        const { buffer, mime } = await downloadMedia(pr.media_id);
+        const { buffer, mime } = await download(pr.media_id);
         if (buffer.length > PRINT_MAX_BYTES) { s.state = 'menu'; s.data = {}; await save(); return out(text(P.tooBig)); }
         blobUrl = await uploadPrintFile(buffer, pr.filename, PRINT_TYPES[mime] ? mime : pr.mime);
       }
@@ -612,7 +783,7 @@ export async function sendStatusUpdate(app, send = sendMessage) {
   return { sent: 1 };
 }
 
-export const _test = { S, phone10, docList, mainMenu, MENU_WORDS, myOrders };
+export const _test = { S, IG, phone10, docList, mainMenu, MENU_WORDS, myOrders, linkFromWhatsApp, linkOffer };
 
 /** A print order update (paid, printed, rider…) for a WhatsApp customer. Inside WhatsApp's 24-hour
  *  window a normal message is free; outside it Meta only allows an approved template, so we fall
@@ -633,3 +804,38 @@ export async function printUpdateOnWhatsApp(phone, { title, body }, send = sendM
     }
   }
 }
+
+// ---------- updates for Instagram customers ----------
+// Instagram lets us message a customer only within 24 hours of their last message. So we try Instagram
+// first; if Meta refuses, the update goes to the WhatsApp number the customer linked (if any).
+
+/** Any order update to an Instagram customer ("ig:<id>"): Instagram first, then their linked WhatsApp. */
+export async function updateInstagramCustomer(admin, key, msg, { viaWhatsApp } = {}) {
+  try {
+    await sendInstagram(key, msg);
+    return { sent: 1, via: 'instagram' };
+  } catch (e) {
+    console.warn('[ig-update] instagram', e?.status || '', e?.message);
+    const phone = await igLinkedPhone(admin, key).catch(() => null);
+    if (!phone || !viaWhatsApp) return { sent: 0, reason: phone ? 'instagram-failed' : 'not-linked' };
+    try { return { ...(await viaWhatsApp(phone)), via: 'whatsapp' }; } catch (e2) {
+      console.error('[ig-update] whatsapp', e2?.message);
+      return { sent: 0, reason: 'whatsapp-failed' };
+    }
+  }
+}
+
+/** A print order update (paid, printed…) for a print placed on Instagram. */
+export const printUpdateOnInstagram = (admin, key, { title, body }) => updateInstagramCustomer(admin, key,
+  buttons(`*${title}*\n${body}`, [{ id: 'menu', title: S.en.menuBtn }]),
+  { viaWhatsApp: (phone) => printUpdateOnWhatsApp(phone, { title, body }) });
+
+/** A document order's new status, for an order placed on Instagram. */
+export const statusUpdateOnInstagram = (admin, app) => updateInstagramCustomer(admin, igKey(app.form_data?.instagram),
+  buttons(`Hello ${app.customer_name || 'there'}, your DocuFast order ${app.reference} for ${app.service_name} is now: *${S.en.status[app.status] || app.status}*.`, [{ id: 'orders', title: S.en.myOrders }, { id: 'menu', title: S.en.menuBtn }]),
+  { viaWhatsApp: (phone) => sendStatusUpdate({ ...app, form_data: { ...app.form_data, whatsapp: phone, language: 'en' } }) });
+
+/** "Payment received" for a document order placed on Instagram. */
+export const paymentOnInstagram = (admin, app, total) => updateInstagramCustomer(admin, igKey(app.form_data?.instagram),
+  text(`✅ Payment of ₹${total} received (${app.reference}). Your ${app.service_name} order is now with our team for review. We will update you at every step.`),
+  { viaWhatsApp: (phone) => sendMessage(phone, text(`✅ Payment of ₹${total} received (${app.reference}). Your ${app.service_name} order is now with our team for review. We will update you at every step.`)).then(() => ({ sent: 1 })) });

@@ -71,7 +71,7 @@ export async function listPrintsForPhone(admin, phone, fetchImpl) {
 /** Price per page for the shop list (paise -> "₹2"). */
 export const perPage = (paise) => `₹${(Number(paise || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
-/** Admin: every print order placed on WhatsApp, newest first, with the customer's number. */
+/** Admin: every print order placed on WhatsApp or Instagram, newest first, with the customer's number. */
 export async function listWhatsAppPrints(admin, fetchImpl) {
   const { data: refs, error } = await admin.from('wa_print_refs').select('ref, phone');
   if (error) throw error;
@@ -80,5 +80,10 @@ export async function listWhatsAppPrints(admin, fetchImpl) {
   const { data: names } = await admin.from('wa_sessions').select('phone, name').in('phone', [...new Set(refs.map((r) => r.phone))]);
   const nameOf = Object.fromEntries((names || []).map((n) => [n.phone, n.name]));
   const { orders } = await call({ action: 'list', refs: refs.map((r) => r.ref) }, fetchImpl);
-  return (orders || []).map(({ ref, ...o }) => ({ ...o, phone: phoneOf[ref] || null, name: nameOf[phoneOf[ref]] || null }));
+  // Instagram customers are kept as "ig:<id>": no phone number to show.
+  return (orders || []).map(({ ref, ...o }) => {
+    const key = phoneOf[ref] || null;
+    const ig = String(key || '').startsWith('ig:');
+    return { ...o, phone: ig ? null : key, channel: ig ? 'instagram' : 'whatsapp', name: nameOf[key] || null };
+  });
 }

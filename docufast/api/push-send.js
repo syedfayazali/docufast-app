@@ -5,7 +5,8 @@
 import { adminClient, requireUser, handler, readJson, send, HttpError } from './_lib/core.js';
 import { pushToUser, statusPush, updatePush } from './_lib/push.js';
 import { waConfigured } from './_lib/whatsapp.js';
-import { sendStatusUpdate } from './_lib/wa-bot.js';
+import { sendStatusUpdate, statusUpdateOnInstagram } from './_lib/wa-bot.js';
+import { igConfigured } from './_lib/instagram.js';
 
 export default handler(['POST'], async (req, res) => {
   const admin = adminClient();
@@ -23,6 +24,10 @@ export default handler(['POST'], async (req, res) => {
     // Orders placed on WhatsApp get the update on WhatsApp (approved template; best effort).
     if (app.source === 'whatsapp' && waConfigured()) {
       try { await sendStatusUpdate(app); } catch (e) { console.error('[wa-status]', e?.message || e); }
+    }
+    // Orders placed on Instagram: Instagram if Meta still allows it, else the WhatsApp they linked.
+    if (app.source === 'instagram' && app.form_data?.instagram && igConfigured()) {
+      try { await statusUpdateOnInstagram(admin, app); } catch (e) { console.error('[ig-status]', e?.message || e); }
     }
     if (!app.created_by_id) return send(res, 200, { sent: 0, reason: 'no-app-account' });
     return send(res, 200, await pushToUser(admin, app.created_by_id, statusPush(app)));

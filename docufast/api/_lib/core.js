@@ -230,6 +230,13 @@ async function markPaid({ admin, pay, orderId, rzpPaymentId }) {
   if (updated && pay.application_id) {
     try {
       const { data: app } = await admin.from('applications').select('source, reference, service_name, form_data').eq('id', pay.application_id).maybeSingle();
+      if (app?.source === 'instagram' && app.form_data?.instagram) {
+        const { igConfigured } = await import('./instagram.js');
+        if (igConfigured()) {
+          const { paymentOnInstagram } = await import('./wa-bot.js');
+          await paymentOnInstagram(admin, app, pay.total);
+        }
+      }
       if (app?.source === 'whatsapp' && app.form_data?.whatsapp) {
         const { sendMessage, text, waConfigured } = await import('./whatsapp.js');
         if (waConfigured()) {

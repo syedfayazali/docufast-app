@@ -10,8 +10,8 @@ import { backend } from "@/api/backend";
 import { when } from "@/lib/orders";
 import { PRINT_BASE } from "@/lib/printShops";
 
-// Everything customers ordered through the DocuFast WhatsApp bot, in one list:
-//  - service orders (applications with source = 'whatsapp', same as Admin › Orders)
+// Everything customers ordered through the DocuFast WhatsApp and Instagram bots, in one list:
+//  - service orders (applications with source = 'whatsapp' or 'instagram', same as Admin › Orders)
 //  - print orders (they live in the print system; the server fetches them for admins: GET /api/whatsapp?admin=prints)
 const PRINT_STATUS = {
   pending_payment: ["Not paid", "bg-amber-50 text-amber-700"],
@@ -50,7 +50,7 @@ export default function AdminWhatsAppOrders() {
 
   const loadServices = async () => {
     const [a, p] = await Promise.all([backend.entities.Application.list("-created_date", 300), backend.entities.Payment.list("-created_date", 300)]);
-    setApps(a.filter((x) => x.source === "whatsapp"));
+    setApps(a.filter((x) => x.source === "whatsapp" || x.source === "instagram"));
     setPays(Object.fromEntries(p.map((x) => [x.application_id, x])));
   };
   const loadPrints = async () => {
@@ -107,8 +107,8 @@ export default function AdminWhatsAppOrders() {
 
   return (
     <AdminLayout
-      title="WhatsApp orders"
-      action={<button type="button" onClick={() => { setLoading(true); loadAll().finally(() => setLoading(false)); }} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-white px-3 text-xs font-semibold text-navy"><RefreshCw className="h-4 w-4" /> Refresh</button>}
+      title="WhatsApp & Instagram orders"
+      action={<div className="flex gap-2"><InstagramMenuButton /><button type="button" onClick={() => { setLoading(true); loadAll().finally(() => setLoading(false)); }} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-white px-3 text-xs font-semibold text-navy"><RefreshCw className="h-4 w-4" /> Refresh</button></div>}
     >
       <div className="mb-3 grid grid-cols-3 gap-2">
         <Stat label="Paid today" value={todayCount} />
@@ -132,7 +132,7 @@ export default function AdminWhatsAppOrders() {
         {loading ? (
           <InlineLoader />
         ) : list.length === 0 ? (
-          <EmptyState icon={MessageCircle} title="No WhatsApp orders here" description="Service orders and print orders customers place on the DocuFast WhatsApp number show up here." />
+          <EmptyState icon={MessageCircle} title="No WhatsApp or Instagram orders here" description="Service orders and print orders customers place on the DocuFast WhatsApp number or in Instagram DMs show up here." />
         ) : (
           list.map((r) => (r.kind === "service" ? <ServiceCard key={"s" + r.id} a={r.a} p={r.p} /> : <PrintCard key={"p" + r.id} o={r.o} st={r.st} />))
         )}
@@ -147,7 +147,22 @@ function Kind({ print }) {
     : <span className="inline-flex items-center gap-1 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700"><FileText className="h-3 w-3" /> SERVICE</span>;
 }
 
-function ChatButton({ phone }) {
+const INSTAGRAM_INBOX = "https://www.instagram.com/direct/inbox/";
+
+function Channel({ instagram }) {
+  return instagram
+    ? <span className="rounded bg-pink-50 px-1.5 py-0.5 text-[10px] font-bold text-pink-700">INSTAGRAM</span>
+    : null;
+}
+
+function ChatButton({ phone, instagram }) {
+  if (instagram) {
+    return (
+      <a href={INSTAGRAM_INBOX} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1.5 rounded-full bg-pink-50 px-3 py-1.5 text-xs font-semibold text-pink-700">
+        <MessageCircle className="h-3.5 w-3.5" /> Reply on Instagram
+      </a>
+    );
+  }
   if (!phone) return null;
   return (
     <a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
@@ -157,11 +172,12 @@ function ChatButton({ phone }) {
 }
 
 function ServiceCard({ a, p }) {
-  const phone = a.form_data?.whatsapp || wa(a.customer_mobile);
+  const instagram = a.source === "instagram";
+  const phone = (!instagram && a.form_data?.whatsapp) || wa(a.customer_mobile);
   return (
     <div className="rounded-2xl border border-border bg-white p-4 shadow-card">
       <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 font-mono text-xs font-semibold text-navy">{a.reference} <Kind /></span>
+        <span className="flex items-center gap-2 font-mono text-xs font-semibold text-navy">{a.reference} <Kind /><Channel instagram={instagram} /></span>
         <StatusBadge status={a.status} />
       </div>
       <h3 className="mt-1.5 font-heading text-sm font-semibold text-foreground">{a.service_name}</h3>
@@ -170,7 +186,7 @@ function ServiceCard({ a, p }) {
         {p?.status === "Paid" ? <span className="font-semibold text-emerald-700">Paid {rupees(p.total)}</span> : <span className="font-semibold text-amber-700">Payment: {p?.status || "—"}</span>} · {when(a.created_date)}
       </p>
       <div className="mt-2.5 flex flex-wrap gap-2">
-        <ChatButton phone={phone} />
+        <ChatButton phone={phone} instagram={instagram} />
         <Link to={`/admin-orders/${a.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-navy px-3 py-1.5 text-xs font-semibold text-white">Open order</Link>
       </div>
     </div>
@@ -182,7 +198,7 @@ function PrintCard({ o, st }) {
   return (
     <div className="rounded-2xl border border-border bg-white p-4 shadow-card">
       <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 font-mono text-xs font-semibold text-navy">{o.code} <Kind print />{o.isTest && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">TEST</span>}</span>
+        <span className="flex items-center gap-2 font-mono text-xs font-semibold text-navy">{o.code} <Kind print /><Channel instagram={o.channel === "instagram"} />{o.isTest && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">TEST</span>}</span>
         <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${tone}`}>{label}</span>
       </div>
       <h3 className="mt-1.5 truncate font-heading text-sm font-semibold text-foreground">{o.filename || "Document"}</h3>
@@ -192,12 +208,31 @@ function PrintCard({ o, st }) {
       <p className="mt-0.5 text-xs text-muted-foreground">{o.name || "Customer"} · {phoneText(o.phone)} · {o.shop || "—"}</p>
       <p className="mt-1 text-[11px] text-muted-foreground">Ordered {when(o.createdAt)}{o.printedAt ? ` · Printed ${when(o.printedAt)}` : ""}</p>
       <div className="mt-2.5 flex flex-wrap gap-2">
-        <ChatButton phone={o.phone} />
+        <ChatButton phone={o.phone} instagram={o.channel === "instagram"} />
         <a href={`${PRINT_BASE}/status.html?code=${encodeURIComponent(o.code)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-navy">
           <ExternalLink className="h-3.5 w-3.5" /> Order status
         </a>
       </div>
     </div>
+  );
+}
+
+// Sets the Instagram chat's 4 starter questions and fixed menu (once, after Instagram is set up).
+function InstagramMenuButton() {
+  const [state, setState] = useState("");
+  const run = async () => {
+    setState("…");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const r = await fetch("/api/instagram?admin=profile", { method: "POST", headers: { Authorization: `Bearer ${data?.session?.access_token || ""}` } });
+      const j = await r.json().catch(() => ({}));
+      setState(r.ok ? "Menu set ✓" : j.error || "Could not set it");
+    } catch { setState("Could not set it"); }
+  };
+  return (
+    <button type="button" onClick={run} title="Set the Instagram chat's starter questions and menu" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-white px-3 text-xs font-semibold text-pink-700">
+      {state || "Set Instagram menu"}
+    </button>
   );
 }
 

@@ -111,6 +111,12 @@ export default function AdminOrderDetail() {
         <Sec title="Application">
           <Row k="Service" v={app.service_name} />
           <Row k="Category" v={app.category} />
+          {app.source === "instagram" && (
+            <div className="flex items-center justify-between py-1 text-sm print:hidden">
+              <span className="text-slate-500">Placed on</span>
+              <a href="https://www.instagram.com/direct/inbox/" target="_blank" rel="noopener noreferrer" className="font-semibold text-pink-700">Instagram · open inbox</a>
+            </div>
+          )}
           {app.source === "whatsapp" && (
             <div className="flex items-center justify-between py-1 text-sm print:hidden">
               <span className="text-slate-500">Placed on</span>

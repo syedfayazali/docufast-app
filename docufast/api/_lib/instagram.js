@@ -1,0 +1,251 @@
+// Instagram DMs (Meta's "Instagram API with Instagram Login") – small helpers.
+// The DocuFast bot itself lives in wa-bot.js and speaks WhatsApp's message format. This file turns those
+// WhatsApp-style messages into Instagram ones (and incoming Instagram messages into WhatsApp-style ones),
+// so one bot answers both. Instagram customers are kept as "ig:<Instagram-scoped id>" wherever WhatsApp
+// keeps a phone number (wa_sessions.phone, wa_print_refs.phone).
+//
+// Settings (Vercel environment variables, added by the owner – never stored in code):
+//   INSTAGRAM_TOKEN         Instagram User access token of the DocuFast India professional account
+//   INSTAGRAM_ACCOUNT_ID    that account's Instagram ID (IG_ID)
+//   INSTAGRAM_APP_SECRET    the Instagram app secret (to check that webhooks really come from Meta)
+//   INSTAGRAM_VERIFY_TOKEN  any long random text you choose; typed again in the Meta webhook setup
+//   INSTAGRAM_API_VERSION   (optional) Graph API version, default v24.0
+//   WHATSAPP_BOT_NUMBER     (optional) the WhatsApp bot number for "Get updates on WhatsApp", e.g. 918374026022.
+//                           When missing, it is read once from WhatsApp (WHATSAPP_PHONE_NUMBER_ID).
+import crypto from 'node:crypto';
+import { verifyMetaSignature } from './whatsapp.js';
+
+const GRAPH = () => `https://graph.instagram.com/${process.env.INSTAGRAM_API_VERSION || 'v24.0'}`;
+export const IG_PREFIX = 'ig:';
+export const isIg = (key) => String(key || '').startsWith(IG_PREFIX);
+export const igKey = (igsid) => `${IG_PREFIX}${igsid}`;
+export const igId = (key) => String(key || '').slice(IG_PREFIX.length);
+
+export const igConfigured = () =>
+  Boolean(process.env.INSTAGRAM_TOKEN && process.env.INSTAGRAM_ACCOUNT_ID && process.env.INSTAGRAM_APP_SECRET);
+
+/** True only if the webhook body was signed by Meta with our Instagram app secret. */
+export const verifyIgSignature = (rawBody, header) =>
+  verifyMetaSignature(rawBody, header, String(process.env.INSTAGRAM_APP_SECRET || '').trim());
+
+async function graph(path, init = {}, fetchImpl = fetch) {
+  const r = await fetchImpl(`${GRAPH()}${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${process.env.INSTAGRAM_TOKEN}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+  });
+  const text = await r.text();
+  let body = {};
+  try { body = text ? JSON.parse(text) : {}; } catch { body = { raw: text }; }
+  if (!r.ok) {
+    const e = body?.error || {};
+    // 2534037: Meta's own "Business AI" has the conversation; switch it off for Instagram in Meta Business Suite.
+    const hint = e.error_subcode === 2534037 ? ' (Meta Business AI is handling this chat; turn it off for Instagram)' : '';
+    const err = new Error((e.message || `Instagram API error ${r.status}`) + hint);
+    err.status = r.status; err.body = body; err.code = e.code; err.subcode = e.error_subcode;
+    throw err;
+  }
+  return body;
+}
+
+// ---------- WhatsApp-style message -> Instagram message(s) ----------
+const MAX_TEXT = 1000;            // Instagram text limit is 1000 bytes
+const MAX_QR = 13, QR_TITLE = 20; // quick replies
+const bytes = (s) => Buffer.byteLength(s, 'utf8');
+
+/** WhatsApp formatting (*bold*, _italic_) means nothing on Instagram: drop the marks, keep the words. */
+export const plain = (s) => String(s ?? '')
+  .replace(/\*([^*\n]+)\*/g, '$1')
+  .replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s).,!?:])/gm, '$1$2');
+
+/** Splits text into Instagram-sized pieces, at line breaks where possible. */
+export function splitText(s, max = MAX_TEXT) {
+  const out = [];
+  let cur = '';
+  const push = () => { if (cur.trim()) out.push(cur.trim()); cur = ''; };
+  for (const line of String(s).split('\n')) {
+    const next = cur ? `${cur}\n${line}` : line;
+    if (bytes(next) <= max) { cur = next; continue; }
+    push();
+    if (bytes(line) <= max) { cur = line; continue; }
+    // One very long line: cut it by characters.
+    let piece = '';
+    for (const ch of line) {
+      if (bytes(piece + ch) > max) { out.push(piece); piece = ''; }
+      piece += ch;
+    }
+    cur = piece;
+  }
+  push();
+  return out.length ? out : [''];
+}
+
+const shortTitle = (t) => {
+  const s = plain(t).trim();
+  if (s.length <= QR_TITLE) return s;
+  const cut = s.slice(0, QR_TITLE - 1);
+  return `${cut.slice(0, cut.lastIndexOf(' ') > 8 ? cut.lastIndexOf(' ') : cut.length).trim()}…`;
+};
+const quickReplies = (opts) => opts.slice(0, MAX_QR).map((o) => ({ content_type: 'text', title: shortTitle(o.title), payload: String(o.id).slice(0, 1000) }));
+
+/** Text, then quick replies on the last piece. */
+function textWithReplies(body, opts) {
+  const parts = splitText(plain(body));
+  const msgs = parts.map((t) => ({ text: t }));
+  if (opts?.length) msgs[msgs.length - 1].quick_replies = quickReplies(opts);
+  return msgs;
+}
+
+/** Turns one WhatsApp message object (from whatsapp.js text/buttons/listMenu/linkButton) into Instagram messages. */
+export function toInstagram(m) {
+  if (!m || typeof m !== 'object') return [];
+  if (m.type === 'text') return textWithReplies(m.text?.body || '');
+  if (m.type === 'interactive') {
+    const i = m.interactive || {};
+    const body = [i.header?.text, i.body?.text].filter(Boolean).join('\n\n');
+    if (i.type === 'button') {
+      return textWithReplies(body, (i.action?.buttons || []).map((b) => ({ id: b.reply?.id, title: b.reply?.title })));
+    }
+    if (i.type === 'list') {
+      const rows = (i.action?.sections || []).flatMap((s) => s.rows || []);
+      // Quick replies have no room for a description, so the useful ones go in the message.
+      const notes = rows.filter((r) => r.description && r.description !== r.title && !/^(menu|cancel)$/.test(r.id))
+        .map((r) => `• ${plain(r.title)}: ${plain(r.description)}`);
+      return textWithReplies(notes.length ? `${body}\n\n${notes.join('\n')}` : body, rows);
+    }
+    if (i.type === 'cta_url') {
+      const p = i.action?.parameters || {};
+      const label = plain(p.display_text || 'Open');
+      return [
+        ...splitText(plain(body)).map((t) => ({ text: t })),
+        { attachment: { type: 'template', payload: { template_type: 'generic', elements: [{
+          title: label.slice(0, 80), subtitle: 'DocuFast India',
+          buttons: [{ type: 'web_url', url: p.url, title: label.slice(0, 20) }],
+        }] } } },
+      ];
+    }
+  }
+  // WhatsApp templates (status updates) have no Instagram version: the caller falls back to WhatsApp.
+  const err = new Error(`Cannot send a WhatsApp "${m.type}" message on Instagram`);
+  err.unsupported = true;
+  throw err;
+}
+
+/** Sends a WhatsApp-style message to an Instagram customer ("ig:<id>" or the bare id). */
+export async function sendInstagram(to, m, fetchImpl) {
+  const recipient = { id: isIg(to) ? igId(to) : String(to) };
+  let last = null;
+  for (const message of toInstagram(m)) {
+    last = await graph(`/${process.env.INSTAGRAM_ACCOUNT_ID}/messages`, { method: 'POST', body: JSON.stringify({ recipient, message }) }, fetchImpl);
+  }
+  return last;
+}
+
+// ---------- incoming Instagram message -> WhatsApp-style message(s) ----------
+const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+
+/** Downloads a photo/file the customer sent (Instagram gives a short-lived CDN link). Returns { buffer, mime }. */
+export async function downloadIgMedia(url, fetchImpl = fetch) {
+  if (!/^https:\/\//.test(String(url))) throw new Error('Not an Instagram media link');
+  const r = await fetchImpl(url);
+  if (!r.ok) throw new Error(`Could not download the file (${r.status})`);
+  const buffer = Buffer.from(await r.arrayBuffer());
+  let mime = String(r.headers.get('content-type') || '').split(';')[0].trim();
+  if (!mime || mime === 'application/octet-stream' || mime === 'binary/octet-stream') {
+    const ext = (new URL(url).pathname.split('.').pop() || '').toLowerCase();
+    mime = MIME[ext] || (buffer.subarray(0, 4).toString() === '%PDF' ? 'application/pdf' : 'application/octet-stream');
+  }
+  return { buffer, mime };
+}
+
+/**
+ * One Instagram webhook "messaging" event -> zero or more WhatsApp-style messages for handleIncoming().
+ * Taps on quick replies / menu buttons become button replies; photos become images (looked up first,
+ * so the bot knows their real type and size); everything we can't use becomes an "unsupported" message.
+ */
+export async function fromInstagram(ev, fetchImpl) {
+  const from = igKey(ev?.sender?.id);
+  const base = { from, id: ev?.message?.mid || ev?.postback?.mid || `${ev?.sender?.id}-${ev?.timestamp}` };
+  if (ev?.postback?.payload) return [{ ...base, type: 'interactive', interactive: { button_reply: { id: ev.postback.payload } } }];
+  const msg = ev?.message;
+  if (!msg || msg.is_echo || msg.is_deleted) return [];
+  if (msg.quick_reply?.payload) return [{ ...base, type: 'interactive', interactive: { button_reply: { id: msg.quick_reply.payload } } }];
+  const atts = Array.isArray(msg.attachments) ? msg.attachments : msg.attachments ? [msg.attachments] : [];
+  if (!atts.length) return msg.text ? [{ ...base, type: 'text', text: { body: msg.text } }] : [];
+  const out = [];
+  for (const [n, a] of atts.entries()) {
+    const id = `${base.id}#${n}`;
+    const url = a?.payload?.url;
+    if (!url || !['image', 'file'].includes(a.type) || msg.is_unsupported) { out.push({ ...base, id, type: 'unsupported' }); continue; }
+    try {
+      const { buffer, mime } = await downloadIgMedia(url, fetchImpl);
+      const ext = Object.entries(MIME).find(([, v]) => v === mime)?.[0] || 'bin';
+      const media = { id: url, mime_type: mime, file_size: buffer.length, ...(a.type === 'file' ? { filename: `document.${ext}` } : {}) };
+      out.push(mime.startsWith('image/') ? { ...base, id, type: 'image', image: media } : { ...base, id, type: 'document', document: media });
+    } catch (e) {
+      console.error('[instagram] media', e?.message);
+      out.push({ ...base, id, type: 'unsupported' });
+    }
+  }
+  if (msg.text) out.unshift({ ...base, type: 'text', text: { body: msg.text } });
+  return out;
+}
+
+/** The customer's Instagram name or username, for the team (best effort). */
+export async function igProfileName(key, fetchImpl) {
+  try {
+    const p = await graph(`/${encodeURIComponent(igId(key))}?fields=name,username`, {}, fetchImpl);
+    return p.name || (p.username ? `@${p.username}` : '');
+  } catch { return ''; }
+}
+
+// ---------- the chat's starter questions and menu (set once by the owner from the admin) ----------
+export function setInstagramProfile(fetchImpl) {
+  return graph(`/${process.env.INSTAGRAM_ACCOUNT_ID}/messenger_profile`, {
+    method: 'POST',
+    body: JSON.stringify({
+      platform: 'instagram',
+      ice_breakers: [{ call_to_actions: [
+        { question: 'Show me your services and prices', payload: 'menu' },
+        { question: 'I want to print a photo', payload: 'print_help' },
+        { question: 'Where is my order?', payload: 'orders' },
+        { question: 'I want to talk to your team', payload: 'team' },
+      ] }],
+      persistent_menu: [{ locale: 'default', call_to_actions: [
+        { type: 'postback', title: 'Menu', payload: 'menu' },
+        { type: 'postback', title: 'My orders', payload: 'orders' },
+        { type: 'postback', title: 'Print a photo', payload: 'print_help' },
+        { type: 'postback', title: 'Talk to our team', payload: 'team' },
+        { type: 'web_url', title: 'Open the DocuFast app', url: 'https://app.docufastindia.com' },
+      ] }],
+    }),
+  }, fetchImpl);
+}
+
+// ---------- linking an Instagram customer to their WhatsApp number ----------
+/** A fresh 6-digit code for "LINK 123456", valid 2 days. */
+export const newLinkCode = () => String(crypto.randomInt(100000, 1000000));
+export const LINK_TTL_MS = 2 * 24 * 3600 * 1000;
+export const LINK_WORDS = /^\s*link\s*[-:#]?\s*(\d{6})\s*$/i;
+
+let botNumber = null;
+/** The WhatsApp bot number (digits with country code), for the wa.me link. */
+export async function whatsappBotNumber(fetchImpl = fetch) {
+  const set = String(process.env.WHATSAPP_BOT_NUMBER || '').replace(/\D/g, '');
+  if (set) return set;
+  if (botNumber) return botNumber;
+  if (!process.env.WHATSAPP_TOKEN || !process.env.WHATSAPP_PHONE_NUMBER_ID) return null;
+  try {
+    const r = await fetchImpl(`https://graph.facebook.com/v21.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}?fields=display_phone_number`,
+      { headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}` } });
+    const j = await r.json().catch(() => ({}));
+    botNumber = String(j.display_phone_number || '').replace(/\D/g, '') || null;
+  } catch { botNumber = null; }
+  return botNumber;
+}
+
+/** The WhatsApp number an Instagram customer linked (digits), or null. */
+export async function igLinkedPhone(admin, key) {
+  const { data } = await admin.from('ig_links').select('phone').eq('ig', igId(key)).maybeSingle();
+  return data?.phone || null;
+}

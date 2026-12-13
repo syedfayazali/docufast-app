@@ -16,7 +16,7 @@ const tabs = [
   { to: "/admin-appointments", label: "Bookings", icon: Calendar },
 ];
 export const MORE = [
-  { to: "/admin-whatsapp", label: "WhatsApp orders", note: "Service and print orders from the WhatsApp bot", icon: MessageCircle, tile: "bg-emerald-50 text-emerald-700" },
+  { to: "/admin-whatsapp", label: "WhatsApp & Instagram", note: "Service and print orders from the WhatsApp and Instagram bots", icon: MessageCircle, tile: "bg-emerald-50 text-emerald-700" },
   { to: "/admin-payments", label: "Payments", note: "Verify UPI payments, refunds", icon: CreditCard, tile: "bg-emerald-50 text-emerald-700" },
   { to: "/admin-banners", label: "Banners", note: "Home screen promotions", icon: ImageIcon, tile: "bg-rose-50 text-rose-700" },
   { to: "/service-editor", label: "Services", note: "Prices, documents, categories", icon: Settings, tile: "bg-sky-50 text-sky-700" },

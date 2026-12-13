@@ -6,7 +6,8 @@
 import crypto from 'node:crypto';
 import { adminClient, handler, readJson, send, HttpError } from './_lib/core.js';
 import { pushToUser } from './_lib/push.js';
-import { printUpdateOnWhatsApp } from './_lib/wa-bot.js';
+import { printUpdateOnWhatsApp, printUpdateOnInstagram } from './_lib/wa-bot.js';
+import { isIg } from './_lib/instagram.js';
 
 const TEAM = process.env.VERCEL_TEAM_SLUG || 'fayazs-projects-3047564a';
 const ISSUER = `https://oidc.vercel.com/${TEAM}`;
@@ -61,6 +62,8 @@ export default handler(['POST'], async (req, res) => {
     // A print order placed on WhatsApp: tell the customer in that chat.
     const { data: wa } = await admin.from('wa_print_refs').select('phone').eq('ref', ref).maybeSingle();
     if (!wa) return send(res, 200, { sent: 0, reason: 'unknown-ref' });
+    // A print order placed on Instagram ("ig:<id>"): tell the customer there, or on the WhatsApp they linked.
+    if (isIg(wa.phone)) return send(res, 200, await printUpdateOnInstagram(admin, wa.phone, { title: clean(b.title, 80), body: clean(b.body, 400) }));
     return send(res, 200, await printUpdateOnWhatsApp(wa.phone, { title: clean(b.title, 80), body: clean(b.body, 400) }));
   }
   if (b.waOnly) return send(res, 200, { sent: 0, reason: 'app-user' });   // the app already shows this
