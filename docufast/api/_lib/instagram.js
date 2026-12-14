@@ -112,7 +112,28 @@ const shortTitle = (t) => {
   const cut = s.slice(0, QR_TITLE - 1);
   return `${cut.slice(0, cut.lastIndexOf(' ') > 8 ? cut.lastIndexOf(' ') : cut.length).trim()}…`;
 };
-const quickReplies = (opts) => opts.slice(0, MAX_QR).map((o) => ({ content_type: 'text', title: shortTitle(o.title), payload: String(o.id).slice(0, 1000) }));
+/**
+ * Button labels for one set of choices, each different from the others.
+ * Long names drop a shared lead-in ("Passport – New (Normal)" → "New (Normal)") before being cut,
+ * and two labels that would still look the same keep their endings instead ("…New (Tatkal)").
+ */
+export function distinctLabels(titles) {
+  const full = titles.map((t) => plain(String(t ?? '')).trim());
+  const labels = full.map((s) => {
+    if (s.length <= QR_TITLE) return s;
+    const m = /^.+?\s[–—-]\s(.+)$/.exec(s);
+    return shortTitle(m ? m[1] : s);
+  });
+  const seen = (l) => labels.filter((x) => x === l).length > 1;
+  const out = labels.map((l, i) => (seen(l) ? `…${full[i].slice(-(QR_TITLE - 1)).trim()}` : l));
+  // Last resort: number any that still match.
+  return out.map((l, i) => (out.filter((x) => x === l).length > 1 ? `${i + 1}. ${l}`.slice(0, QR_TITLE) : l));
+}
+const quickReplies = (opts) => {
+  const list = opts.slice(0, MAX_QR);
+  const labels = distinctLabels(list.map((o) => o.title));
+  return list.map((o, i) => ({ content_type: 'text', title: labels[i], payload: String(o.id).slice(0, 1000) }));
+};
 
 /** Text, then quick replies on the last piece. */
 function textWithReplies(body, opts) {
@@ -133,10 +154,16 @@ export function toInstagram(m) {
       return textWithReplies(body, (i.action?.buttons || []).map((b) => ({ id: b.reply?.id, title: b.reply?.title })));
     }
     if (i.type === 'list') {
-      const rows = (i.action?.sections || []).flatMap((s) => s.rows || []);
+      // WhatsApp cuts row titles at 24 characters and then puts the full name in the description.
+      // Instagram has no description, so use the full name for the button and the line in the message.
+      const rows = (i.action?.sections || []).flatMap((s) => s.rows || []).map((r) => {
+        const t = plain(r.title || ''), d = plain(r.description || '');
+        const cut = t.endsWith('…') && d.startsWith(t.slice(0, -1).trim());
+        return { id: r.id, title: cut ? d : t, description: cut ? '' : d };
+      });
       // Quick replies have no room for a description, so the useful ones go in the message.
-      const notes = rows.filter((r) => r.description && r.description !== r.title && !/^(menu|cancel)$/.test(r.id))
-        .map((r) => `• ${plain(r.title)}: ${plain(r.description)}`);
+      const notes = rows.filter((r) => !/^(menu|cancel)$/.test(r.id) && (r.description ? r.description !== r.title : r.title.length > QR_TITLE))
+        .map((r) => (r.description ? `• ${r.title}: ${r.description}` : `• ${r.title}`));
       return textWithReplies(notes.length ? `${body}\n\n${notes.join('\n')}` : body, rows);
     }
     if (i.type === 'cta_url') {
