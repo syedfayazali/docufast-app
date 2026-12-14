@@ -2,11 +2,12 @@
 // The same assistant as WhatsApp answers here (wa-bot.js); instagram.js translates between the two.
 //   GET  : Meta checks the webhook once during setup (hub.verify_token must equal INSTAGRAM_VERIFY_TOKEN).
 //   POST : incoming DMs, quick-reply taps and menu taps. Only accepted when signed with our Instagram app secret.
-//   POST ?admin=profile : admin only – sets the chat's 4 starter questions and its fixed menu on Instagram.
+//   POST ?admin=profile : admin only – connects the account's DMs to this webhook, then sets the chat's
+//                         4 starter questions and its fixed menu on Instagram.
 // This is the 12th and last function the Vercel Hobby plan allows.
 // Meta expects a quick 200 and resends on anything else, so errors are logged, never thrown back.
 import { adminClient, readRawBody, send, requireUser, HttpError } from './_lib/core.js';
-import { igConfigured, verifyIgSignature, fromInstagram, sendInstagram, downloadIgMedia, igProfileName, igKey, setInstagramProfile } from './_lib/instagram.js';
+import { igConfigured, verifyIgSignature, fromInstagram, sendInstagram, downloadIgMedia, igProfileName, igKey, setInstagramProfile, subscribeInstagramApp } from './_lib/instagram.js';
 import { handleIncoming } from './_lib/wa-bot.js';
 
 export const config = { api: { bodyParser: false } };
@@ -21,7 +22,11 @@ export default async function instagramWebhook(req, res) {
       const { data: prof } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
       if (prof?.role !== 'admin') throw new HttpError(403, 'Not allowed');
       if (!igConfigured()) throw new HttpError(503, 'Instagram is not set up yet');
-      return send(res, 200, await setInstagramProfile());
+      // Each part reports on its own, so one refusal doesn't hide whether the other worked.
+      const out = {};
+      try { out.subscribed = await subscribeInstagramApp(); } catch (e) { out.subscribeError = e.message; }
+      try { out.menu = await setInstagramProfile(); } catch (e) { out.menuError = e.message; }
+      return send(res, out.subscribeError && out.menuError ? 502 : 200, out);
     } catch (e) {
       if (e instanceof HttpError) return send(res, e.status, { error: e.message });
       console.error('[instagram] profile', e?.message);
@@ -42,7 +47,7 @@ export default async function instagramWebhook(req, res) {
   }
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
   if (!igConfigured()) {
-    console.warn('[instagram] not set up', { token: !!process.env.INSTAGRAM_TOKEN, accountId: !!process.env.INSTAGRAM_ACCOUNT_ID, appSecret: !!process.env.INSTAGRAM_APP_SECRET });
+    console.warn('[instagram] not set up', { token: !!process.env.INSTAGRAM_TOKEN, accountId: !!process.env.INSTAGRAM_ACCOUNT_ID, appSecret: !!(process.env.INSTAGRAM_APP_SECRET || process.env.WHATSAPP_APP_SECRET) });
     return send(res, 503, { error: 'Instagram is not set up yet' });
   }
 

@@ -4,32 +4,59 @@
 // so one bot answers both. Instagram customers are kept as "ig:<Instagram-scoped id>" wherever WhatsApp
 // keeps a phone number (wa_sessions.phone, wa_print_refs.phone).
 //
+// Meta now sets up new apps with "API setup with Unified login" (a Facebook-style system-user token used on
+// graph.facebook.com, webhooks signed with the Meta app's own secret). Older apps used "Instagram login"
+// (graph.instagram.com, the Instagram app secret). Both work: the host is found on the first call.
+//
 // Settings (Vercel environment variables, added by the owner – never stored in code):
-//   INSTAGRAM_TOKEN         Instagram User access token of the DocuFast India professional account
+//   INSTAGRAM_TOKEN         access token of the DocuFast India professional account (from the Meta app dashboard)
 //   INSTAGRAM_ACCOUNT_ID    that account's Instagram ID (IG_ID)
-//   INSTAGRAM_APP_SECRET    the Instagram app secret (to check that webhooks really come from Meta)
+//   INSTAGRAM_APP_SECRET    (optional) the secret Meta signs Instagram webhooks with. Unified login: the Meta app
+//                           secret, which is already in WHATSAPP_APP_SECRET when it is the same app (the default).
 //   INSTAGRAM_VERIFY_TOKEN  any long random text you choose; typed again in the Meta webhook setup
+//   INSTAGRAM_API_HOST      (optional) graph.facebook.com or graph.instagram.com; found automatically when missing
 //   INSTAGRAM_API_VERSION   (optional) Graph API version, default v24.0
 //   WHATSAPP_BOT_NUMBER     (optional) the WhatsApp bot number for "Get updates on WhatsApp", e.g. 918374026022.
 //                           When missing, it is read once from WhatsApp (WHATSAPP_PHONE_NUMBER_ID).
 import crypto from 'node:crypto';
 import { verifyMetaSignature } from './whatsapp.js';
 
-const GRAPH = () => `https://graph.instagram.com/${process.env.INSTAGRAM_API_VERSION || 'v24.0'}`;
+const HOSTS = ['graph.facebook.com', 'graph.instagram.com'];
+let foundHost = null;   // the host that accepted our token (per server instance)
+const version = () => process.env.INSTAGRAM_API_VERSION || 'v24.0';
+const appSecret = () => String(process.env.INSTAGRAM_APP_SECRET || process.env.WHATSAPP_APP_SECRET || '').trim();
 export const IG_PREFIX = 'ig:';
 export const isIg = (key) => String(key || '').startsWith(IG_PREFIX);
 export const igKey = (igsid) => `${IG_PREFIX}${igsid}`;
 export const igId = (key) => String(key || '').slice(IG_PREFIX.length);
 
 export const igConfigured = () =>
-  Boolean(process.env.INSTAGRAM_TOKEN && process.env.INSTAGRAM_ACCOUNT_ID && process.env.INSTAGRAM_APP_SECRET);
+  Boolean(process.env.INSTAGRAM_TOKEN && process.env.INSTAGRAM_ACCOUNT_ID && appSecret());
 
 /** True only if the webhook body was signed by Meta with our Instagram app secret. */
-export const verifyIgSignature = (rawBody, header) =>
-  verifyMetaSignature(rawBody, header, String(process.env.INSTAGRAM_APP_SECRET || '').trim());
+export const verifyIgSignature = (rawBody, header) => verifyMetaSignature(rawBody, header, appSecret());
 
+/** One Graph API call with the Instagram token. Tries graph.facebook.com, then graph.instagram.com, if the
+ *  token is refused as invalid (code 190), and remembers the host that worked. */
 async function graph(path, init = {}, fetchImpl = fetch) {
-  const r = await fetchImpl(`${GRAPH()}${path}`, {
+  const set = String(process.env.INSTAGRAM_API_HOST || '').trim();
+  const hosts = set ? [set] : foundHost ? [foundHost] : HOSTS;
+  let err = null;
+  for (const host of hosts) {
+    try {
+      const body = await graphOn(host, path, init, fetchImpl);
+      if (!set) foundHost = host;
+      return body;
+    } catch (e) {
+      err = e;
+      if (e.code !== 190) throw e;   // only a refused token means "wrong host"
+    }
+  }
+  throw err;
+}
+
+async function graphOn(host, path, init, fetchImpl) {
+  const r = await fetchImpl(`https://${host}/${version()}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${process.env.INSTAGRAM_TOKEN}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
   });
@@ -199,7 +226,13 @@ export async function igProfileName(key, fetchImpl) {
   } catch { return ''; }
 }
 
-// ---------- the chat's starter questions and menu (set once by the owner from the admin) ----------
+// ---------- set once by the owner from the admin ----------
+/** Tells Meta to send this account's DMs to our webhook (Unified login needs this per account). */
+export function subscribeInstagramApp(fetchImpl) {
+  return graph(`/${process.env.INSTAGRAM_ACCOUNT_ID}/subscribed_apps?subscribed_fields=messages,messaging_postbacks`, { method: 'POST' }, fetchImpl);
+}
+
+/** The chat's 4 starter questions and its fixed menu. */
 export function setInstagramProfile(fetchImpl) {
   return graph(`/${process.env.INSTAGRAM_ACCOUNT_ID}/messenger_profile`, {
     method: 'POST',

@@ -17,13 +17,20 @@ The DocuFast WhatsApp assistant also answers DMs to the DocuFast India Instagram
 - My orders on either side shows the other side's orders once linked.
 
 ## Going live (in this order)
-1. Run `supabase/migration_019_instagram.sql` in the Supabase SQL editor (Mumbai project).
-2. In Vercel (project docufast-app, Production) add: `INSTAGRAM_TOKEN`, `INSTAGRAM_ACCOUNT_ID`,
-   `INSTAGRAM_APP_SECRET`, `INSTAGRAM_VERIFY_TOKEN`. Optional: `WHATSAPP_BOT_NUMBER` (digits with 91);
-   without it the number is read from WhatsApp.
-3. Deploy, then in the Meta app's Instagram webhook settings use `https://app.docufastindia.com/api/instagram`
-   and the same verify token; subscribe to `messages` and `messaging_postbacks`.
-4. Admin › WhatsApp & Instagram › **Set Instagram menu** once (4 starter questions + fixed chat menu).
-5. Keep Meta's "Business AI" replies off for Instagram, or Meta blocks the bot's replies.
+Meta sets up new apps with "API setup with **Unified login**" (system-user token on graph.facebook.com,
+webhooks signed with the Meta app's own secret). The code also works with the older "Instagram login"
+(graph.instagram.com): it finds the host on the first call.
+1. `supabase/migration_019_instagram.sql` (done 14 Dec 2026).
+2. Meta app DocuFast Assistant › Use cases › Instagram API › API setup with Unified login: give the DocuFast India
+   Instagram account the Instagram Tester role (App roles › Roles), accept it in Instagram, then "Add account" under
+   Generate access tokens.
+3. In Vercel (project docufast-app, Production) add `INSTAGRAM_TOKEN`, `INSTAGRAM_ACCOUNT_ID`, `INSTAGRAM_VERIFY_TOKEN`.
+   `INSTAGRAM_APP_SECRET` is only needed if the webhook is on a different Meta app than WhatsApp.
+   Optional: `WHATSAPP_BOT_NUMBER` (digits with 91); without it the number is read from WhatsApp.
+4. Deploy, then under Configure webhooks use `https://app.docufastindia.com/api/instagram` and the same verify token;
+   subscribe to `messages` and `messaging_postbacks`.
+5. Admin › WhatsApp & Instagram › **Set Instagram menu** once: connects the account's DMs to the webhook
+   (`subscribed_apps`) and sets 4 starter questions + the fixed chat menu.
+6. Keep Meta's "Business AI" replies off for Instagram, or Meta blocks the bot's replies.
 
 `api/instagram.js` is the 12th serverless function, the Vercel Hobby plan's limit.
