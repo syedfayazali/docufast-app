@@ -24,6 +24,7 @@ export default function Privacy() {
           "Saved delivery addresses. If you tap \"Use my location\", your device location (approximate or precise, as you allow) is read once to fill in the address. It is used only for that, and you can refuse the permission and type the address instead.",
           "Appointment bookings: your name, mobile number, chosen date and time, and the service you need help with.",
           "Messages you send us through the contact or support form.",
+          "If you message us on WhatsApp or Instagram: your WhatsApp number or Instagram account ID, the name shown on your profile, the messages, photos and files you send us, and the mobile number you give for an order.",
           "Basic technical data needed to run the site, such as a login session stored in your browser.",
         ]} />
       </Section>
@@ -34,6 +35,7 @@ export default function Privacy() {
           "To prepare, submit and track your application with the concerned government authority.",
           "To verify your payment and keep records of it.",
           "To contact you about your application and answer your requests.",
+          "To reply to your WhatsApp or Instagram messages, take your order in the chat, and send you payment links and order updates there.",
           "To prevent fraud and misuse, and to meet legal and accounting obligations.",
         ]} />
         <p>We use your information with your consent and as needed to provide the service you asked for.</p>
@@ -43,7 +45,7 @@ export default function Privacy() {
         <p>We do not sell your personal information. We share it only:</p>
         <List items={[
           "With the government department or authority that processes your application, to the extent needed for it.",
-          "With service providers who help us run the site, under their own security terms: Supabase (database, login and file storage), Vercel (website hosting), Razorpay (online payment processing), Brevo and our email delivery provider (sign-in, appointment and application update emails), and the push-notification service built into your phone or browser (only if you turn on phone alerts; we store a notification address for your device, which you can remove any time by turning alerts off) and Google (if you choose Sign in with Google).",
+          "With service providers who help us run the site, under their own security terms: Supabase (database, login and file storage), Vercel (website hosting), Razorpay (online payment processing), Meta Platforms (WhatsApp and Instagram, to receive and send your chat messages), Brevo and our email delivery provider (sign-in, appointment and application update emails), and the push-notification service built into your phone or browser (only if you turn on phone alerts; we store a notification address for your device, which you can remove any time by turning alerts off) and Google (if you choose Sign in with Google).",
           "Where required by law, court order or a lawful request from authorities.",
         ]} />
         <p>

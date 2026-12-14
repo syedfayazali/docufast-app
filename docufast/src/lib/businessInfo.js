@@ -32,7 +32,7 @@ export const businessInfo = {
 
   // Refund policy numbers (edit to match what you really do)
   refundWorkingDays: 7, // days to return money to the original payment method
-  lastUpdated: "17 October 2026",
+  lastUpdated: "14 December 2026",
 };
 
 export const isPlaceholder = (v) => typeof v === "string" && v.trim().startsWith("[");
