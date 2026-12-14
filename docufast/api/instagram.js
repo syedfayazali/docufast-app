@@ -26,6 +26,8 @@ export default async function instagramWebhook(req, res) {
       const out = {};
       try { out.subscribed = await subscribeInstagramApp(); } catch (e) { out.subscribeError = e.message; }
       try { out.menu = await setInstagramProfile(); } catch (e) { out.menuError = e.message; }
+      // Which part worked, so a silent bot can be traced. Graph error text only, never the token.
+      console.log('[instagram] profile result', { subscribed: !out.subscribeError, subscribeError: out.subscribeError ? String(out.subscribeError).slice(0, 300) : null, menu: !out.menuError, menuError: out.menuError ? String(out.menuError).slice(0, 300) : null });
       return send(res, out.subscribeError && out.menuError ? 502 : 200, out);
     } catch (e) {
       if (e instanceof HttpError) return send(res, e.status, { error: e.message });
@@ -58,6 +60,17 @@ export default async function instagramWebhook(req, res) {
   }
   let payload = {};
   try { payload = JSON.parse(rawBody || '{}'); } catch { return send(res, 200, { ignored: 'bad json' }); }
+  // One line per webhook call: what arrived and whether it is for our account. Counts only, no message text or ids.
+  const entries = Array.isArray(payload.entry) ? payload.entry : [];
+  const ours = String(process.env.INSTAGRAM_ACCOUNT_ID || '');
+  console.log('[instagram] webhook', {
+    object: payload.object || null,
+    entries: entries.length,
+    forOurAccount: entries.filter((e) => String(e?.id) === ours).length,
+    otherIdLengths: entries.filter((e) => String(e?.id) !== ours).map((e) => String(e?.id || '').length),
+    messaging: entries.reduce((n, e) => n + (Array.isArray(e?.messaging) ? e.messaging.length : 0), 0),
+    changes: entries.reduce((n, e) => n + (Array.isArray(e?.changes) ? e.changes.length : 0), 0),
+  });
   if (payload.object !== 'instagram') return send(res, 200, { ignored: payload.object || 'unknown' });
 
   await handleInstagramPayload(adminClient(), payload);
