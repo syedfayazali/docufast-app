@@ -99,8 +99,10 @@ export async function handleInstagramPayload(admin, payload, deps = {}) {
         let name = '';
         const { data: sess } = await admin.from('wa_sessions').select('name').eq('phone', key).maybeSingle();
         if (!sess?.name) name = await profileName(key);
-        for (const msg of await toMessages(ev)) {
-          await handleIncoming(admin, msg, name, (m) => sendTo(key, m), { download });
+        const msgs = await toMessages(ev);
+        for (const [i, msg] of msgs.entries()) {
+          const more = msgs.slice(i + 1).some((m) => m.type === 'image' || m.type === 'document');
+          await handleIncoming(admin, msg, name, (m) => sendTo(key, m), { download, more });
         }
       } catch (e) {
         console.error('[instagram]', e?.message || e, e?.body ? JSON.stringify(e.body) : '');

@@ -177,7 +177,7 @@ const N = {
   badAddr: 'Please type the full address with a landmark (at least 8 letters).',
   noDoor: (why) => `${why}\n\nYou can pay online and collect at the shop instead.`,
   locWhere: 'Thanks for the location. To print, first send the file you want printed. Tap *Menu* for our services.',
-  counterPlaced: (o, shop, c, auto) => `🧾 *Print order ${o.code}*\n\n📄 ${o.pages} page${o.pages > 1 ? 's' : ''} × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}\n🏪 Collect at: *${shop}*\n💰 Pay at the counter: *${perPage(o.amount)}*\n\n${auto ? 'Your file has gone to the shop\'s printer.' : 'Your file prints when you reach the shop.'} Show the code *${o.code}* at the counter. Your file is deleted after printing.`,
+  counterPlaced: (o, shop, c, auto) => `🧾 *Print order ${o.code}*\n\n📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}`} × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}\n🏪 Collect at: *${shop}*\n💰 Pay at the counter: *${perPage(o.amount)}*\n\n${auto ? 'Your file has gone to the shop\'s printer.' : 'Your file prints when you reach the shop.'} Show the code *${o.code}* at the counter. Your file is deleted after printing.`,
   counterNo: (why) => `${why}\nPlease pay online with the button below.`,
   doorPlaced: (addr, fee) => `\n🚚 Home delivery to: ${addr} (delivery ${fee} included). A DocuFast delivery executive brings it after printing; we message you on the way.`,
 };
@@ -641,7 +641,7 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
 
   // ---------- printing ----------
   if (reply === 'print_help') return send(text(ig ? IG.printHelp() : P.help));
-  if (await handlePrint(admin, s, { reply, body, media, loc }, send, download)) return;
+  if (await handlePrint(admin, s, { reply, body, media, loc, more: !!io.more, wait: io.albumWaitMs }, send, download)) return;
 
   // Booking: name, then (Instagram) mobile.
   if (s.state === 'appt_name' || s.state === 'appt_mobile') return send(await handleAppt(admin, s, null, body));
@@ -841,6 +841,9 @@ async function typedAnswer(admin, body, lang, ig) {
 const P = {
   help: '🖨️ *Print a document*\nSend the *PDF, Word (.docx) file or photo* you want printed, right here in this chat. Max 20 MB.\n\nYou choose copies, colour and a shop, pay online, and collect the prints at the shop.',
   got: (n) => `📄 Got *${n}*.\nHow many copies do you want printed?`,
+  gotMany: (files) => `📄 Got *${files.length} files* (${describeFiles(files)}).\nThey will be printed as *one order* with one payment.\n\nHow many copies of each file?`,
+  added: (n, total) => `➕ Added ${n > 0 ? `${n} more file${n > 1 ? 's' : ''}` : 'that file'}. This order now has *${total} files*; your choices apply to all of them.`,
+  lockedLeftOut: (names) => `🔒 ${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} locked with a password, so ${names.length > 1 ? 'they were' : 'it was'} left out of this order. Send ${names.length > 1 ? 'each one' : 'it'} on its own afterwards and we'll ask for the password.\n\n`,
   copiesOther: 'Type the number of copies (1–100).',
   badCopies: 'Please type a number from 1 to 100.',
   color: 'Black & white or colour?',
@@ -859,10 +862,85 @@ const P = {
   unlocked: '✅ Unlocked. How many copies do you want printed?',
   tooManyTries: 'Sorry, the password didn\'t work 3 times. Please check the password and send the PDF again, or open it on your phone, save it as a new PDF and send that. Or tap *Talk to our team*.',
   paper: (from) => `Which paper?\n\n• *Normal paper*\n• *Glossy photo paper*${from ? ` (from ${from} per page)` : ''}: shiny photo finish`,
-  placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n📄 ${o.pages} page${o.pages > 1 ? 's' : ''} × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.`,
+  placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}`} × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.`,
   pay: (amt) => `Pay ${amt}`,
 };
 const MAX_COPIES = 100;
+const MAX_PRINT_FILES = 10;                 // same limit as the print site's multi-file order
+const ALBUM_WAIT_MS = 4000;                 // how long to wait for the rest of an album
+const JOIN_MS = 10 * 60 * 1000;             // a file within 10 min joins the order still being set up
+const copiesBtns = [{ id: 'pc:1', title: '1 copy' }, { id: 'pc:2', title: '2 copies' }, { id: 'pc:more', title: 'More copies' }];
+
+/** What the files are, in a few words: "3 photos", "2 PDFs and 1 photo". */
+function describeFiles(files) {
+  const n = { photo: 0, PDF: 0, 'Word file': 0 };
+  for (const f of files) n[f.image ? 'photo' : f.mime === 'application/pdf' ? 'PDF' : 'Word file']++;
+  const parts = Object.entries(n).filter(([, c]) => c).map(([k, c]) => `${c} ${k}${c > 1 ? 's' : ''}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
+}
+
+/**
+ * Adds one file to the customer's print order being set up, safely when several files of an album
+ * arrive at the same moment (each in its own webhook call): the session row is only written if nobody
+ * changed it since we read it (compare-and-swap on updated_at), else we read again and retry.
+ */
+async function addPrintFile(admin, s, file) {
+  for (let i = 0; i < 8; i++) {
+    const { data: row } = await admin.from('wa_sessions').select('*').eq('phone', s.phone).maybeSingle();
+    const cur = row || { phone: s.phone, lang: s.lang || 'en', state: 'menu', data: {} };
+    const pr0 = cur.data?.print;
+    const joining = !!(pr0 && Array.isArray(pr0.files) && printFlow(cur.state) && cur.state !== 'print_password' && cur.state !== 'print_retry'
+      && pr0.files.length < MAX_PRINT_FILES && Date.now() - (pr0.files.at(-1)?.at || 0) < JOIN_MS
+      && !pr0.files.some((f) => f.media_id === file.media_id));
+    const data = joining ? { ...cur.data, print: { ...pr0, files: [...pr0.files, file] } } : { welcomed: cur.data?.welcomed, print: { files: [file] } };
+    const state = joining ? cur.state : 'print_collect';
+    const upd = { state, data, updated_at: new Date(Date.now() + i).toISOString(), ...(s.name && !cur.name ? { name: s.name } : {}) };
+    if (!row) {
+      const { error } = await admin.from('wa_sessions').insert({ phone: s.phone, lang: cur.lang, ...upd });
+      if (!error) { Object.assign(s, upd); return; }
+      continue;
+    }
+    const { data: hit, error } = await admin.from('wa_sessions').update(upd).eq('phone', s.phone).eq('updated_at', row.updated_at).select('phone');
+    if (!error && hit?.length) { Object.assign(s, upd); return; }
+    await new Promise((r) => setTimeout(r, 40 + Math.random() * 120));
+  }
+  // Could not get a clean write (very busy): keep this file on its own.
+  s.state = 'print_collect'; s.data = { print: { files: [file] } };
+  await saveSession(admin, s);
+}
+
+/** All files are in: ask the next question (or the PDF password when it's a single locked PDF). */
+async function filesReady(s, save) {
+  const pr = s.data.print;
+  let files = pr.files || [];
+  const locked = files.filter((f) => f.locked);
+  // Keep the single-file fields the rest of the flow uses (first file).
+  const mirror = (f) => Object.assign(pr, { media_id: f.media_id, mime: f.mime, filename: f.filename });
+  if (files.length === 1 && locked.length === 1) {
+    mirror(files[0]); pr.image = false;
+    s.state = 'print_password'; pr.tries = 0; await save();
+    return buttons(P.askPassword(files[0].filename), [{ id: 'cancel', title: 'Cancel' }]);
+  }
+  let note = '';
+  if (locked.length) {
+    files = files.filter((f) => !f.locked);
+    note = P.lockedLeftOut(locked.map((f) => f.filename));
+    if (!files.length) { s.state = 'menu'; s.data = {}; await save(); return buttons(note, [{ id: 'contact', title: 'Talk to us' }, { id: 'menu', title: S.en.menuBtn }]); }
+  }
+  pr.files = files; mirror(files[0]);
+  pr.image = files.every((f) => f.image);
+  if (!pr.image) { /* a PDF/Word file among photos: normal paper only */ if (pr.paper === 'glossy') pr.paper = null; }
+  const before = pr.prompted || 0;
+  pr.prompted = files.length;
+  // Still choosing copies (or just starting): the full question.
+  if (s.state === 'print_collect' || s.state === 'print_copies') {
+    s.state = 'print_copies'; await save();
+    return buttons(note + (files.length > 1 ? P.gotMany(files) : P.got(files[0].filename)), copiesBtns);
+  }
+  // Later steps already answered: just say the order grew; the same choices apply to every file.
+  await save();
+  return text(note + P.added(files.length - before, files.length));
+}
 const printFlow = (st) => typeof st === 'string' && st.startsWith('print_');
 
 async function askShop(s, send) {
@@ -924,8 +1002,17 @@ async function placePrint(admin, s, mode, send, download, save, out) {
   const slug = pr.slug;
   await send(text(P.working));
   try {
+    const many = (pr.files || []).length > 1;
     let blobUrl = pr.blob_url || null;   // already uploaded (a PDF the customer unlocked with its password)
-    if (!blobUrl) {
+    if (many) {
+      // Several files: each goes to the print system once (kept for a "Try again").
+      for (const f of pr.files) {
+        if (f.blob_url) continue;
+        const { buffer, mime } = await download(f.media_id);
+        if (buffer.length > PRINT_MAX_BYTES) { s.state = 'menu'; s.data = {}; await save(); return out(text(`${f.filename}: ${P.tooBig}`)); }
+        f.blob_url = await uploadPrintFile(buffer, f.filename, PRINT_TYPES[mime] ? mime : f.mime);
+      }
+    } else if (!blobUrl) {
       const { buffer, mime } = await download(pr.media_id);
       if (buffer.length > PRINT_MAX_BYTES) { s.state = 'menu'; s.data = {}; await save(); return out(text(P.tooBig)); }
       blobUrl = await uploadPrintFile(buffer, pr.filename, PRINT_TYPES[mime] ? mime : pr.mime);
@@ -933,7 +1020,8 @@ async function placePrint(admin, s, mode, send, download, save, out) {
     }
     const appRef = await printRefFor(admin, s.phone);
     const o = await createPrintOrder({
-      blobUrl, filename: pr.filename, copies: pr.copies, colorMode: pr.colorMode, duplex: !!pr.duplex, shopSlug: slug, appRef,
+      ...(many ? { files: pr.files.map((f) => ({ blobUrl: f.blob_url, filename: f.filename })) } : { blobUrl, filename: pr.filename }),
+      copies: pr.copies, colorMode: pr.colorMode, duplex: !!pr.duplex, shopSlug: slug, appRef,
       paper: pr.paper === 'glossy' ? 'glossy' : undefined,
       ...(mode === 'counter' ? { payMode: 'counter' } : {}),
       ...(mode === 'door' ? { delivery: { name: s.name && s.name.length >= 2 ? s.name.slice(0, 60) : 'WhatsApp customer', phone: phone10(s.phone), address: pr.addr, lat: pr.loc.lat, lng: pr.loc.lng } } : {}),
@@ -960,32 +1048,33 @@ async function placePrint(admin, s, mode, send, download, save, out) {
 }
 
 /** True when the message belonged to a print order (and was answered). */
-async function handlePrint(admin, s, { reply, body, media, loc }, send, download = downloadMedia) {
+async function handlePrint(admin, s, { reply, body, media, loc, more = false, wait }, send, download = downloadMedia) {
   const save = () => saveSession(admin, s);
   const out = async (m) => { await send(m); return true; };
-  // A file outside a service order starts a print order (even in the middle of another print order).
+  // A file outside a service order starts a print order. Files sent together (an album, or several
+  // within a few minutes before the order is placed) join ONE order: the bot answers once, after the last one.
   if (media && s.state !== 'docs') {
     const mime = String(media.mime_type || '').split(';')[0];
     if (!PRINT_TYPES[mime]) return out(text(isIg(s.phone) ? IG.badType() : P.badType));
     if (Number(media.file_size) > PRINT_MAX_BYTES) return out(text(P.tooBig));
     const name = media.filename ? safeName(media.filename) : `photo.${PRINT_TYPES[mime]}`;
-    s.data = { print: { media_id: media.id, mime, filename: name, image: mime.startsWith('image/') } };
-    // A PDF that needs a password: ask for it now, before any other question.
+    let locked = false;
     if (mime === 'application/pdf') {
-      try {
-        const { buffer } = await download(media.id);
-        if (await needsPassword(buffer)) {
-          s.state = 'print_password'; s.data.print.tries = 0; await save();
-          return out(buttons(P.askPassword(name), [{ id: 'cancel', title: 'Cancel' }]));
-        }
-      } catch (e) { console.error('[wa-print] lock check', e?.message); }
+      try { const { buffer } = await download(media.id); locked = await needsPassword(buffer); } catch (e) { console.error('[wa-print] lock check', e?.message); }
     }
-    s.state = 'print_copies';
-    await save();
-    return out(buttons(P.got(name), [{ id: 'pc:1', title: '1 copy' }, { id: 'pc:2', title: '2 copies' }, { id: 'pc:more', title: 'More copies' }]));
+    await addPrintFile(admin, s, { media_id: media.id, mime, filename: name, image: mime.startsWith('image/'), locked, at: Date.now() });
+    if (more) return true;   // more files follow in this same delivery: the last one answers
+    // Other files of an album arrive in separate deliveries a moment apart: wait, then only the newest answers.
+    await new Promise((r) => setTimeout(r, wait ?? ALBUM_WAIT_MS));
+    const fresh = await loadSession(admin, s.phone);
+    if (fresh.data?.print?.files?.at(-1)?.media_id !== media.id) return true;
+    Object.assign(s, { state: fresh.state, data: fresh.data || {}, name: fresh.name || s.name });
+    return out(await filesReady(s, save));
   }
   if (!printFlow(s.state) || !s.data?.print) return false;
   const pr = s.data.print;
+  // The customer wrote while we waited for the rest of their files: go on with what we have.
+  if (s.state === 'print_collect') return out(await filesReady(s, save));
 
   if (s.state === 'print_password') {
     if (!body) return out(buttons(P.askPassword(pr.filename), [{ id: 'cancel', title: 'Cancel' }]));

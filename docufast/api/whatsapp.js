@@ -102,13 +102,16 @@ export default async function whatsappWebhook(req, res) {
       // Only messages sent to OUR number (a Meta app can serve several numbers).
       if (process.env.WHATSAPP_PHONE_NUMBER_ID && v.metadata?.phone_number_id !== process.env.WHATSAPP_PHONE_NUMBER_ID) continue;
       const names = Object.fromEntries((v.contacts || []).map((c) => [c.wa_id, c.profile?.name || '']));
-      for (const msg of v.messages || []) {
+      const list = v.messages || [];
+      for (const [i, msg] of list.entries()) {
         // Meta may deliver the same message twice; handle each message id once.
         const { error: dup } = await admin.from('wa_seen').insert({ message_id: msg.id });
         if (dup) continue;
         markRead(msg.id);
+        // More photos/files from the same customer later in this delivery: answer once, after the last one.
+        const more = list.slice(i + 1).some((m) => m.from === msg.from && (m.type === 'image' || m.type === 'document'));
         try {
-          await handleIncoming(admin, msg, names[msg.from]);
+          await handleIncoming(admin, msg, names[msg.from], undefined, { more });
         } catch (e) {
           console.error('[whatsapp]', e?.message || e, e?.body ? JSON.stringify(e.body) : '');
         }
