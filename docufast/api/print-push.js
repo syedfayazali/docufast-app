@@ -1,4 +1,4 @@
-// POST /api/print-push  { ref, title, body, url, tag }
+// POST /api/print-push  { ref, title, body, url, tag, waBody?, rate?, help? }
 // Called only by the DocuFast print system (print.docufastindia.com) when a customer's print order
 // changes (printed, rider on the way, delivered...). It proves who it is with the sign-in token
 // Vercel gives every function of the "docufast" project (OIDC), so there is no shared secret.
@@ -63,8 +63,14 @@ export default handler(['POST'], async (req, res) => {
     const { data: wa } = await admin.from('wa_print_refs').select('phone').eq('ref', ref).maybeSingle();
     if (!wa) return send(res, 200, { sent: 0, reason: 'unknown-ref' });
     // A print order placed on Instagram ("ig:<id>"): tell the customer there, or on the WhatsApp they linked.
-    if (isIg(wa.phone)) return send(res, 200, await printUpdateOnInstagram(admin, wa.phone, { title: clean(b.title, 80), body: clean(b.body, 400) }));
-    return send(res, 200, await printUpdateOnWhatsApp(wa.phone, { title: clean(b.title, 80), body: clean(b.body, 400) }));
+    // waBody: the print system's words for chat customers (the app's "tap to rate" / "open the app" mean
+    // nothing there); rate (order code) adds a Rate order button, help a Talk to us button.
+    const msg = {
+      title: clean(b.title, 80), body: clean(b.waBody || b.body, 400),
+      rate: /^[A-Z0-9]{4,16}$/.test(String(b.rate || '')) ? String(b.rate) : null, help: b.help === true,
+    };
+    if (isIg(wa.phone)) return send(res, 200, await printUpdateOnInstagram(admin, wa.phone, msg));
+    return send(res, 200, await printUpdateOnWhatsApp(wa.phone, msg));
   }
   if (b.waOnly) return send(res, 200, { sent: 0, reason: 'app-user' });   // the app already shows this
   send(res, 200, await pushToUser(admin, row.user_id, {

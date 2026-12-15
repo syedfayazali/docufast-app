@@ -53,6 +53,9 @@ export async function uploadPrintFile(buffer, filename, mime, fetchImpl) {
  *  o.delivery = { name, phone, address, lat, lng } books doorstep delivery (answer has deliveryFee in paise). */
 export const createPrintOrder = (o, fetchImpl) => call({ action: 'create', ...o }, fetchImpl);
 
+/** The customer's 1-5 star rating of their print order (only for an order placed with their own reference). */
+export const ratePrintOrder = (code, appRef, rating, fetchImpl) => call({ action: 'rate', code, appRef, rating }, fetchImpl);
+
 /** Doorstep delivery fee from a shop to the customer's shared location: { km, fee (paise) } or throws with the reason. */
 export async function deliveryQuote(shopSlug, { lat, lng }, fetchImpl = fetch) {
   const r = await fetchImpl(`${PRINT_BASE}/api/delivery-quote`, {

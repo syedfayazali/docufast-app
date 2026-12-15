@@ -27,6 +27,7 @@ globalThis.fetch = async (url, init = {}) => {
       if (body.payMode === 'counter') { if (body.shopSlug === 'far') Object.assign(o, { counter: true, autoPrint: false }); else o.counterError = 'This shop takes online payment only'; }
       return ok(o);
     }
+    if (body.action === 'rate') return body.code === 'DONE22' ? ok({ error: 'You have already rated this order.' }, 400) : ok({ ok: true });
     if (body.action === 'list') return ok({ orders: [{ code: 'PRT777', ref: body.refs[0], status: 'pending_payment', pages: 2, amount: 400, createdAt: new Date().toISOString(), payUrl: 'https://print.test/pay777' }] });
   }
   if (url.includes('graph.facebook.com')) return ok({ url: 'https://media.test/x', mime_type: 'application/pdf' });
@@ -74,7 +75,7 @@ assert.deepEqual(ids(r[0]).slice(0, 2), ['svc:s2', 'svc:s3']); ok('typed "passpo
 r = await say(WA, t('blah blah'));
 assert.match(bodyOf(r[0]), /did not understand/); ok('unknown text still shows menu');
 r = await say(WA, t('xerox'));
-assert.match(bodyOf(r[0]), /Print a document/); ok('typed "xerox" explains printing');
+assert.match(bodyOf(r[0]), /What do you want to print/); assert.ok(['pt:files', 'pt:passport', 'pt:idcard', 'pt:ppcopy', 'pt:collage', 'pt:locked'].every((x) => ids(r[0]).includes(x))); ok('typed "xerox" shows the print options');
 
 r = await say(WA, tap('start:s1'));
 assert.match(bodyOf(r[0]), /full name/);
@@ -253,5 +254,116 @@ assert.doesNotMatch(JSON.stringify(r), /Welcome/); ok('a photo never gets the we
 // No message anywhere above got a welcome in the middle of a conversation.
 const welcomes = db.tables.wa_messages.filter((m) => m.dir === 'out' && /^Welcome to/.test(m.body));
 assert.equal(welcomes.length, new Set(welcomes.map((m) => m.phone)).size + 1); ok('welcome count: once per new chat (+1 for the 13 h return)');
+
+// ---- print options: passport photos, ID card copy, passport copy, collage ----
+const fs = await import('node:fs');
+const fx = (f) => fs.readFileSync(new URL(`./fixtures/${f}`, import.meta.url));
+const JPG = { face: fx('face.jpg'), side: fx('sideways.jpg'), card: fx('card.jpg') };
+const puts = [];
+const put0 = wp.hooks.put; wp.hooks.put = async (p, buf, o) => { puts.push({ p, buf, o }); return put0(p); };
+const photoDl = { download: async (id) => ({ buffer: id.startsWith('bad') ? Buffer.from('%PDF-1.4') : id.includes('side') ? JPG.side : id.includes('card') ? JPG.card : JPG.face, mime: 'image/jpeg' }) };
+const ph = (id) => ({ type: 'image', image: { id, mime_type: 'image/jpeg', file_size: 5000 } });
+const lastCreate = () => calls.filter(([u, b]) => b?.action === 'create').pop()[1];
+shops[0].prices.glossy = 2000;   // the far shop has glossy photo paper
+
+const TP = '918374900100';
+r = await say(TP, pick('print_help'));
+assert.ok(ids(r[0]).includes('pt:passport')); ok('Print a document opens the print options');
+r = await say(TP, pick('pt:passport'));
+assert.match(bodyOf(r[0]), /one clear photo/); ok('passport photos: asks for one photo');
+r = await say(TP, t('ok'));
+assert.match(bodyOf(r[0]), /one clear photo/); ok('text while waiting: asks for the photo again');
+r = await say(TP, ph('face1'), photoDl);
+assert.deepEqual(ids(r[0]), ['tn:6', 'tn:8', 'tn:12']); ok('photo in: asks how many on the sheet');
+r = await say(TP, tap('tn:8'), photoDl);
+assert.match(bodyOf(r[0]), /Making your sheet/); assert.match(bodyOf(r[1]), /\*8 photos\* \(35 × 45 mm\)/); assert.match(bodyOf(r[1]), /How many sheets/);
+const sheet = puts.at(-1); assert.equal(sheet.o.contentType, 'application/pdf'); assert.equal(sheet.buf.subarray(0, 5).toString(), '%PDF-'); ok('sheet made as an A4 PDF and uploaded');
+r = await say(TP, tap('pc:2'));
+assert.match(bodyOf(r[0]), /Which paper/); assert.doesNotMatch(JSON.stringify(r), /Black & white or colour/); ok('passport photos: colour without asking, then normal or glossy');
+r = await say(TP, tap('pp:glossy'));
+assert.deepEqual(ids(r[0]).filter((x) => x.startsWith('pshop:')), ['pshop:far']); ok('glossy: only the shop with glossy paper');
+r = await say(TP, pick('pshop:far')); r = await say(TP, tap('pf:online'));
+let cb = lastCreate();
+assert.equal(cb.tool, 'passport'); assert.equal(cb.colorMode, 'color'); assert.equal(cb.paper, 'glossy'); assert.equal(cb.copies, 2); assert.equal(cb.exactSize, false); assert.equal(cb.duplex, false); assert.ok(cb.blobUrl);
+assert.match(bodyOf(r[1]), /Passport size photos \(8 on a sheet\)/); ok('passport photo order: colour, glossy, 2 sheets, tool fee asked');
+
+// ID card: front and back sent together (album) = one answer, then B&W with no paper or sides question
+const TI = '918374900101';
+await say(TI, pick('pt:idcard'));
+const io2 = await Promise.all(['card1', 'side2'].map((id) => say(TI, ph(id), { ...photoDl, albumWaitMs: 300 })));
+const fl = io2.flat();
+assert.equal(fl.length, 2); assert.match(bodyOf(fl[1]), /front and back at real card size/); ok('ID card: front + back in one go, one answer');
+r = await say(TI, tap('pc:1'));
+assert.deepEqual(ids(r[0]).slice(0, 2), ['pm:bw', 'pm:color']); ok('ID card copy: asks B&W or colour');
+r = await say(TI, tap('pm:bw'));
+assert.ok(ids(r[0]).some((x) => x.startsWith('pshop:'))); assert.doesNotMatch(JSON.stringify(r), /Which paper|one side of the paper/); ok('B&W copy: no paper question, no sides question');
+r = await say(TI, pick('pshop:near')); r = await say(TI, tap('pf:online'));
+cb = lastCreate(); assert.equal(cb.tool, 'idcard'); assert.equal(cb.exactSize, true); assert.equal(cb.colorMode, 'bw'); assert.equal(cb.paper, undefined); ok('ID card order: real size (exactSize) and B&W');
+
+// Passport copy, photo page only
+const TC = '918374900102';
+await say(TC, pick('pt:ppcopy'));
+r = await say(TC, ph('card9'), photoDl);
+assert.match(bodyOf(r[0]), /address page/); assert.deepEqual(ids(r[0]), ['tc:make', 'cancel']); ok('passport copy: asks for the second page, or photo page only');
+r = await say(TC, tap('tc:make'), photoDl);
+assert.match(bodyOf(r[1]), /the photo page at real size/); ok('passport copy with one page');
+// a new photo now starts a new order; it does not join the copy sheet
+r = await say(TC, ph('plain1'));
+assert.match(bodyOf(r[0]), /Got \*photo.jpg\*/); ok('a photo after the sheet is a new order, not joined');
+
+// Collage: 5 photos at once, then 1 more, then Make collage
+const TL = '918374900103';
+await say(TL, pick('pt:collage'));
+const io3 = (await Promise.all([1, 2, 3, 4, 5].map((i) => say(TL, ph(`c${i}`), { ...photoDl, albumWaitMs: 300 })))).flat();
+assert.equal(io3.length, 1); assert.match(bodyOf(io3[0]), /Got \*5 photos\*/); ok('collage: 5 photos at once, one answer');
+r = await say(TL, ph('cside6'), photoDl);
+assert.match(bodyOf(r[0]), /Got \*6 photos\*/);
+r = await say(TL, tap('tc:make'), photoDl);
+assert.match(bodyOf(r[1]), /\*6 photos\* on \*1 sheet\* \(6 per sheet\)/); ok('collage made: 6 photos on one sheet');
+r = await say(TL, tap('pc:1'));
+assert.match(bodyOf(r[0]), /Which paper/); r = await say(TL, tap('pp:plain'));
+r = await say(TL, pick('pshop:near')); r = await say(TL, tap('pf:online'));
+cb = lastCreate(); assert.equal(cb.tool, 'collage'); assert.equal(cb.colorMode, 'color'); assert.equal(cb.paper, undefined); ok('collage order: colour on normal paper');
+
+// Not a photo
+const TN = '918374900104';
+await say(TN, pick('pt:passport'));
+r = await say(TN, { type: 'document', document: { id: 'pd1', mime_type: 'application/pdf', filename: 'x.pdf', file_size: 10 } });
+assert.match(bodyOf(r[0]), /send it as a \*photo\*/); ok('a PDF for passport photos: asks for a photo');
+r = await say(TN, { type: 'document', document: { id: 'bad1', mime_type: 'image/jpeg', filename: 'x.jpg', file_size: 10 } }, photoDl);
+r = await say(TN, tap('tn:6'), photoDl);
+assert.match(bodyOf(r.at(-1)), /send it as a \*photo\*/); ok('a broken photo file: asks again, no crash');
+r = await say(TN, pick('pt:locked'));
+assert.match(bodyOf(r[0]), /Locked PDF/); ok('locked PDF option explains the password step');
+
+// Normal photo prints: B&W never asks about paper; colour does
+const TB = '918374900105';
+await say(TB, ph('p1')); await say(TB, tap('pc:1'));
+r = await say(TB, tap('pm:bw'));
+assert.doesNotMatch(JSON.stringify(r), /Which paper/); assert.ok(ids(r[0]).some((x) => x.startsWith('pshop:'))); ok('B&W photo print: no paper question');
+const TB2 = '918374900106';
+await say(TB2, ph('p2')); await say(TB2, tap('pc:1'));
+r = await say(TB2, tap('pm:color'));
+assert.match(bodyOf(r[0]), /Which paper/); ok('colour photo print: normal or glossy');
+// Instagram gets the photo options, without the locked PDF row
+r = await say('ig:5550001', pick('print_help'));
+assert.ok(ids(r[0]).includes('pt:passport')); assert.ok(!ids(r[0]).includes('pt:locked')); ok('Instagram: photo options, no locked PDF row');
+
+// ---- rating a delivered order on WhatsApp ----
+const RT = '918374900110';
+const upd = [];
+await bot.printUpdateOnWhatsApp(RT, { title: 'Delivered', body: 'Your prints were delivered. How was it? Tap *Rate order* to give 1 to 5 stars.', rate: 'ABC234' }, async (p, m) => { upd.push(m); });
+assert.deepEqual(ids(upd[0]), ['rate:ABC234', 'menu']); assert.doesNotMatch(bodyOf(upd[0]), /Tap to rate your order/); ok('Delivered message has a Rate order button');
+await bot.printUpdateOnWhatsApp(RT, { title: 'Delivery cancelled', body: 'x', help: true }, async (p, m) => { upd.push(m); });
+assert.deepEqual(ids(upd[1]), ['contact', 'menu']); ok('cancelled delivery: Talk to us button');
+r = await say(RT, tap('rate:ABC234'));
+assert.equal(ids(r[0]).length, 5); assert.equal(ids(r[0])[0], 'rated:ABC234:5'); ok('Rate order opens 1 to 5 stars');
+r = await say(RT, pick('rated:ABC234:5'));
+const rc = calls.filter(([u, b]) => b?.action === 'rate').pop()[1];
+assert.equal(rc.code, 'ABC234'); assert.equal(rc.rating, 5); assert.match(rc.appRef, /^[a-f0-9]{48}$/); assert.match(bodyOf(r[0]), /Thank you for the 5 stars/); ok('5 stars saved with the customer\'s own reference');
+r = await say(RT, pick('rated:ABC234:2'));
+assert.ok(ids(r[0]).includes('contact')); ok('low rating offers Talk to us');
+r = await say(RT, pick('rated:DONE22:4'));
+assert.match(bodyOf(r[0]), /already rated/); ok('rated twice: says so');
 
 console.log(`\nall ${n} checks passed`);

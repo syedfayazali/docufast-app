@@ -10,7 +10,8 @@ import { sendMessage, text, buttons, listMenu, linkButton, downloadMedia } from 
 import { razorpay, makeReceipt } from './core.js';
 import { pushToAdmins } from './push.js';
 import { sendBrevo, layout, inr, siteBase } from './mail.js';
-import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, uploadPrintFile, createPrintOrder, printRefFor, perPage, listPrintsForPhone, deliveryQuote } from './wa-print.js';
+import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, uploadPrintFile, createPrintOrder, ratePrintOrder, printRefFor, perPage, listPrintsForPhone, deliveryQuote } from './wa-print.js';
+import { jpegInfo, passportSheet, copySheet, collageSheets, collagePer } from './wa-sheet.js';
 import { KINDS, loadSettings, openDays, book, upcomingFor, fmtFull, slotInstant } from './wa-appt.js';
 import { summarize, logMessage, isPaused, setPause } from './wa-inbox.js';
 import { businessInfo } from '../../src/lib/businessInfo.js';
@@ -611,6 +612,7 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
   }
   if (reply === 'orders') { for (const m of await myOrders(admin, wa, lang)) await send(m); return; }
   if (reply?.startsWith('pay:')) return send(await payAgain(admin, wa, reply));
+  if (reply?.startsWith('rate:') || reply?.startsWith('rated:')) return send(await rateOrder(admin, s.phone, reply));
   if (reply === 'contact') {
     return send(buttons(N.contact, [{ id: 'team', title: N.chatTeam }, { id: 'appt:call', title: N.callBack }, { id: 'appt:visit', title: N.visit }]));
   }
@@ -646,7 +648,8 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
   }
 
   // ---------- printing ----------
-  if (reply === 'print_help') return send(text(ig ? IG.printHelp() : P.help));
+  if (reply === 'print_help') return send(printOptions(ig));
+  if (await handleTool(admin, s, { reply, body, media, more: !!io.more, wait: io.albumWaitMs }, send, download)) return;
   if (await handlePrint(admin, s, { reply, body, media, loc, more: !!io.more, wait: io.albumWaitMs }, send, download)) return;
 
   // Booking: name, then (Instagram) mobile.
@@ -830,7 +833,7 @@ async function searchServices(admin, q) {
 /** A reply for typed text, or null. */
 async function typedAnswer(admin, body, lang, ig) {
   const t = body.toLowerCase();
-  if (/\b(xerox|print|prints|printout|print out|zerox|photocopy|copies)\b/.test(t)) return text(ig ? IG.printHelp() : P.help);
+  if (/\b(xerox|print|prints|printout|print out|zerox|photocopy|copies|passport size|passport photos?|collage|id card copy|aadhaar copy)\b/.test(t)) return printOptions(ig);
   if (/\b(my orders?|order status|status|track|tracking)\b/.test(t)) return { orders: true };
   if (/\b(appointment|book a visit|visit|call me|callback|call back)\b/.test(t)) return buttons(N.contact, [{ id: 'team', title: N.chatTeam }, { id: 'appt:call', title: N.callBack }, { id: 'appt:visit', title: N.visit }]);
   const found = await searchServices(admin, body).catch(() => []);
@@ -869,7 +872,7 @@ const P = {
   unlocked: '✅ Unlocked. How many copies do you want printed?',
   tooManyTries: 'Sorry, the password didn\'t work 3 times. Please check the password and send the PDF again, or open it on your phone, save it as a new PDF and send that. Or tap *Talk to our team*.',
   paper: (from) => `Which paper?\n\n• *Normal paper*\n• *Glossy photo paper*${from ? ` (from ${from} per page)` : ''}: shiny photo finish`,
-  placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}`} × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.`,
+  placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n${c.label ? `🖼️ ${c.label}\n` : ''}📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}`} × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.`,
   pay: (amt) => `Pay ${amt}`,
 };
 const MAX_COPIES = 100;
@@ -896,7 +899,7 @@ async function addPrintFile(admin, s, file) {
     const { data: row } = await admin.from('wa_sessions').select('*').eq('phone', s.phone).maybeSingle();
     const cur = row || { phone: s.phone, lang: s.lang || 'en', state: 'menu', data: {} };
     const pr0 = cur.data?.print;
-    const joining = !!(pr0 && Array.isArray(pr0.files) && printFlow(cur.state) && cur.state !== 'print_password' && cur.state !== 'print_retry'
+    const joining = !!(pr0 && Array.isArray(pr0.files) && !pr0.tool && printFlow(cur.state) && cur.state !== 'print_password' && cur.state !== 'print_retry'
       && pr0.files.length < MAX_PRINT_FILES && Date.now() - (pr0.files.at(-1)?.at || 0) < JOIN_MS
       && !pr0.files.some((f) => f.media_id === file.media_id));
     const data = joining ? { ...cur.data, print: { ...pr0, files: [...pr0.files, file] } } : { print: { files: [file] } };
@@ -1034,11 +1037,12 @@ async function placePrint(admin, s, mode, send, download, save, out) {
       ...(many ? { files: pr.files.map((f) => ({ blobUrl: f.blob_url, filename: f.filename })) } : { blobUrl, filename: pr.filename }),
       copies: pr.copies, colorMode: pr.colorMode, duplex: !!pr.duplex, shopSlug: slug, appRef,
       paper: pr.paper === 'glossy' ? 'glossy' : undefined,
+      ...(pr.tool ? { tool: pr.tool, exactSize: !!pr.exact } : {}),
       ...(mode === 'counter' ? { payMode: 'counter' } : {}),
       ...(mode === 'door' ? { delivery: { name: s.name && s.name.length >= 2 ? s.name.slice(0, 60) : 'WhatsApp customer', phone: phone10(s.phone), address: pr.addr, lat: pr.loc.lat, lng: pr.loc.lng } } : {}),
     });
     const shop = pr.shops[slug];
-    const copy = { copies: pr.copies, colorMode: pr.colorMode, duplex: pr.duplex, paper: pr.paper };
+    const copy = { copies: pr.copies, colorMode: pr.colorMode, duplex: pr.duplex, paper: pr.paper, label: pr.label };
     s.state = 'menu'; s.data = { last_print: o.code };
     await save();
     if (mode === 'counter' && o.counter) return out(buttons(N.counterPlaced(o, shop, copy, !!o.autoPrint), [{ id: 'orders', title: S.en.myOrders }, { id: 'menu', title: S.en.menuBtn }]));
@@ -1056,6 +1060,213 @@ async function placePrint(admin, s, mode, send, download, save, out) {
     const msg = e?.userFacing ? `Sorry: ${e.message}` : P.fail;
     return out(buttons(msg, [{ id: `pagain:${mode}`, title: 'Try again' }, { id: 'contact', title: 'Talk to us' }, { id: 'cancel', title: 'Cancel' }]));
   }
+}
+
+/** After colour is known: glossy paper (colour photos only), one/both sides (documents only), then the shop. */
+async function afterColour(s, send, save, out) {
+  const pr = s.data.print;
+  if (pr.colorMode !== 'color' || !pr.image) pr.paper = null;   // B&W and documents: always normal paper
+  if (pr.image || pr.tool) {
+    pr.duplex = false;   // photos and one-sheet copies print on one side
+    // Normal or glossy is asked only for photos printed in colour, and only when an open shop has glossy paper.
+    if (pr.image && pr.colorMode === 'color') {
+      const open = await printableShops().catch(() => []);
+      const glossy = open.filter((sh) => sh.prices?.glossy && sh.can?.color !== false);
+      if (glossy.length) {
+        s.state = 'print_paper'; await save();
+        const from = Math.min(...glossy.map((sh) => sh.prices.glossy));
+        return out(buttons(P.paper(perPage(from)), [{ id: 'pp:plain', title: 'Normal paper' }, { id: 'pp:glossy', title: 'Glossy photo paper' }, { id: 'cancel', title: 'Cancel' }]));
+      }
+    }
+    const r = await askShop(s, send); await save(); return out(r.msg);
+  }
+  s.state = 'print_sides'; await save();
+  return out(buttons(P.sides, [{ id: 'ps:1', title: 'One side' }, { id: 'ps:2', title: 'Both sides' }, { id: 'cancel', title: 'Cancel' }]));
+}
+
+// ---------- print options: the print site's tools, on WhatsApp ----------
+// Passport size photos, ID card copy, passport copy and photo collage. The customer sends photos, the bot
+// makes the A4 sheet (wa-sheet.js, same layouts as the print site), and it goes into the normal print
+// order (copies, paper, shop, pay). Locked PDFs need no tool: sending one asks for its password.
+const TOOLS = {
+  passport: { label: 'Passport size photos', max: 1, photo: true, file: 'passport-photos.pdf' },
+  idcard: { label: 'ID card copy', max: 2, photo: false, exact: true, file: 'id-card-copy.pdf' },
+  ppcopy: { label: 'Passport copy', max: 2, photo: false, exact: true, file: 'passport-copy.pdf' },
+  collage: { label: 'Photo collage', max: 18, photo: true, file: 'photo-collage.pdf' },
+};
+const TOOL_STATES = ['tool_photos', 'tool_count'];
+const T = {
+  menu: '🖨️ *What do you want to print?*\nPick one below. You choose copies and a shop, pay online or at the shop, and collect your prints.',
+  ask: {
+    passport: '📸 *Passport size photos*\nSend *one clear photo* of the face: looking straight at the camera, plain light background, good light.\n\nWe crop it to 35 × 45 mm and put 6, 8 or 12 on one sheet, with cut lines.',
+    idcard: '🪪 *ID card copy*\nSend a photo of the *front* of the card first, then the *back*.\n\nTip: use WhatsApp\'s crop tool so only the card shows. We print it at real card size, both sides on one sheet.',
+    ppcopy: '🛂 *Passport copy*\nSend a photo of the *photo page* first, then the *address page*.\n\nTip: crop each photo to just the page. We print both at real size on one sheet.',
+    collage: '🖼️ *Photo collage*\nSend *2 to 18 photos*. You can pick them all at once. We put up to 9 on each A4 sheet.\n\nTap *Make collage* when they are all in.',
+  },
+  locked: '🔒 *Locked PDF*\nSend the locked PDF here (e-Aadhaar, bank statement and so on). We\'ll ask for its password, unlock it only to print it, and never save the password.\n\n_e-Aadhaar password = first 4 letters of your name in CAPITALS + birth year, e.g. RAVI1998._',
+  notPhoto: 'Please send it as a *photo* (📎 › Gallery), not as a file. This option works with photos only.',
+  count: 'Got the photo. How many passport photos do you want on the sheet?',
+  second: { idcard: 'Got the front. Now send the *back* of the card.', ppcopy: 'Got the photo page. Now send the *address page*.' },
+  firstOnly: { idcard: 'Front only', ppcopy: 'Photo page only' },
+  more: (n, max) => `Got *${n} photo${n > 1 ? 's' : ''}*. Send more (up to ${max}), or tap *Make collage*.`,
+  extra: (max) => `Only the first ${max} photo${max > 1 ? 's are' : ' is'} used for this. `,
+  making: '⏳ Making your sheet…',
+  fail: 'Sorry, we could not make the sheet just now. Tap *Try again*, or send the photo again.',
+  tooBig: 'These photos make a sheet that is too large to print from WhatsApp. Please send fewer photos.',
+  ready: {
+    passport: (t) => `✅ Your passport photo sheet is ready: *${t.count} photos* (35 × 45 mm) on one A4 sheet, with cut lines.\n\nHow many sheets do you want printed?`,
+    idcard: (t) => `✅ Your ID card copy is ready: ${t.photos.length > 1 ? 'front and back' : 'the front'} at real card size on one A4 sheet.\n\nHow many copies do you want printed?`,
+    ppcopy: (t) => `✅ Your passport copy is ready: ${t.photos.length > 1 ? 'both pages' : 'the photo page'} at real size on one A4 sheet.\n\nHow many copies do you want printed?`,
+    collage: (t, sheets, per) => `✅ Your collage is ready: *${t.photos.length} photos* on *${sheets} sheet${sheets > 1 ? 's' : ''}* (${per} per sheet).\n\nHow many copies of ${sheets > 1 ? 'each sheet' : 'it'}?`,
+  },
+};
+const sheetBtns = [{ id: 'pc:1', title: '1 copy' }, { id: 'pc:2', title: '2 copies' }, { id: 'pc:more', title: 'More copies' }];
+
+/** The list a customer sees for "Print a document". */
+function printOptions(ig) {
+  const rows = [
+    { id: 'pt:files', title: ig ? 'Print photos' : 'Print files or photos', description: ig ? 'Photos printed as they are' : 'PDF, Word file or photos, printed as they are' },
+    { id: 'pt:passport', title: 'Passport size photos', description: '6, 8 or 12 photos on one sheet, ready to cut' },
+    { id: 'pt:idcard', title: 'ID card copy', description: 'Aadhaar, PAN and others: front and back, real size' },
+    { id: 'pt:ppcopy', title: 'Passport copy', description: 'Photo page and address page, real size' },
+    { id: 'pt:collage', title: 'Photo collage', description: '2 to 18 photos, up to 9 on a sheet' },
+    ...(ig ? [] : [{ id: 'pt:locked', title: 'Locked PDF (password)', description: 'e-Aadhaar and other PDFs with a password' }]),
+    { id: 'menu', title: S.en.menuBtn },
+  ];
+  return listMenu(T.menu, 'Print options', rows, 'Print options');
+}
+
+/** Adds a photo to the sheet being made, safely when an album's photos arrive at the same moment
+ *  (compare-and-swap on updated_at, like addPrintFile). Returns false when no sheet is being made any more. */
+async function addToolPhoto(admin, s, mediaId) {
+  for (let i = 0; i < 8; i++) {
+    const { data: row } = await admin.from('wa_sessions').select('*').eq('phone', s.phone).maybeSingle();
+    const t0 = row?.data?.tool;
+    if (!row || !TOOL_STATES.includes(row.state) || !t0 || !TOOLS[t0.kind]) return false;
+    const K = TOOLS[t0.kind];
+    let photos = t0.photos || [], extra = t0.extra || 0;
+    if (!photos.includes(mediaId)) {
+      if (K.max === 1) photos = [mediaId];                       // passport: the newest photo is the one
+      else if (photos.length < K.max) photos = [...photos, mediaId];
+      else extra++;
+    }
+    const data = { ...row.data, tool: { ...t0, photos, extra, last: mediaId } };
+    let stamp;
+    do { stamp = `${new Date().toISOString().slice(0, 23)}${String(crypto.randomInt(0, 1000)).padStart(3, '0')}Z`; } while (new Date(stamp).getTime() === new Date(row.updated_at).getTime() && stamp.slice(20, 26) === String(row.updated_at).slice(20, 26));
+    const upd = { state: 'tool_photos', data, updated_at: stamp };
+    const { data: hit, error } = await admin.from('wa_sessions').update(upd).eq('phone', s.phone).eq('updated_at', row.updated_at).select('phone');
+    if (!error && hit?.length) { Object.assign(s, upd); return true; }
+    await new Promise((r) => setTimeout(r, 40 + Math.random() * 120));
+  }
+  return false;
+}
+
+/** Makes the sheet from the photos and moves on to the normal print order (copies first). */
+async function buildSheet(admin, s, send, download, save, out) {
+  const t = s.data.tool, K = TOOLS[t.kind];
+  await send(text(T.making));
+  try {
+    const bufs = await Promise.all(t.photos.map(async (id) => (await download(id)).buffer));
+    if (bufs.some((b) => !jpegInfo(b))) return out(buttons(T.notPhoto, [{ id: 'cancel', title: 'Cancel' }]));
+    let pdf, sheets = 1, per = 0;
+    if (t.kind === 'passport') pdf = passportSheet(bufs[0], t.count);
+    else if (t.kind === 'collage') { per = bufs.length > 9 ? 9 : collagePer(bufs.length); ({ pdf, sheets } = collageSheets(bufs, per)); }
+    else pdf = copySheet(t.kind === 'idcard' ? 'idcard' : 'passport', bufs);
+    if (pdf.length > PRINT_MAX_BYTES) return out(buttons(T.tooBig, [{ id: 'cancel', title: 'Cancel' }]));
+    const url = await uploadPrintFile(pdf, K.file, 'application/pdf');
+    const msg = T.ready[t.kind](t, sheets, per);
+    s.state = 'print_copies';
+    s.data = { print: {
+      files: [{ blob_url: url, filename: K.file, mime: 'application/pdf', image: false, at: Date.now() }],
+      blob_url: url, filename: K.file, mime: 'application/pdf', prompted: 1,
+      image: K.photo, forceColour: K.photo, tool: t.kind, exact: !!K.exact,
+      label: t.kind === 'passport' ? `Passport size photos (${t.count} on a sheet)` : t.kind === 'collage' ? `Photo collage (${t.photos.length} photos)` : K.label,
+    } };
+    await save();
+    return out(buttons(msg, sheetBtns));
+  } catch (e) {
+    console.error('[wa-tool] sheet', t.kind, e?.message);
+    return out(buttons(T.fail, [{ id: 'tc:make', title: 'Try again' }, { id: 'contact', title: 'Talk to us' }, { id: 'cancel', title: 'Cancel' }]));
+  }
+}
+
+/** What to ask once the photos so far are in. */
+async function toolNext(admin, s, send, download, save, out) {
+  const t = s.data.tool, K = TOOLS[t.kind];
+  const note = t.extra ? T.extra(K.max) : '';
+  if (t.extra) t.extra = 0;
+  if (t.kind === 'passport') {
+    s.state = 'tool_count'; await save();
+    return out(buttons(T.count, [{ id: 'tn:6', title: '6 photos' }, { id: 'tn:8', title: '8 photos' }, { id: 'tn:12', title: '12 photos' }]));
+  }
+  if (t.photos.length >= K.max) {
+    if (note) await send(text(note.trim()));
+    return buildSheet(admin, s, send, download, save, out);
+  }
+  await save();
+  if (t.kind === 'collage') return out(buttons(T.more(t.photos.length, K.max), [{ id: 'tc:make', title: 'Make collage' }, { id: 'cancel', title: 'Cancel' }]));
+  return out(buttons(T.second[t.kind], [{ id: 'tc:make', title: T.firstOnly[t.kind] }, { id: 'cancel', title: 'Cancel' }]));
+}
+
+// ---------- rating a print order (after delivery) ----------
+const STARS = [[5, 'Excellent'], [4, 'Good'], [3, 'Okay'], [2, 'Poor'], [1, 'Very bad']];
+async function rateOrder(admin, phone, reply) {
+  const [kind, code, n] = reply.split(':');
+  if (!/^[A-Z0-9]{4,16}$/.test(code || '')) return mainMenu('en', isIg(phone));
+  if (kind === 'rate') {
+    return listMenu(`⭐ *Rate order ${code}*\nHow were your prints and the delivery?`, 'Rate',
+      STARS.map(([k, w]) => ({ id: `rated:${code}:${k}`, title: `${'⭐'.repeat(k)} ${w}` })), 'Your rating');
+  }
+  const stars = Number(n);
+  if (![1, 2, 3, 4, 5].includes(stars)) return mainMenu('en', isIg(phone));
+  try {
+    await ratePrintOrder(code, await printRefFor(admin, phone), stars);
+  } catch (e) {
+    if (!e?.userFacing) console.error('[wa-print] rate', e?.status, e?.message);
+    return buttons(e?.userFacing ? `Sorry: ${e.message}` : 'Sorry, we could not save your rating just now. Please try again in a minute.', [{ id: 'menu', title: S.en.menuBtn }]);
+  }
+  return buttons(stars >= 4 ? `🙏 Thank you for the ${stars} stars! See you again at DocuFast.`
+    : `🙏 Thank you for rating. We're sorry it wasn't better. Tap *Talk to us* and tell us what went wrong, and we'll make it right.`,
+    stars >= 4 ? [{ id: 'menu', title: S.en.menuBtn }] : [{ id: 'contact', title: 'Talk to us' }, { id: 'menu', title: S.en.menuBtn }]);
+}
+
+/** True when the message was about a print option (and was answered). */
+async function handleTool(admin, s, { reply, body, media, more = false, wait }, send, download = downloadMedia) {
+  const ig = isIg(s.phone);
+  const save = () => saveSession(admin, s);
+  const out = async (m) => { await send(m); return true; };
+  if (reply?.startsWith('pt:')) {
+    const k = reply.slice(3);
+    if (k === 'files') return out(text(ig ? IG.printHelp() : P.help));
+    if (k === 'locked') return out(text(T.locked));
+    if (!TOOLS[k]) return out(printOptions(ig));
+    s.state = 'tool_photos'; s.data = { tool: { kind: k, photos: [] } }; await save();
+    return out(buttons(T.ask[k], [{ id: 'cancel', title: 'Cancel' }]));
+  }
+  if (!TOOL_STATES.includes(s.state) || !TOOLS[s.data?.tool?.kind]) return false;
+  const t = s.data.tool;
+  if (media) {
+    const mime = String(media.mime_type || '').split(';')[0];
+    if (mime !== 'image/jpeg' && mime !== 'image/jpg') return out(buttons(T.notPhoto, [{ id: 'cancel', title: 'Cancel' }]));
+    if (Number(media.file_size) > PRINT_MAX_BYTES) return out(text(P.tooBig));
+    if (!(await addToolPhoto(admin, s, media.id))) return false;
+    if (more) return true;   // more photos follow in this same delivery: the last one answers
+    await new Promise((r) => setTimeout(r, wait ?? ALBUM_WAIT_MS));
+    const fresh = await loadSession(admin, s.phone);
+    if (!TOOL_STATES.includes(fresh.state) || fresh.data?.tool?.last !== media.id) return true;
+    Object.assign(s, { state: fresh.state, data: fresh.data || {} });
+    return toolNext(admin, s, send, download, save, out);
+  }
+  if (s.state === 'tool_count') {
+    const n = reply?.startsWith('tn:') ? Number(reply.slice(3)) : Number(body);
+    if (![6, 8, 12].includes(n)) return out(buttons(T.count, [{ id: 'tn:6', title: '6 photos' }, { id: 'tn:8', title: '8 photos' }, { id: 'tn:12', title: '12 photos' }]));
+    t.count = n;
+    return buildSheet(admin, s, send, download, save, out);
+  }
+  if (reply === 'tc:make' && t.photos?.length) return buildSheet(admin, s, send, download, save, out);
+  // Anything else while we wait for photos: say again what we need.
+  if (!t.photos?.length) return out(buttons(T.ask[t.kind], [{ id: 'cancel', title: 'Cancel' }]));
+  return toolNext(admin, s, send, download, save, out);
 }
 
 /** True when the message belonged to a print order (and was answered). */
@@ -1121,7 +1332,10 @@ async function handlePrint(admin, s, { reply, body, media, loc, more = false, wa
     if (reply === 'pc:more') return out(text(P.copiesOther));
     const n = reply?.startsWith('pc:') ? Number(reply.slice(3)) : Number(body);
     if (!Number.isInteger(n) || n < 1 || n > MAX_COPIES) return out(text(P.badCopies));
-    pr.copies = n; s.state = 'print_color'; await save();
+    pr.copies = n;
+    // Passport photos and collages are colour photo prints (as on the print site): no B&W question.
+    if (pr.forceColour) { pr.colorMode = 'color'; return afterColour(s, send, save, out); }
+    s.state = 'print_color'; await save();
     return out(buttons(P.color, [{ id: 'pm:bw', title: 'Black & white' }, { id: 'pm:color', title: 'Colour' }, { id: 'cancel', title: 'Cancel' }]));
   }
   if (s.state === 'print_color') {
@@ -1132,20 +1346,7 @@ async function handlePrint(admin, s, { reply, body, media, loc, more = false, wa
       if (open.length && !open.some((sh) => sh.can?.color !== false)) return out(buttons(P.noColorShop, [{ id: 'pm:bw', title: 'Black & white' }, { id: 'cancel', title: 'Cancel' }]));
     }
     pr.colorMode = reply === 'pm:color' ? 'color' : 'bw';
-    if (pr.image) {
-      pr.duplex = false;
-      // Photos: offer glossy photo paper when an open shop has it.
-      const open = await printableShops().catch(() => []);
-      const glossy = open.filter((sh) => sh.prices?.glossy && (pr.colorMode !== 'color' || sh.can?.color !== false));
-      if (glossy.length) {
-        s.state = 'print_paper'; await save();
-        const from = Math.min(...glossy.map((sh) => sh.prices.glossy));
-        return out(buttons(P.paper(perPage(from)), [{ id: 'pp:plain', title: 'Normal paper' }, { id: 'pp:glossy', title: 'Glossy photo paper' }, { id: 'cancel', title: 'Cancel' }]));
-      }
-      const r = await askShop(s, send); await save(); return out(r.msg);
-    }
-    s.state = 'print_sides'; await save();
-    return out(buttons(P.sides, [{ id: 'ps:1', title: 'One side' }, { id: 'ps:2', title: 'Both sides' }, { id: 'cancel', title: 'Cancel' }]));
+    return afterColour(s, send, save, out);
   }
   if (s.state === 'print_paper') {
     if (reply !== 'pp:plain' && reply !== 'pp:glossy') return out(buttons(P.paper(''), [{ id: 'pp:plain', title: 'Normal paper' }, { id: 'pp:glossy', title: 'Glossy photo paper' }, { id: 'cancel', title: 'Cancel' }]));
@@ -1231,9 +1432,18 @@ export const _test = { S, IG, phone10, docList, mainMenu, MENU_WORDS, myOrders, 
 /** A print order update (paid, printed, rider…) for a WhatsApp customer. Inside WhatsApp's 24-hour
  *  window a normal message is free; outside it Meta only allows an approved template, so we fall
  *  back to the order_update template. */
-export async function printUpdateOnWhatsApp(phone, { title, body }, send = sendMessage) {
+/** The chat message for a print update: Rate order after a delivery, Talk to us when something went wrong. */
+function printUpdateMsg({ title, body, rate, help }) {
+  return buttons(`*${title}*\n${body}`, [
+    ...(rate ? [{ id: `rate:${rate}`, title: 'Rate order' }] : help ? [{ id: 'contact', title: 'Talk to us' }] : []),
+    { id: 'menu', title: S.en.menuBtn },
+  ]);
+}
+
+export async function printUpdateOnWhatsApp(phone, msg, send = sendMessage) {
+  const { title, body } = msg;
   try {
-    await send(phone, buttons(`*${title}*\n${body}`, [{ id: 'menu', title: S.en.menuBtn }]));
+    await send(phone, printUpdateMsg(msg));
     return { sent: 1 };
   } catch (e) {
     try {
@@ -1269,9 +1479,8 @@ export async function updateInstagramCustomer(admin, key, msg, { viaWhatsApp } =
 }
 
 /** A print order update (paid, printed…) for a print placed on Instagram. */
-export const printUpdateOnInstagram = (admin, key, { title, body }) => updateInstagramCustomer(admin, key,
-  buttons(`*${title}*\n${body}`, [{ id: 'menu', title: S.en.menuBtn }]),
-  { viaWhatsApp: (phone) => printUpdateOnWhatsApp(phone, { title, body }) });
+export const printUpdateOnInstagram = (admin, key, msg) => updateInstagramCustomer(admin, key,
+  printUpdateMsg(msg), { viaWhatsApp: (phone) => printUpdateOnWhatsApp(phone, msg) });
 
 /** A document order's new status, for an order placed on Instagram. */
 export const statusUpdateOnInstagram = (admin, app) => updateInstagramCustomer(admin, igKey(app.form_data?.instagram),
