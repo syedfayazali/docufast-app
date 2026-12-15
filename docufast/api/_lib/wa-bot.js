@@ -10,7 +10,10 @@ import { sendMessage, text, buttons, listMenu, linkButton, downloadMedia } from 
 import { razorpay, makeReceipt } from './core.js';
 import { pushToAdmins } from './push.js';
 import { sendBrevo, layout, inr, siteBase } from './mail.js';
-import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, uploadPrintFile, createPrintOrder, printRefFor, perPage, listPrintsForPhone } from './wa-print.js';
+import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, uploadPrintFile, createPrintOrder, printRefFor, perPage, listPrintsForPhone, deliveryQuote } from './wa-print.js';
+import { KINDS, loadSettings, openDays, book, upcomingFor, fmtFull, slotInstant } from './wa-appt.js';
+import { summarize, logMessage, isPaused, setPause } from './wa-inbox.js';
+import { businessInfo } from '../../src/lib/businessInfo.js';
 import { needsPassword, unlockPdf } from './pdf-unlock.js';
 import { isIg, igId, igKey, newLinkCode, LINK_TTL_MS, LINK_WORDS, whatsappBotNumber, igLinkedPhone, sendInstagram } from './instagram.js';
 
@@ -57,7 +60,7 @@ const S = {
     pay: (amt) => `Pay ${amt}`,
     placedNoPay: (ref) => `🎉 Your order is placed! Reference: *${ref}*. Our team will contact you on this number shortly.`,
     orderFail: 'Sorry, something went wrong while placing your order. Please try again, or tap *Talk to our team*.',
-    teamOk: 'Thank you! Someone from our team will contact you on this WhatsApp number soon (Mon–Sat, 10 am – 7 pm).',
+    teamOk: 'Thank you! Someone from our team will reply here in this chat soon (Mon–Sat, 10 am – 7 pm).',
     noOrders: 'We could not find any orders for this number yet. Send *menu* to place one.',
     orders: (rows) => `*Your recent orders:*\n${rows}\n\nFor full details, open the DocuFast app: ${siteBase()}`,
     ordersMore: `(Showing your latest ${ORDER_ROWS} orders.)`,
@@ -137,6 +140,52 @@ const LINK = {
   bad: 'Sorry, that code is wrong or has expired. Open our Instagram chat and tap *Updates on WhatsApp* to get a new code.',
 };
 
+// Newer screens (English; Telugu is on hold).
+const N = {
+  contactRow: { id: 'contact', title: 'Talk to us', description: 'Chat with our team, get a call back or book a visit' },
+  contact: 'How would you like to reach us?\n\n• *Chat with team*: a person replies in this chat\n• *Call me back*: pick a time and we call you\n• *Book a visit*: pick a time to come to our office',
+  chatTeam: 'Chat with team', callBack: 'Call me back', visit: 'Book a visit',
+  apptClosed: 'Sorry, booking is closed right now. Tap *Chat with team* and we will help you.',
+  apptNoDays: 'Sorry, there are no free times in the next days. Tap *Chat with team* and we will fit you in.',
+  apptDays: (kind) => `${kind === 'call' ? '📞 *Call me back*' : '🏢 *Book a visit*'}\nPick a day. Tap *Days* to see the dates with free times.`,
+  apptSlots: (day) => `*${day}*\nPick a time.`,
+  later: 'Later times', laterD: 'See the later times this day', otherDay: 'Another day',
+  apptName: (kind) => `Please type the *name* of the person ${kind === 'call' ? 'we should ask for' : 'coming to the office'}.`,
+  apptConfirm: (kind, when, name, mobile) => `${kind === 'call' ? '📞 *Call back*' : '🏢 *Office visit*'}\n🗓️ ${when}\n👤 ${name}\n📱 ${mobile}\n\nTap *Confirm* to book this time.`,
+  confirm: 'Confirm', change: 'Change time',
+  apptBooked: (a, kind, where, note) => `✅ *Booked!* Reference: *${a.reference}*\n🗓️ ${fmtFull(a.slot_start)}\n\n${kind === 'call' ? 'We will call you at this time on the number you gave.' : `Please come to our office${where ? `: ${where}` : ''}. Bring your original documents.`}${note ? `\n\n${note}` : ''}\n\nTo change or cancel, tap *Talk to us*.`,
+  apptFail: 'Sorry, we could not book that time. Please pick another, or tap *Chat with team*.',
+  visitLine: (a) => `• 📅 ${a.kind === 'Phone callback' ? 'Call back' : 'Visit'} ${a.reference}: *${fmtFull(a.slot_start)}*`,
+  payPrompt: (n) => `You have ${n} unpaid order${n > 1 ? 's' : ''}. Tap one to get its payment link.`,
+  payApp: (ref) => `Pay ${ref}`, payPrint: (code) => `Pay print ${code}`,
+  payNow: (what, amt) => `💳 *${what}*\nAmount: *${amt}*\n\nPay securely with UPI, card or net banking using the button below.`,
+  payGone: 'This order is already paid, cancelled or expired, so there is nothing to pay. Tap *My orders* to see its status.',
+  payFail: 'Sorry, we could not make the payment link right now. Please try again in a minute, or tap *Talk to us*.',
+  typeNameFirst: 'Please *type the name* first. You can send your documents right after that.',
+  typeMobileFirst: 'Please *type the mobile number* first. You can send your documents right after that.',
+  typeFirst: 'Please type your answer first. To start over, send *menu*.',
+  found: (q) => `Here is what matches "${q}". Pick one to see the price and documents.`,
+  resumed: 'Our assistant is back. How can we help?',
+  // printing: how to get the prints, nearest shop, delivery
+  locTip: '📍 Share your location (📎 › Location) to see the nearest shop first.',
+  fulfil: (shop, counterMax) => `🏪 *${shop}*\nHow do you want to pay and get your prints?\n\n• *Pay online*: pay now, collect at the shop${counterMax ? `\n• *Pay at counter*: pay at the shop when you collect (orders up to ${counterMax})` : ''}`,
+  fulfilDoor: '\n• *Home delivery*: pay now, we bring it to you (fee by distance, Mahabubnagar town only)',
+  payOnline: 'Pay online', payCounter: 'Pay at counter', homeDelivery: 'Home delivery',
+  askLoc: '📍 Please share the *delivery location*: tap the button below (or 📎 › Location). We use it only to work out the delivery fee and route.',
+  sendLoc: 'Send location',
+  locOk: (km, fee) => `🚚 About *${km} km* from the shop. Delivery fee: *${fee}*.\n\nNow type the *full delivery address* (house no., street, area, landmark).`,
+  badAddr: 'Please type the full address with a landmark (at least 8 letters).',
+  noDoor: (why) => `${why}\n\nYou can pay online and collect at the shop instead.`,
+  locWhere: 'Thanks for the location. To print, first send the file you want printed. Tap *Menu* for our services.',
+  counterPlaced: (o, shop, c, auto) => `🧾 *Print order ${o.code}*\n\n📄 ${o.pages} page${o.pages > 1 ? 's' : ''} × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}\n🏪 Collect at: *${shop}*\n💰 Pay at the counter: *${perPage(o.amount)}*\n\n${auto ? 'Your file has gone to the shop\'s printer.' : 'Your file prints when you reach the shop.'} Show the code *${o.code}* at the counter. Your file is deleted after printing.`,
+  counterNo: (why) => `${why}\nPlease pay online with the button below.`,
+  doorPlaced: (addr, fee) => `\n🚚 Home delivery to: ${addr} (delivery ${fee} included). A DocuFast delivery executive brings it after printing; we message you on the way.`,
+};
+const SEARCH_ALIAS = { aadhar: 'aadhaar', adhar: 'aadhaar', aadar: 'aadhaar', pancard: 'pan', passprt: 'passport', pasport: 'passport', certificat: 'certificate', udyog: 'udyam', msme: 'udyam', rent: 'rental', agreement: 'agreement', affadavit: 'affidavit', afidavit: 'affidavit', notary: 'notary', apostile: 'apostille', attestion: 'attestation' };
+const SEARCH_STOP = new Set(['the', 'for', 'and', 'how', 'much', 'price', 'cost', 'want', 'need', 'apply', 'please', 'what', 'charges', 'charge', 'fee', 'fees', 'kya', 'hai', 'chahiye', 'mujhe', 'mera', 'meri', 'karna', 'can', 'you', 'get', 'help', 'with', 'about', 'details', 'info', 'sir', 'madam', 'bhai', 'anna', 'hello', 'service', 'services', 'documents', 'document', 'required']);
+
+// Steps where the customer types an answer (a greeting word there is an answer, not "menu").
+const TEXT_STATES = ['ask_name', 'ask_mobile', 'appt_name', 'appt_mobile', 'print_dl_addr'];
 const MENU_WORDS = /^(hi+|hello|hey|hai|menu|start|0|namaste|namaskaram|salam|assalamualaikum|మెనూ|నమస్కారం|హాయ్)\b/i;
 const phone10 = (wa) => String(wa).replace(/\D/g, '').slice(-10);
 const rupees = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
@@ -164,7 +213,7 @@ function mainMenu(lang, ig = false) {
     ig ? IG.printRow : { id: 'print_help', title: 'Print a document', description: 'Send a PDF or photo, collect the prints at a shop' },
     ...CATS.map(([en, te], i) => ({ id: `cat:${i}:0`, title: lang === 'te' ? te : en })),
     { id: 'orders', title: L.myOrders, description: L.myOrdersD },
-    { id: 'team', title: L.team, description: ig ? IG.teamD : L.teamD },
+    N.contactRow,
     ...(ig ? [IG.linkRow] : []),
     ...(TELUGU() && !ig ? [{ id: 'lang', title: L.lang, description: L.langD }] : []),
   ];
@@ -250,24 +299,46 @@ async function placeOrder(admin, s) {
   // Tell the owner straight away (best effort).
   pushToAdmins(admin, { title: `New ${where} order`, body: `${s.data.name} · ${svc.name} · ${files.length} file(s)`, url: `/admin-orders/${app.id}`, tag: `wa-${app.id}` }).catch(() => {});
 
-  let link = null;
-  const amount = Math.round(Number(pay.total) * 100);
-  if (amount >= 100) {
-    link = await razorpay('/payment_links', {
-      method: 'POST',
-      body: JSON.stringify({
-        amount, currency: 'INR', accept_partial: false,
-        reference_id: makeReceipt(pay.id),
-        description: `${svc.name} – ${ref}`.slice(0, 2048),
-        customer: { name: s.data.name, contact: `+91${mobile}` },
-        notify: { sms: false, email: false }, reminder_enable: false,
-        expire_by: Math.floor(Date.now() / 1000) + 7 * 24 * 3600,
-        notes: { payment_row_id: pay.id, application_id: app.id, source: ig ? 'instagram' : 'whatsapp' },
-      }),
-    });
-    await admin.from('payments').update({ razorpay_link_id: link.id }).eq('id', pay.id);
-  }
+  const link = await makePayLink(admin, pay, { app, name: s.data.name, mobile, source: ig ? 'instagram' : 'whatsapp' });
   return { app, pay, svc, link };
+}
+
+/** A Razorpay payment link for a payments row (null when the amount is under ₹1). again = a fresh link for an old order. */
+async function makePayLink(admin, pay, { app, name, mobile, source, again = false }) {
+  const amount = Math.round(Number(pay.total) * 100);
+  if (amount < 100) return null;
+  // Razorpay wants a new reference for every link, so a second link for the same order gets a suffix.
+  const refId = again ? `${makeReceipt(pay.id).slice(0, 33)}_${Date.now().toString(36).slice(-6)}` : makeReceipt(pay.id);
+  const link = await razorpay('/payment_links', {
+    method: 'POST',
+    body: JSON.stringify({
+      amount, currency: 'INR', accept_partial: false,
+      reference_id: refId,
+      description: `${app.service_name} – ${app.reference}`.slice(0, 2048),
+      customer: { name: name || app.customer_name || 'Customer', ...(/^\d{10}$/.test(String(mobile || '')) ? { contact: `+91${mobile}` } : {}) },
+      notify: { sms: false, email: false }, reminder_enable: false,
+      expire_by: Math.floor(Date.now() / 1000) + 7 * 24 * 3600,
+      notes: { payment_row_id: pay.id, application_id: app.id, source },
+    }),
+  });
+  await admin.from('payments').update({ razorpay_link_id: link.id }).eq('id', pay.id);
+  return link;
+}
+
+/** The link to pay an unpaid order again: its own link if still open, else a new one. */
+async function payLinkFor(admin, app, wa) {
+  const { data: pay } = await admin.from('payments').select('*').eq('application_id', app.id).order('created_date', { ascending: false }).limit(1).maybeSingle();
+  if (!pay || pay.status !== 'Pending' || app.status !== 'Draft') return { gone: true };
+  if (pay.razorpay_link_id) {
+    try {
+      const old = await razorpay(`/payment_links/${encodeURIComponent(pay.razorpay_link_id)}`);
+      if (old?.status === 'paid') return { gone: true };
+      if (old?.status === 'created' && old.short_url && (!old.expire_by || old.expire_by * 1000 > Date.now() + 30 * 60 * 1000)) return { pay, url: old.short_url };
+    } catch (e) { console.warn('[wa-pay] old link', e?.message); }
+  }
+  const ig = isIg(wa);
+  const link = await makePayLink(admin, pay, { app, mobile: ig ? app.customer_mobile : phone10(wa), source: ig ? 'instagram' : 'whatsapp', again: true });
+  return link?.short_url ? { pay, url: link.short_url } : { gone: true };
 }
 
 async function notifyTeam(admin, s, lastText) {
@@ -285,13 +356,14 @@ async function notifyTeam(admin, s, lastText) {
     }
     return;
   }
-  await pushToAdmins(admin, { title: 'WhatsApp: customer wants to talk', body: `${who} · +${s.phone}`, url: '/admin-orders', tag: `wa-team-${s.phone}` }).catch(() => {});
+  const chatUrl = `/admin-whatsapp-chats?phone=${encodeURIComponent(s.phone)}`;
+  await pushToAdmins(admin, { title: 'WhatsApp: customer wants to talk', body: `${who} · +${s.phone} · reply from the bot number`, url: chatUrl, tag: `wa-team-${s.phone}` }).catch(() => {});
   if (process.env.MAIL_ADMIN_COPY) {
     await sendBrevo({
       to: process.env.MAIL_ADMIN_COPY, subject: `WhatsApp: please contact ${who} (+${s.phone})`, tags: ['staff', 'whatsapp'],
       mail: layout({ staff: true, badge: 'WhatsApp', tone: 'brand', title: 'A customer asked to talk to the team',
-        lines: [`Please contact ${who} on WhatsApp at +${s.phone}.`, lastText ? `Last message: "${String(lastText).slice(0, 300)}"` : ''].filter(Boolean),
-        button: { url: `https://wa.me/${s.phone}`, label: 'Open WhatsApp chat' } }),
+        lines: [`${who} (+${s.phone}) asked to talk to a person. Reply from the DocuFast WhatsApp number in Admin › WhatsApp chats (the bot goes quiet while you chat).`, lastText ? `Last message: "${String(lastText).slice(0, 300)}"` : ''].filter(Boolean),
+        button: { url: `${siteBase()}${chatUrl}`, label: 'Open the chat' } }),
     }).catch(() => {});
   }
 }
@@ -317,7 +389,7 @@ async function phoneOrders(admin, wa) {
   // Match the last 10 digits, so numbers saved as 0XXXXXXXXXX or +91XXXXXXXXXX are found too.
   const like = `%${p10}`;
   return p10.length < 10 ? [[], [], []] : Promise.all([
-    rows(admin.from('applications').select('reference,service_name,status,created_date')
+    rows(admin.from('applications').select('id,reference,service_name,status,created_date')
       .ilike('customer_mobile', like).order('created_date', { ascending: false }).limit(ORDER_ROWS)).catch(failed('applications')),
     listPrintsForPhone(admin, wa).catch(failed('prints')),
     rows(admin.from('shipments').select('reference,status,receiver_pin,created_date')
@@ -328,7 +400,7 @@ async function phoneOrders(admin, wa) {
 /** Everything one Instagram customer ("ig:<id>") ordered on Instagram: [apps, prints]. */
 async function instagramOrders(admin, key) {
   return Promise.all([
-    rows(admin.from('applications').select('reference,service_name,status,created_date')
+    rows(admin.from('applications').select('id,reference,service_name,status,created_date')
       .eq('source', 'instagram').eq('form_data->>instagram', igId(key)).order('created_date', { ascending: false }).limit(ORDER_ROWS)).catch(failed('ig applications')),
     listPrintsForPhone(admin, key).catch(failed('ig prints')),
   ]);
@@ -343,27 +415,74 @@ async function linkedIgKeys(admin, wa) {
   } catch { return []; }
 }
 
+/** "My orders": a list of messages (the orders, then a "pay" prompt when something is unpaid). */
 async function myOrders(admin, wa, lang) {
   const L = S[lang];
   const ig = isIg(wa);
   // Instagram: its own orders, plus the linked WhatsApp number's. WhatsApp: its own, plus any linked Instagram's.
   const linkedPhone = ig ? await igLinkedPhone(admin, wa).catch(() => null) : null;
-  const [mine, others] = await Promise.all([
+  const visitMobile = ig ? (linkedPhone ? phone10(linkedPhone) : null) : phone10(wa);
+  const [mine, others, visits] = await Promise.all([
     ig ? instagramOrders(admin, wa) : phoneOrders(admin, wa),
     ig ? (linkedPhone ? phoneOrders(admin, linkedPhone).then((l) => [l]) : [])
       : linkedIgKeys(admin, wa).then((keys) => Promise.all(keys.map((k) => instagramOrders(admin, k)))),
+    visitMobile ? upcomingFor(admin, visitMobile).catch(failed('appointments')) : [],
   ]);
   const seen = new Set();
   const all = [mine, ...others]
     .flatMap(([apps, prints, ships]) => orderLines(L, apps, prints, ships))
     .filter((r) => (seen.has(r.key) ? false : seen.add(r.key)))
     .sort((x, y) => new Date(y.at) - new Date(x.at));
+  const visitLines = (visits || []).map(N.visitLine);
   // A failed source only counts for the customer's own orders (a linked account's failure stays quiet).
   const partial = (ig ? [mine, ...others] : [mine]).some((l) => l.some((r) => r === null));
-  if (!all.length) return text(partial ? L.ordersFail : (ig ? IG.noOrders : L.noOrders));
+  if (!all.length && !visitLines.length) return [text(partial ? L.ordersFail : (ig ? IG.noOrders : L.noOrders))];
   const shown = all.slice(0, ORDER_ROWS).map((r) => r.line);
   if (all.length > ORDER_ROWS) shown.push(L.ordersMore);
-  return text(L.orders(shown.join('\n')) + (partial ? `\n\n${L.ordersPartial}` : ''));
+  const out = [text(L.orders([...visitLines, ...shown].join('\n')) + (partial ? `\n\n${L.ordersPartial}` : ''))];
+
+  // Unpaid orders: one tap gets a payment link (newest first, three at most).
+  const unpaid = [];
+  const shownKeys = new Set(all.slice(0, ORDER_ROWS).map((r) => r.key));
+  for (const [apps, prints] of [mine, ...others]) {
+    for (const a of apps || []) if (a.status === 'Draft' && a.id && shownKeys.has(a.reference)) unpaid.push({ at: a.created_date, id: `pay:a:${a.id}`, title: N.payApp(a.reference) });
+    for (const o of prints || []) if (o.status === 'pending_payment' && o.payUrl && !o.isTest && shownKeys.has(`print:${o.code}`)) unpaid.push({ at: o.createdAt, id: `pay:p:${o.code}`, title: N.payPrint(o.code) });
+  }
+  const uniq = [...new Map(unpaid.map((u) => [u.id, u])).values()].sort((x, y) => new Date(y.at) - new Date(x.at)).slice(0, 3);
+  if (uniq.length) out.push(buttons(N.payPrompt(uniq.length), uniq.map(({ id, title }) => ({ id, title }))));
+  return out;
+}
+
+/** The customer tapped "Pay …" under My orders. */
+async function payAgain(admin, wa, id) {
+  const [, kind, key] = id.split(':');
+  const ig = isIg(wa);
+  try {
+    if (kind === 'a') {
+      const { data: app } = await admin.from('applications').select('*').eq('id', key).maybeSingle();
+      // Only the customer's own order (same number, or same Instagram account, or its linked WhatsApp).
+      const linked = ig ? await igLinkedPhone(admin, wa).catch(() => null) : null;
+      const mineApp = app && (ig
+        ? (app.source === 'instagram' && app.form_data?.instagram === igId(wa)) || (linked && phone10(app.customer_mobile) === phone10(linked))
+        : phone10(app.customer_mobile) === phone10(wa) || (!!app.form_data?.instagram && (await linkedIgKeys(admin, wa)).includes(igKey(app.form_data.instagram))));
+      if (!mineApp) return text(N.payGone);
+      const r = await payLinkFor(admin, app, wa);
+      if (r.gone) return buttons(N.payGone, [{ id: 'orders', title: S.en.myOrders }, { id: 'menu', title: S.en.menuBtn }]);
+      return linkButton(N.payNow(`${app.service_name} (${app.reference})`, rupees(r.pay.total)), S.en.pay(rupees(r.pay.total)), r.url);
+    }
+    if (kind === 'p') {
+      const keys = [wa, ...(ig ? [] : await linkedIgKeys(admin, wa))];
+      if (ig) { const linked = await igLinkedPhone(admin, wa).catch(() => null); if (linked) keys.push(linked); }
+      const lists = await Promise.all(keys.map((k) => listPrintsForPhone(admin, k).catch(() => [])));
+      const o = lists.flat().find((x) => x.code === key);
+      if (!o || o.status !== 'pending_payment' || !o.payUrl) return buttons(N.payGone, [{ id: 'orders', title: S.en.myOrders }, { id: 'menu', title: S.en.menuBtn }]);
+      return linkButton(N.payNow(`Print order ${o.code}`, perPage(o.amount)), P.pay(perPage(o.amount)), o.payUrl);
+    }
+  } catch (e) {
+    console.error('[wa-pay] again', e?.message || e);
+    return buttons(N.payFail, [{ id: 'contact', title: 'Talk to us' }, { id: 'menu', title: S.en.menuBtn }]);
+  }
+  return text(N.payGone);
 }
 
 // ---------- the conversation ----------
@@ -409,10 +528,12 @@ async function linkOffer(admin, key) {
  * Handle one incoming WhatsApp message (or an Instagram one, turned into WhatsApp's shape by instagram.js).
  * send(msgObject) defaults to the real WhatsApp API. io.download fetches a customer's file (default WhatsApp).
  */
-export async function handleIncoming(admin, msg, contactName, send = (m) => sendMessage(msg.from, m), io = {}) {
+export async function handleIncoming(admin, msg, contactName, rawSend = (m) => sendMessage(msg.from, m), io = {}) {
   const wa = msg.from;
   const ig = isIg(wa);
   const download = io.download || downloadMedia;
+  // Every message in and out goes into the chat log the team reads (Admin › WhatsApp chats).
+  const send = async (m) => { const r = await rawSend(m); logMessage(admin, wa, 'out', summarize(m), 'bot'); return r; };
   const s = await loadSession(admin, wa);
   if (contactName && !s.name) s.name = contactName;
   s.data = s.data || {};
@@ -420,6 +541,22 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
   const reply = msg.interactive?.button_reply?.id || msg.interactive?.list_reply?.id || msg.button?.payload || null;
   const body = msg.type === 'text' ? String(msg.text?.body || '').trim() : '';
   const media = msg.type === 'image' ? msg.image : msg.type === 'document' ? msg.document : null;
+  const loc = msg.type === 'location' && msg.location ? { lat: Number(msg.location.latitude), lng: Number(msg.location.longitude) } : null;
+  await logMessage(admin, wa, 'in', summarize(msg), 'customer');
+
+  // The team is chatting with this customer: the bot stays quiet (the team gets a ping instead).
+  // "menu" from the customer brings the bot back.
+  if (isPaused(s)) {
+    if (reply === 'menu' || /^menu$/i.test(body)) {
+      await setPause(admin, wa, null).catch(() => {});
+      s.paused_until = null;
+    } else {
+      pushToAdmins(admin, { title: `${ig ? 'Instagram' : 'WhatsApp'}: new message`, body: `${s.name || 'Customer'}: ${summarize(msg).slice(0, 120)}`,
+        url: ig ? '/admin-whatsapp' : `/admin-whatsapp-chats?phone=${encodeURIComponent(wa)}`, tag: `wa-chat-${wa}` }).catch(() => {});
+      await saveSession(admin, s).catch(() => {});   // keeps the chat at the top of the team's list
+      return;
+    }
+  }
 
   // WhatsApp: a customer linking their Instagram ("LINK 123456").
   const linkCode = !ig && body ? LINK_WORDS.exec(body)?.[1] : null;
@@ -450,7 +587,7 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
   const L = S[lang];
 
   // Global commands.
-  if (reply === 'menu' || (body && MENU_WORDS.test(body) && s.state !== 'ask_name' && s.state !== 'ask_mobile' && !(s.state === 'print_copies' && /^\d+$/.test(body)) && !(s.state === 'print_password' && !/^(menu|hi|hello)$/i.test(body)))) {
+  if (reply === 'menu' || (body && MENU_WORDS.test(body) && !TEXT_STATES.includes(s.state) && !(s.state === 'print_copies' && /^\d+$/.test(body)) && !(s.state === 'print_password' && !/^(menu|hi|hello)$/i.test(body)))) {
     s.state = 'menu'; s.data = {};
     await saveSession(admin, s);
     return send(mainMenu(lang, ig));
@@ -466,7 +603,18 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
     await saveSession(admin, s);
     return send(buttons(ig ? IG.teamOk : L.teamOk, [{ id: 'menu', title: L.menuBtn }]));
   }
-  if (reply === 'orders') return send(await myOrders(admin, wa, lang));
+  if (reply === 'orders') { for (const m of await myOrders(admin, wa, lang)) await send(m); return; }
+  if (reply?.startsWith('pay:')) return send(await payAgain(admin, wa, reply));
+  if (reply === 'contact') {
+    return send(buttons(N.contact, [{ id: 'team', title: N.chatTeam }, { id: 'appt:call', title: N.callBack }, { id: 'appt:visit', title: N.visit }]));
+  }
+  if (reply === 'appt:visit' || reply === 'appt:call' || reply?.startsWith('ad:') || reply?.startsWith('at:') || reply === 'appt_ok' || reply === 'appt_change') {
+    return send(await handleAppt(admin, s, reply));
+  }
+  // A photo or file while we wait for a typed answer: ask for the answer (don't start a print order by mistake).
+  if (media && TEXT_STATES.includes(s.state)) {
+    return send(buttons(s.state === 'ask_name' ? N.typeNameFirst : s.state === 'ask_mobile' ? N.typeMobileFirst : N.typeFirst, [{ id: 'cancel', title: L.cancel }]));
+  }
   if (ig && reply === 'link_wa') {
     const linked = await igLinkedPhone(admin, wa).catch(() => null);
     if (linked) await send(text(IG.linkedAlready(String(linked).slice(-4))));
@@ -493,7 +641,13 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
 
   // ---------- printing ----------
   if (reply === 'print_help') return send(text(ig ? IG.printHelp() : P.help));
-  if (await handlePrint(admin, s, { reply, body, media }, send, download)) return;
+  if (await handlePrint(admin, s, { reply, body, media, loc }, send, download)) return;
+
+  // Booking: name, then (Instagram) mobile.
+  if (s.state === 'appt_name' || s.state === 'appt_mobile') return send(await handleAppt(admin, s, null, body));
+
+  // A shared location outside a print order.
+  if (loc) return send(buttons(N.locWhere, [{ id: 'print_help', title: 'Print a document' }, { id: 'menu', title: L.menuBtn }]));
 
   // Step: name.
   if (s.state === 'ask_name') {
@@ -564,10 +718,120 @@ export async function handleIncoming(admin, msg, contactName, send = (m) => send
     return send(docsButtons(lang, ig ? IG.notFile : L.notFile));
   }
 
-  // Anything else: remember it (for the team) and show the menu.
+  // Anything else: remember it (for the team), look for a matching service, else show the menu.
   if (body) { s.data.last_text = body.slice(0, 500); await saveSession(admin, s); }
   if (s.state === 'start') { s.state = 'menu'; await saveSession(admin, s); return send(mainMenu(lang, ig)); }
+  if (body && s.state === 'menu') {
+    const found = await typedAnswer(admin, body, lang, ig);
+    if (found?.orders) { for (const m of await myOrders(admin, wa, lang)) await send(m); return; }
+    if (found) return send(found);
+  }
   return send(menuWith(ig ? IG.unknown : L.unknown, lang, ig));
+}
+
+// ---------- booking an office visit or a call back ----------
+const dayRows = (kind, days) => days.map((d) => ({ id: `ad:${kind}:${d.ymd}`, title: d.label, description: `${d.slots.length} time${d.slots.length > 1 ? 's' : ''} free` }));
+const SLOTS_PER_PAGE = 8;
+
+/** Every booking step. reply = a tapped button / list row, body = typed text (name, mobile). Returns the message to send. */
+async function handleAppt(admin, s, reply, body = '') {
+  const ig = isIg(s.phone);
+  const save = () => saveSession(admin, s);
+  const teamBtns = [{ id: 'team', title: N.chatTeam }, { id: 'menu', title: S.en.menuBtn }];
+  const settings = await loadSettings(admin).catch(() => null);
+  if (!settings?.active) { s.state = 'menu'; s.data = {}; await save(); return buttons(N.apptClosed, teamBtns); }
+
+  // 1. Pick a day.
+  if (reply === 'appt:visit' || reply === 'appt:call' || reply === 'appt_change') {
+    const kind = reply === 'appt_change' ? (KINDS[s.data.appt?.kind] ? s.data.appt.kind : 'visit') : reply.slice(5);
+    const days = await openDays(admin, settings);
+    s.state = 'menu'; s.data = { appt: { kind } }; await save();
+    if (!days.length) return buttons(N.apptNoDays, teamBtns);
+    return listMenu(N.apptDays(kind), 'Days', [...dayRows(kind, days), { id: 'menu', title: 'Back to menu' }], 'Days with free times');
+  }
+  // 2. Pick a time on that day (8 at a time).
+  if (reply?.startsWith('ad:')) {
+    const [, kind, ymd, pg] = reply.split(':');
+    if (!KINDS[kind]) return mainMenu('en', ig);
+    const page = Math.max(0, Number(pg) || 0);
+    const days = await openDays(admin, settings, 99);
+    const day = days.find((d) => d.ymd === ymd);
+    if (!day) return days.length ? listMenu(`Sorry, that day is full now.\n\n${N.apptDays(kind)}`, 'Days', [...dayRows(kind, days.slice(0, 9)), { id: 'menu', title: 'Back to menu' }], 'Days with free times') : buttons(N.apptNoDays, teamBtns);
+    const slice = day.slots.slice(page * SLOTS_PER_PAGE, page * SLOTS_PER_PAGE + SLOTS_PER_PAGE);
+    const rows = slice.map((sl) => ({ id: `at:${kind}:${ymd}:${sl.minutes}`, title: sl.label }));
+    if ((page + 1) * SLOTS_PER_PAGE < day.slots.length) rows.push({ id: `ad:${kind}:${ymd}:${page + 1}`, title: N.later, description: N.laterD });
+    rows.push({ id: `appt:${kind}`, title: N.otherDay });
+    return listMenu(N.apptSlots(day.label), 'Times', rows, 'Free times');
+  }
+  // 3. Time picked: ask the name.
+  if (reply?.startsWith('at:')) {
+    const [, kind, ymd, min] = reply.split(':');
+    if (!KINDS[kind] || !/^\d{4}-\d{2}-\d{2}$/.test(ymd || '') || !/^\d{1,4}$/.test(min || '')) return mainMenu('en', ig);
+    s.state = 'appt_name'; s.data = { appt: { kind, ymd, minutes: Number(min) } }; await save();
+    return buttons(N.apptName(kind), [{ id: 'cancel', title: S.en.cancel }]);
+  }
+  const a = s.data.appt || {};
+  const confirmMsg = () => buttons(N.apptConfirm(a.kind, fmtFull(slotInstant(a.ymd, a.minutes)), a.name, a.mobile),
+    [{ id: 'appt_ok', title: N.confirm }, { id: 'appt_change', title: N.change }, { id: 'cancel', title: S.en.cancel }]);
+  // 4. Name (and on Instagram, a mobile number), then confirm.
+  if (s.state === 'appt_name') {
+    const name = String(body || '').replace(/\s+/g, ' ').trim();
+    if (!name || name.length < 2 || name.length > 60 || /\d{4,}/.test(name)) return text(S.en.badName);
+    a.name = name; s.name = s.name || name;
+    if (ig) { s.state = 'appt_mobile'; s.data.appt = a; await save(); return text('Thank you. Please type the *10-digit mobile number* we can call about this booking.'); }
+    a.mobile = phone10(s.phone);
+    s.state = 'appt_confirm'; s.data.appt = a; await save();
+    return confirmMsg();
+  }
+  if (s.state === 'appt_mobile') {
+    const digits = String(body || '').replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
+    if (!/^[6-9]\d{9}$/.test(digits)) return text(IG.badMobile);
+    a.mobile = digits;
+    s.state = 'appt_confirm'; s.data.appt = a; await save();
+    return confirmMsg();
+  }
+  // 5. Confirm: the database checks the time again and saves it.
+  if (reply === 'appt_ok') {
+    if (s.state !== 'appt_confirm' || !a.name || !a.mobile || !KINDS[a.kind]) return mainMenu('en', ig);
+    try {
+      const { appt, settings: st } = await book(admin, { kind: a.kind, ymd: a.ymd, minutes: a.minutes, name: a.name, mobile: a.mobile, channel: ig ? 'instagram' : 'whatsapp' });
+      s.state = 'menu'; s.data = {}; await save();
+      pushToAdmins(admin, { title: `New ${KINDS[a.kind].toLowerCase()} (${ig ? 'Instagram' : 'WhatsApp'})`, body: `${a.name} · ${fmtFull(appt.slot_start)}`, url: '/admin-appointments', tag: `appt-${appt.id}` }).catch(() => {});
+      return buttons(N.apptBooked(appt, a.kind, st.location || businessInfo.address, st.note), [{ id: 'orders', title: S.en.myOrders }, { id: 'menu', title: S.en.menuBtn }]);
+    } catch (e) {
+      if (e?.userFacing) return buttons(`Sorry: ${e.message}`, [{ id: `appt:${a.kind}`, title: 'Pick another time' }, { id: 'team', title: N.chatTeam }, { id: 'cancel', title: S.en.cancel }]);
+      console.error('[wa-appt] book', e?.message || e);
+      return buttons(N.apptFail, [{ id: `appt:${a.kind}`, title: 'Pick another time' }, { id: 'team', title: N.chatTeam }]);
+    }
+  }
+  return mainMenu('en', ig);
+}
+
+// ---------- typed questions ("pan card", "passport price", "xerox") ----------
+async function searchServices(admin, q) {
+  const words = [...new Set(String(q).toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').split(/\s+/)
+    .map((w) => SEARCH_ALIAS[w] || w).filter((w) => w.length >= 3 && !SEARCH_STOP.has(w)))].slice(0, 5);
+  if (!words.length) return [];
+  const { data, error } = await admin.from('services').select('id,name,category,short_description,display_order')
+    .eq('active', true).or(words.map((w) => `name.ilike.%${w}%,category.ilike.%${w}%`).join(','));
+  if (error) { console.error('[wa-search]', error.message); return []; }
+  const score = (r) => words.reduce((t, w) => t + (r.name.toLowerCase().includes(w) ? 2 : 0) + (String(r.category || '').toLowerCase().includes(w) ? 1 : 0), 0);
+  return (data || []).map((r) => ({ ...r, score: score(r) })).filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score || (a.display_order ?? 999) - (b.display_order ?? 999) || a.name.localeCompare(b.name)).slice(0, 9);
+}
+
+/** A reply for typed text, or null. */
+async function typedAnswer(admin, body, lang, ig) {
+  const t = body.toLowerCase();
+  if (/\b(xerox|print|prints|printout|print out|zerox|photocopy|copies)\b/.test(t)) return text(ig ? IG.printHelp() : P.help);
+  if (/\b(my orders?|order status|status|track|tracking)\b/.test(t)) return { orders: true };
+  if (/\b(appointment|book a visit|visit|call me|callback|call back)\b/.test(t)) return buttons(N.contact, [{ id: 'team', title: N.chatTeam }, { id: 'appt:call', title: N.callBack }, { id: 'appt:visit', title: N.visit }]);
+  const found = await searchServices(admin, body).catch(() => []);
+  if (found.length === 1) { const svc = await getService(admin, found[0].id); if (svc) return serviceCard(svc, lang); }
+  if (!found.length) return null;
+  const rows = found.map((r) => ({ id: `svc:${r.id}`, title: r.name, description: r.name.length > 24 ? r.name : (r.short_description || r.category || '') }));
+  const m = listMenu(N.found(body.slice(0, 40)), S[lang].servicesBtn, [...rows, { id: 'menu', title: S[lang].back }], 'Matching services');
+  return m;
 }
 
 // ---------- printing on WhatsApp ----------
@@ -602,39 +866,101 @@ const MAX_COPIES = 100;
 const printFlow = (st) => typeof st === 'string' && st.startsWith('print_');
 
 async function askShop(s, send) {
+  const pr = s.data.print;
+  const ig = isIg(s.phone);
   let all = [];
-  try { all = await printableShops(); } catch (e) { console.error('[wa-print] shops', e); }
+  try { all = await printableShops(pr.loc || null); } catch (e) { console.error('[wa-print] shops', e); }
   // Only shops whose printer can do what the customer chose (colour, both sides).
-  const wantColor = s.data.print.colorMode === 'color', wantDuplex = !!s.data.print.duplex;
-  const wantGlossy = s.data.print.paper === 'glossy';
+  const wantColor = pr.colorMode === 'color', wantDuplex = !!pr.duplex;
+  const wantGlossy = pr.paper === 'glossy';
   const shops = all.filter((sh) => (!wantColor || sh.can?.color !== false) && (!wantDuplex || sh.can?.duplex !== false) && (!wantGlossy || sh.prices?.glossy));
   if (all.length && !shops.length) {
     // Shops are open, but none can print this: offer the choice they can.
     if (wantColor && all.some((sh) => sh.can?.color !== false) === false) {
-      s.state = 'print_color'; s.data.print.colorMode = null;
+      s.state = 'print_color'; pr.colorMode = null;
       return { state: s, msg: buttons(P.noColorShop, [{ id: 'pm:bw', title: 'Black & white' }, { id: 'cancel', title: 'Cancel' }]) };
     }
-    s.state = 'print_sides'; s.data.print.duplex = null;
+    s.state = 'print_sides'; pr.duplex = null;
     return { state: s, msg: buttons(P.noDuplexShop, [{ id: 'ps:1', title: 'One side' }, { id: 'cancel', title: 'Cancel' }]) };
   }
   if (!shops.length) {
     s.state = 'menu'; s.data = {};
-    return { state: s, msg: buttons(P.noShop, [{ id: 'team', title: S.en.team }, { id: 'menu', title: S.en.menuBtn }]) };
+    return { state: s, msg: buttons(P.noShop, [{ id: 'contact', title: 'Talk to us' }, { id: 'menu', title: S.en.menuBtn }]) };
   }
-  const isColor = s.data.print.colorMode === 'color';
-  const rows = shops.slice(0, 9).map((sh) => {
-    const pr = sh.prices || {};
-    const glossyPick = s.data.print.paper === 'glossy';
-    const price = glossyPick ? pr.glossy : isColor ? pr.color : pr.bw;
-    return { id: `pshop:${sh.slug}`, title: sh.name, description: [`${glossyPick ? 'Glossy' : isColor ? 'Colour' : 'B&W'} ${perPage(price)}/page`, sh.area || sh.city || ''].filter(Boolean).join(' · ') };
+  const isColor = pr.colorMode === 'color';
+  const pick = shops.slice(0, 9);
+  const rows = pick.map((sh) => {
+    const p = sh.prices || {};
+    const price = wantGlossy ? p.glossy : isColor ? p.color : p.bw;
+    return { id: `pshop:${sh.slug}`, title: sh.name, description: [`${wantGlossy ? 'Glossy' : isColor ? 'Colour' : 'B&W'} ${perPage(price)}/page`, Number.isFinite(sh.km) ? `${sh.km} km` : '', sh.area || sh.city || ''].filter(Boolean).join(' · ') };
   });
   s.state = 'print_shop';
-  s.data.print.shops = Object.fromEntries(shops.slice(0, 9).map((sh) => [sh.slug, sh.name]));
-  return { state: s, msg: listMenu(P.shop(isIg(s.phone) ? 'Pick a shop below.' : 'Tap *Shops* and pick one.'), 'Shops', [...rows, { id: 'cancel', title: 'Cancel' }], 'Print shops') };
+  pr.shops = Object.fromEntries(pick.map((sh) => [sh.slug, sh.name]));
+  // What each shop offers besides paying online: pay at the counter (up to its limit), doorstep delivery (WhatsApp only: needs a location).
+  pr.info = Object.fromEntries(pick.map((sh) => [sh.slug, {
+    counter: sh.counter && Number(sh.counter.max) > 0 ? Number(sh.counter.max) : null,
+    door: !ig && Number.isFinite(Number(sh.lat)) && Number.isFinite(Number(sh.lng)) && sh.lat !== null,
+  }]));
+  const tip = !ig && !pr.loc ? `\n\n${N.locTip}` : '';
+  return { state: s, msg: listMenu(P.shop((ig ? 'Pick a shop below.' : 'Tap *Shops* and pick one.') + tip), 'Shops', [...rows, { id: 'cancel', title: 'Cancel' }], pr.loc ? 'Nearest shops' : 'Print shops') };
+}
+
+/** How to pay / get the prints, when the shop offers more than "pay online, collect". */
+function fulfilChoice(pr, slug) {
+  const info = pr.info?.[slug] || {};
+  const body = N.fulfil(pr.shops[slug], info.counter ? perPage(info.counter) : null) + (info.door ? N.fulfilDoor : '');
+  return buttons(body, [
+    { id: 'pf:online', title: N.payOnline },
+    ...(info.counter ? [{ id: 'pf:counter', title: N.payCounter }] : []),
+    ...(info.door ? [{ id: 'pf:door', title: N.homeDelivery }] : []),
+  ]);
+}
+
+const locationRequest = (body) => ({ type: 'interactive', interactive: { type: 'location_request_message', body: { text: body }, action: { name: 'send_location' } } });
+
+/** Uploads the file and makes the print order. mode: 'online' | 'counter' | 'door'. */
+async function placePrint(admin, s, mode, send, download, save, out) {
+  const pr = s.data.print;
+  const slug = pr.slug;
+  await send(text(P.working));
+  try {
+    let blobUrl = pr.blob_url || null;   // already uploaded (a PDF the customer unlocked with its password)
+    if (!blobUrl) {
+      const { buffer, mime } = await download(pr.media_id);
+      if (buffer.length > PRINT_MAX_BYTES) { s.state = 'menu'; s.data = {}; await save(); return out(text(P.tooBig)); }
+      blobUrl = await uploadPrintFile(buffer, pr.filename, PRINT_TYPES[mime] ? mime : pr.mime);
+      pr.blob_url = blobUrl;   // a "Try again" doesn't upload the file twice
+    }
+    const appRef = await printRefFor(admin, s.phone);
+    const o = await createPrintOrder({
+      blobUrl, filename: pr.filename, copies: pr.copies, colorMode: pr.colorMode, duplex: !!pr.duplex, shopSlug: slug, appRef,
+      paper: pr.paper === 'glossy' ? 'glossy' : undefined,
+      ...(mode === 'counter' ? { payMode: 'counter' } : {}),
+      ...(mode === 'door' ? { delivery: { name: s.name && s.name.length >= 2 ? s.name.slice(0, 60) : 'WhatsApp customer', phone: phone10(s.phone), address: pr.addr, lat: pr.loc.lat, lng: pr.loc.lng } } : {}),
+    });
+    const shop = pr.shops[slug];
+    const copy = { copies: pr.copies, colorMode: pr.colorMode, duplex: pr.duplex, paper: pr.paper };
+    s.state = 'menu'; s.data = { last_print: o.code };
+    await save();
+    if (mode === 'counter' && o.counter) return out(buttons(N.counterPlaced(o, shop, copy, !!o.autoPrint), [{ id: 'orders', title: S.en.myOrders }, { id: 'menu', title: S.en.menuBtn }]));
+    if (mode === 'counter') return out(linkButton(`${N.counterNo(o.counterError || 'This shop takes online payment only.')}\n\n${P.placed(o, shop, copy)}`, P.pay(perPage(o.amount)), o.payUrl));
+    if (mode === 'door') return out(linkButton(P.placed(o, shop, copy).replace('🏪 Collect at:', '🏪 Printed at:') + N.doorPlaced(pr.addr, perPage(o.deliveryFee || 0)), P.pay(perPage(o.amount)), o.payUrl));
+    return out(linkButton(P.placed(o, shop, copy), P.pay(perPage(o.amount)), o.payUrl));
+  } catch (e) {
+    console.error('[wa-print] order', e?.status, e?.message);
+    if (e?.code === 'pdf_password' || /password/i.test(String(e?.message || ''))) {
+      // Trying again with the same locked file can never work: ask for an unlocked copy instead.
+      s.state = 'menu'; s.data = {}; await save();
+      return out(buttons(P.locked, [{ id: 'contact', title: 'Talk to us' }, { id: 'menu', title: S.en.menuBtn }]));
+    }
+    s.state = 'print_retry'; await save();
+    const msg = e?.userFacing ? `Sorry: ${e.message}` : P.fail;
+    return out(buttons(msg, [{ id: `pagain:${mode}`, title: 'Try again' }, { id: 'contact', title: 'Talk to us' }, { id: 'cancel', title: 'Cancel' }]));
+  }
 }
 
 /** True when the message belonged to a print order (and was answered). */
-async function handlePrint(admin, s, { reply, body, media }, send, download = downloadMedia) {
+async function handlePrint(admin, s, { reply, body, media, loc }, send, download = downloadMedia) {
   const save = () => saveSession(admin, s);
   const out = async (m) => { await send(m); return true; };
   // A file outside a service order starts a print order (even in the middle of another print order).
@@ -737,32 +1063,49 @@ async function handlePrint(admin, s, { reply, body, media }, send, download = do
     const r = await askShop(s, send); await save(); return out(r.msg);
   }
   if (s.state === 'print_shop') {
+    // A shared location here: show the nearest shops first.
+    if (loc) { pr.loc = loc; const r = await askShop(s, send); await save(); return out(r.msg); }
     const slug = reply?.startsWith('pshop:') ? reply.slice(6) : null;
     if (!slug || !pr.shops?.[slug]) { const r = await askShop(s, send); await save(); return out(r.msg); }
-    await send(text(P.working));
-    try {
-      let blobUrl = pr.blob_url || null;   // already uploaded (a PDF the customer unlocked with its password)
-      if (!blobUrl) {
-        const { buffer, mime } = await download(pr.media_id);
-        if (buffer.length > PRINT_MAX_BYTES) { s.state = 'menu'; s.data = {}; await save(); return out(text(P.tooBig)); }
-        blobUrl = await uploadPrintFile(buffer, pr.filename, PRINT_TYPES[mime] ? mime : pr.mime);
-      }
-      const appRef = await printRefFor(admin, s.phone);
-      const o = await createPrintOrder({ blobUrl, filename: pr.filename, copies: pr.copies, colorMode: pr.colorMode, duplex: !!pr.duplex, shopSlug: slug, appRef, paper: pr.paper === 'glossy' ? 'glossy' : undefined });
-      const shop = pr.shops[slug];
-      s.state = 'menu'; s.data = { last_print: o.code };
-      await save();
-      return out(linkButton(P.placed(o, shop, pr), P.pay(perPage(o.amount)), o.payUrl));
-    } catch (e) {
-      console.error('[wa-print] order', e?.status, e?.message);
-      if (e?.code === 'pdf_password' || /password/i.test(String(e?.message || ''))) {
-        // Trying again with the same locked file can never work: ask for an unlocked copy instead.
-        s.state = 'menu'; s.data = {}; await save();
-        return out(buttons(P.locked, [{ id: 'team', title: S.en.team }, { id: 'menu', title: S.en.menuBtn }]));
-      }
-      const msg = e?.userFacing ? `Sorry: ${e.message}` : P.fail;
-      return out(buttons(msg, [{ id: `pshop:${slug}`, title: 'Try again' }, { id: 'team', title: S.en.team }, { id: 'cancel', title: 'Cancel' }]));
+    pr.slug = slug;
+    const info = pr.info?.[slug] || {};
+    if (info.counter || info.door) { s.state = 'print_fulfil'; await save(); return out(fulfilChoice(pr, slug)); }
+    return placePrint(admin, s, 'online', send, download, save, out);
+  }
+  if (s.state === 'print_fulfil' || s.state === 'print_dl_loc' || s.state === 'print_dl_addr' || s.state === 'print_retry') {
+    if (!pr.slug || !pr.shops?.[pr.slug]) { const r = await askShop(s, send); await save(); return out(r.msg); }
+    const info = pr.info?.[pr.slug] || {};
+    if (reply?.startsWith('pagain:')) {
+      const mode = reply.slice(7);
+      if (mode === 'door' && !(pr.addr && pr.loc)) return out(fulfilChoice(pr, pr.slug));
+      return placePrint(admin, s, ['online', 'counter', 'door'].includes(mode) ? mode : 'online', send, download, save, out);
     }
+    if (reply === 'pf:online') return placePrint(admin, s, 'online', send, download, save, out);
+    if (reply === 'pf:counter' && info.counter) return placePrint(admin, s, 'counter', send, download, save, out);
+    if ((reply === 'pf:door' && info.door) || (loc && s.state !== 'print_retry')) {
+      if (loc) pr.loc = loc;
+      if (!pr.loc) {
+        s.state = 'print_dl_loc'; await save();
+        return out(locationRequest(N.askLoc));
+      }
+      try {
+        const q = await deliveryQuote(pr.slug, pr.loc);
+        pr.dl = q; s.state = 'print_dl_addr'; await save();
+        return out(buttons(N.locOk(q.km, perPage(q.fee)), [{ id: 'pf:online', title: 'Collect instead' }, { id: 'cancel', title: 'Cancel' }]));
+      } catch (e) {
+        if (!e?.userFacing) console.error('[wa-print] delivery quote', e?.message);
+        s.state = 'print_fulfil'; await save();
+        return out(buttons(N.noDoor(e?.userFacing ? e.message : 'Sorry, we could not work out the delivery fee right now.'), [{ id: 'pf:online', title: N.payOnline }, ...(info.counter ? [{ id: 'pf:counter', title: N.payCounter }] : []), { id: 'cancel', title: 'Cancel' }]));
+      }
+    }
+    if (s.state === 'print_dl_loc') return out(locationRequest(N.askLoc));
+    if (s.state === 'print_dl_addr') {
+      const addr = String(body || '').replace(/\s+/g, ' ').trim();
+      if (addr.length < 8 || addr.length > 300) return out(buttons(N.badAddr, [{ id: 'pf:online', title: 'Collect instead' }, { id: 'cancel', title: 'Cancel' }]));
+      pr.addr = addr;
+      return placePrint(admin, s, 'door', send, download, save, out);
+    }
+    return out(fulfilChoice(pr, pr.slug));
   }
   return false;
 }
@@ -835,7 +1178,25 @@ export const statusUpdateOnInstagram = (admin, app) => updateInstagramCustomer(a
   buttons(`Hello ${app.customer_name || 'there'}, your DocuFast order ${app.reference} for ${app.service_name} is now: *${S.en.status[app.status] || app.status}*.`, [{ id: 'orders', title: S.en.myOrders }, { id: 'menu', title: S.en.menuBtn }]),
   { viaWhatsApp: (phone) => sendStatusUpdate({ ...app, form_data: { ...app.form_data, whatsapp: phone, language: 'en' } }) });
 
-/** "Payment received" for a document order placed on Instagram. */
-export const paymentOnInstagram = (admin, app, total) => updateInstagramCustomer(admin, igKey(app.form_data?.instagram),
-  text(`✅ Payment of ₹${total} received (${app.reference}). Your ${app.service_name} order is now with our team for review. We will update you at every step.`),
-  { viaWhatsApp: (phone) => sendMessage(phone, text(`✅ Payment of ₹${total} received (${app.reference}). Your ${app.service_name} order is now with our team for review. We will update you at every step.`)).then(() => ({ sent: 1 })) });
+/** The payment receipt sent in the chat when a document order is paid (WhatsApp and Instagram). */
+export function receiptText(app, pay, lang = 'en') {
+  const when = new Date(pay.paid_at || Date.now()).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+  const rows = [
+    `*Order:* ${app.reference}`,
+    `*Service:* ${app.service_name}`,
+    ...(Number(pay.service_charge) ? [`*Service charge:* ${rupees(pay.service_charge)}`] : []),
+    ...(Number(pay.other_charges) ? [`*Other charges:* ${rupees(pay.other_charges)}`] : []),
+    `*Amount paid:* ${rupees(pay.total)}`,
+    `*Paid on:* ${when}`,
+    `*Payment ID:* ${pay.razorpay_payment_id || pay.razorpay_order_id || pay.reference}`,
+  ].join('\n');
+  const head = lang === 'te'
+    ? `✅ *చెల్లింపు అందింది* – రసీదు\n\n${rows}\n\nమీ ఆర్డర్ ఇప్పుడు మా టీమ్ పరిశీలనలో ఉంది. ప్రతి దశలో మీకు అప్‌డేట్ ఇస్తాం.`
+    : `✅ *Payment received* – your receipt\n\n${rows}\n\nYour order is now with our team for review. We will update you at every step.`;
+  return `${head}\n\n_This is a payment receipt, not a tax invoice. Any official fee is paid by you directly to the department._`;
+}
+
+/** "Payment received" (with the receipt) for a document order placed on Instagram. */
+export const paymentOnInstagram = (admin, app, pay) => updateInstagramCustomer(admin, igKey(app.form_data?.instagram),
+  text(receiptText(app, pay)),
+  { viaWhatsApp: (phone) => sendMessage(phone, text(receiptText(app, pay))).then(() => ({ sent: 1 })) });

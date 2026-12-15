@@ -2,31 +2,70 @@
 //   GET  : Meta checks the webhook once during setup (hub.verify_token must equal WHATSAPP_VERIFY_TOKEN).
 //   POST : incoming customer messages. Only accepted when signed with our Meta App Secret.
 //   GET ?admin=prints : admin only – print orders customers placed on WhatsApp (Admin › WhatsApp prints).
-//                       Lives here because the Vercel Hobby plan allows 12 functions.
+//   GET ?admin=chats / ?admin=chat&phone=…  : admin only – the chat log (Admin › WhatsApp chats).
+//   POST ?admin=send {phone,text} : admin only – the team replies from the bot number (bot goes quiet 2 h).
+//   POST ?admin=bot {phone,on}    : admin only – hand the chat back to the bot (on: true) or pause it.
+//                       These live here because the Vercel Hobby plan allows 12 functions.
 // Meta expects a quick 200; we answer each message before replying, and never throw back to Meta
 // (a non-200 makes Meta resend the same message again and again).
 import { adminClient, readRawBody, send, requireUser, HttpError } from './_lib/core.js';
-import { verifyMetaSignature, waConfigured, markRead } from './_lib/whatsapp.js';
+import { verifyMetaSignature, waConfigured, markRead, sendMessage, text } from './_lib/whatsapp.js';
+import { listChats, getChat, teamSend, setPause, PAUSE_MS } from './_lib/wa-inbox.js';
 import { handleIncoming } from './_lib/wa-bot.js';
 import { listWhatsAppPrints } from './_lib/wa-print.js';
 
 export const config = { api: { bodyParser: false } };
 
-export default async function whatsappWebhook(req, res) {
-  if (req.method === 'GET' && new URL(req.url, 'https://x').searchParams.get('admin') === 'prints') {
-    try {
-      const admin = adminClient();
-      const user = await requireUser(req, admin);
-      const { data: prof } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
-      if (prof?.role !== 'admin') throw new HttpError(403, 'Not allowed');
-      res.setHeader('Cache-Control', 'no-store');
-      return send(res, 200, { orders: await listWhatsAppPrints(admin) });
-    } catch (e) {
-      if (e instanceof HttpError) return send(res, e.status, { error: e.message });
-      console.error('[whatsapp] prints list', e?.message);
-      return send(res, 502, { error: 'Could not load WhatsApp print orders right now.' });
+async function requireAdmin(req, admin) {
+  const user = await requireUser(req, admin);
+  const { data: prof } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
+  if (prof?.role !== 'admin') throw new HttpError(403, 'Not allowed');
+  return user;
+}
+const validPhone = (p) => /^\d{10,15}$/.test(String(p || ''));
+
+/** Admin screens (orders list and team chat). Returns true when it answered. */
+async function adminRoute(req, res, what) {
+  const admin = adminClient();
+  try {
+    await requireAdmin(req, admin);
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'GET' && what === 'prints') return send(res, 200, { orders: await listWhatsAppPrints(admin) }), true;
+    if (req.method === 'GET' && what === 'chats') return send(res, 200, { chats: await listChats(admin) }), true;
+    if (req.method === 'GET' && what === 'chat') {
+      const phone = new URL(req.url, 'https://x').searchParams.get('phone');
+      if (!validPhone(phone)) throw new HttpError(400, 'Invalid number');
+      return send(res, 200, await getChat(admin, phone)), true;
     }
+    if (req.method === 'POST' && (what === 'send' || what === 'bot')) {
+      let b = {};
+      try { b = JSON.parse((await readRawBody(req)) || '{}'); } catch { throw new HttpError(400, 'Invalid JSON'); }
+      if (!validPhone(b.phone)) throw new HttpError(400, 'Invalid number');
+      if (what === 'send') {
+        if (!waConfigured()) throw new HttpError(503, 'WhatsApp is not set up');
+        try { return send(res, 200, await teamSend(admin, b.phone, b.text, { sendMessage, text })), true; } catch (e) {
+          if (e?.status && e.status < 500 && !e.body) throw new HttpError(e.status, e.message);
+          console.error('[whatsapp] team send', e?.status, e?.message, e?.body ? JSON.stringify(e.body) : '');
+          throw new HttpError(502, e?.body?.error?.message ? `WhatsApp said: ${e.body.error.message}` : 'Could not send the message right now.');
+        }
+      }
+      const until = b.on ? null : Date.now() + PAUSE_MS;
+      await setPause(admin, b.phone, until);
+      return send(res, 200, { ok: true, paused: !b.on, pausedUntil: until ? new Date(until).toISOString() : null }), true;
+    }
+    throw new HttpError(404, 'Not found');
+  } catch (e) {
+    if (e instanceof HttpError) return send(res, e.status, { error: e.message }), true;
+    console.error(`[whatsapp] admin ${what}`, e?.message);
+    // The chat table may not be there yet (migration 020).
+    const missing = /wa_messages|paused_until/.test(String(e?.message || ''));
+    return send(res, 502, { error: missing ? 'The chat log is not set up yet (database update 020).' : what === 'prints' ? 'Could not load WhatsApp print orders right now.' : 'Could not load the chats right now.' }), true;
   }
+}
+
+export default async function whatsappWebhook(req, res) {
+  const adminWhat = new URL(req.url, 'https://x').searchParams.get('admin');
+  if (adminWhat) return adminRoute(req, res, adminWhat);
   if (req.method === 'GET') {
     // Read the query straight from the URL (dots in "hub.mode" must not be treated as nesting).
     const q = Object.fromEntries(new URL(req.url, 'https://x').searchParams);

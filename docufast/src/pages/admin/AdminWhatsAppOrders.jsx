@@ -108,7 +108,7 @@ export default function AdminWhatsAppOrders() {
   return (
     <AdminLayout
       title="WhatsApp & Instagram orders"
-      action={<div className="flex gap-2"><InstagramMenuButton /><button type="button" onClick={() => { setLoading(true); loadAll().finally(() => setLoading(false)); }} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-white px-3 text-xs font-semibold text-navy"><RefreshCw className="h-4 w-4" /> Refresh</button></div>}
+      action={<div className="flex gap-2"><Link to="/admin-whatsapp-chats" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-white px-3 text-xs font-semibold text-emerald-700"><MessageCircle className="h-4 w-4" /> Chats</Link><InstagramMenuButton /><button type="button" onClick={() => { setLoading(true); loadAll().finally(() => setLoading(false)); }} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-white px-3 text-xs font-semibold text-navy"><RefreshCw className="h-4 w-4" /> Refresh</button></div>}
     >
       <div className="mb-3 grid grid-cols-3 gap-2">
         <Stat label="Paid today" value={todayCount} />

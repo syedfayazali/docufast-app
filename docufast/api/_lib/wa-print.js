@@ -31,9 +31,11 @@ async function call(body, fetchImpl = fetch) {
   return j;
 }
 
-/** Shops that can print right now (open, printer online). */
-export async function printableShops(fetchImpl = fetch) {
-  const r = await fetchImpl(`${PRINT_BASE}/api/nearby`);
+/** Shops that can print right now (open, printer online). from = { lat, lng } puts the nearest first (with km). */
+export async function printableShops(from, fetchImpl = fetch) {
+  if (typeof from === 'function') { fetchImpl = from; from = null; }
+  const q = from && Number.isFinite(Number(from.lat)) && Number.isFinite(Number(from.lng)) ? `?lat=${Number(from.lat)}&lng=${Number(from.lng)}` : '';
+  const r = await fetchImpl(`${PRINT_BASE}/api/nearby${q}`);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Could not load shops');
   return (j.shops || []).filter((s) => s.canPrint);
@@ -46,8 +48,20 @@ export async function uploadPrintFile(buffer, filename, mime, fetchImpl) {
   return blob.url;
 }
 
-/** Creates the order. Returns { code, amount (paise), pages, copies, payUrl }. */
+/** Creates the order. Returns { code, amount (paise), pages, copies, payUrl }.
+ *  o.payMode = 'counter' asks for pay at the counter (answer has counter: true, or counterError when the shop said no);
+ *  o.delivery = { name, phone, address, lat, lng } books doorstep delivery (answer has deliveryFee in paise). */
 export const createPrintOrder = (o, fetchImpl) => call({ action: 'create', ...o }, fetchImpl);
+
+/** Doorstep delivery fee from a shop to the customer's shared location: { km, fee (paise) } or throws with the reason. */
+export async function deliveryQuote(shopSlug, { lat, lng }, fetchImpl = fetch) {
+  const r = await fetchImpl(`${PRINT_BASE}/api/delivery-quote`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ shopSlug, lat, lng }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || 'Delivery is not available right now.'); e.userFacing = r.status < 500 && !!j.error; throw e; }
+  return { km: j.km, fee: j.fee };
+}
 
 /** The private reference this WhatsApp number's print orders carry (made once, kept). */
 export async function printRefFor(admin, phone) {

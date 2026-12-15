@@ -234,16 +234,18 @@ async function markPaid({ admin, pay, orderId, rzpPaymentId }) {
         const { igConfigured } = await import('./instagram.js');
         if (igConfigured()) {
           const { paymentOnInstagram } = await import('./wa-bot.js');
-          await paymentOnInstagram(admin, app, pay.total);
+          await paymentOnInstagram(admin, app, updated);
         }
       }
       if (app?.source === 'whatsapp' && app.form_data?.whatsapp) {
-        const { sendMessage, text, waConfigured } = await import('./whatsapp.js');
+        const { sendMessage, text, buttons, waConfigured } = await import('./whatsapp.js');
         if (waConfigured()) {
-          const te = app.form_data.language === 'te';
-          await sendMessage(app.form_data.whatsapp, text(te
-            ? `✅ ₹${pay.total} చెల్లింపు అందింది (${app.reference}). మీ ${app.service_name} ఆర్డర్ ఇప్పుడు మా టీమ్ పరిశీలనలో ఉంది. ప్రతి దశలో మీకు అప్‌డేట్ ఇస్తాం.`
-            : `✅ Payment of ₹${pay.total} received (${app.reference}). Your ${app.service_name} order is now with our team for review. We will update you at every step.`));
+          // The receipt goes in the chat (WhatsApp customers have no e-mail with us).
+          const { receiptText } = await import('./wa-bot.js');
+          const { logMessage } = await import('./wa-inbox.js');
+          const body = receiptText(app, updated, app.form_data.language === 'te' ? 'te' : 'en');
+          await sendMessage(app.form_data.whatsapp, buttons(body, [{ id: 'orders', title: 'My orders' }, { id: 'menu', title: 'Menu' }]));
+          await logMessage(admin, app.form_data.whatsapp, 'out', body, 'bot');
         }
       }
     } catch (e) {
