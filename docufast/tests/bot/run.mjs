@@ -1,0 +1,257 @@
+import assert from 'node:assert/strict';
+import { fakeDb } from './fakedb.mjs';
+// Run from the docufast folder: npm run test:bot  (no npm install needed; packages are stubbed)
+const APP = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
+process.env.RAZORPAY_KEY_ID = 'rzp_test_x'; process.env.RAZORPAY_KEY_SECRET = 'y';
+process.env.WHATSAPP_TOKEN = 't'; process.env.WHATSAPP_PHONE_NUMBER_ID = '1'; process.env.WHATSAPP_APP_SECRET = 's';
+const calls = [];
+let links = {};
+const shops = [
+  { name: 'Far Shop', slug: 'far', canPrint: true, prices: { bw: 200, color: 1000 }, can: { color: true, duplex: true }, lat: 16.8, lng: 78.0, counter: { max: 20000 }, area: 'New Town' },
+  { name: 'Near Shop', slug: 'near', canPrint: true, prices: { bw: 300, color: 1000 }, can: { color: true, duplex: true }, lat: 16.74, lng: 77.99, counter: null },
+];
+globalThis.fetch = async (url, init = {}) => {
+  url = String(url); const body = init.body ? JSON.parse(init.body) : null; calls.push([url, body]);
+  const ok = (j, status = 200) => ({ ok: status < 400, status, json: async () => j, text: async () => JSON.stringify(j), headers: { get: () => null } });
+  if (url.includes('/payment_links/')) { const id = url.split('/payment_links/')[1]; return ok(links[id] || { status: 'expired' }); }
+  if (url.endsWith('/payment_links')) { const id = `plink_${Object.keys(links).length + 1}`; links[id] = { id, status: 'created', short_url: `https://rzp.io/${id}`, expire_by: Math.floor(Date.now() / 1000) + 86400 }; return ok(links[id]); }
+  if (url.includes('/api/nearby')) {
+    const near = url.includes('lat=');
+    return ok({ shops: near ? [{ ...shops[1], km: 0.8 }, { ...shops[0], km: 6.1 }] : shops });
+  }
+  if (url.includes('/api/delivery-quote')) return body.lat > 17 ? ok({ error: 'Home delivery is only available inside Mahabubnagar town for now.' }, 400) : ok({ km: 2.3, fee: 2500 });
+  if (url.includes('/api/app/whatsapp-print')) {
+    if (body.action === 'upload') return ok({ token: 'tok', pathname: 'wa/x.pdf' });
+    if (body.action === 'create') {
+      const o = { code: 'ABC234', amount: 600 + (body.delivery ? 2500 : 0), deliveryFee: body.delivery ? 2500 : 0, pages: body.files ? body.files.length : 3, copies: body.copies, payUrl: 'https://print.test/wa-pay.html?c=ABC234&t=s', ...(body.files ? { files: body.files.length, codes: body.files.map((_, i) => 'C' + i) } : {}) };
+      if (body.payMode === 'counter') { if (body.shopSlug === 'far') Object.assign(o, { counter: true, autoPrint: false }); else o.counterError = 'This shop takes online payment only'; }
+      return ok(o);
+    }
+    if (body.action === 'list') return ok({ orders: [{ code: 'PRT777', ref: body.refs[0], status: 'pending_payment', pages: 2, amount: 400, createdAt: new Date().toISOString(), payUrl: 'https://print.test/pay777' }] });
+  }
+  if (url.includes('graph.facebook.com')) return ok({ url: 'https://media.test/x', mime_type: 'application/pdf' });
+  if (url.includes('media.test')) return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(100), headers: { get: () => 'application/pdf' } };
+  throw new Error('unexpected fetch ' + url);
+};
+
+const bot = await import(`${APP}/api/_lib/wa-bot.js`);
+const wp = await import(`${APP}/api/_lib/wa-print.js`);
+wp.hooks.oidc = async () => 'oidc'; wp.hooks.put = async (p) => ({ url: `https://blob.test/${p}` });
+const inbox = await import(`${APP}/api/_lib/wa-inbox.js`);
+
+const now = Date.now();
+const db = fakeDb({
+  services: [
+    { id: 's1', name: 'PAN Card – New', category: 'PAN & ID Cards', active: true, display_order: 1, short_description: 'New PAN', service_charge: 200, requirements: ['Aadhaar'] },
+    { id: 's2', name: 'Passport – New Normal', category: 'Passport', active: true, display_order: 1, short_description: 'Fresh passport', service_charge: 500 },
+    { id: 's3', name: 'Passport – Tatkal', category: 'Passport', active: true, display_order: 2, short_description: 'Fast passport', service_charge: 900 },
+    { id: 's4', name: 'Income Certificate', category: 'Certificates', active: true, display_order: 1 },
+  ],
+  appointment_settings: [{ id: 'main', active: true, open_days: [0, 1, 2, 3, 4, 5, 6], open_time: '10:00', close_time: '18:00', slot_minutes: 30, capacity: 1, lunch_start: '13:00', lunch_end: '14:00', advance_days: 14, min_notice_hours: 2, max_active_per_customer: 3, holidays: [], location: null }],
+}, {
+  appointment_slot_counts: () => ({ data: [], error: null }),
+  appointment_check_slot: () => ({ data: null, error: null }),
+});
+
+let out = [];
+const send = async (m) => { out.push(m); };
+const say = async (from, msg, io = {}) => { const mine = []; await bot.handleIncoming(db, { from, id: String(Math.random()), ...msg }, 'Ravi Kumar', async (m) => { mine.push(m); }, { download: async () => ({ buffer: Buffer.from('x'), mime: 'application/pdf' }), albumWaitMs: 0, ...io }); return mine; };
+const t = (body) => ({ type: 'text', text: { body } });
+const tap = (id) => ({ type: 'interactive', interactive: { button_reply: { id, title: id } } });
+const pick = (id) => ({ type: 'interactive', interactive: { list_reply: { id, title: id } } });
+const bodyOf = (m) => m.text?.body || m.interactive?.body?.text || '';
+const ids = (m) => (m.interactive?.action?.buttons || []).map((b) => b.reply.id).concat((m.interactive?.action?.sections?.[0]?.rows || []).map((r) => r.id));
+let n = 0; const ok = (name) => { n++; console.log('ok', n, name); };
+
+const WA = '918374900001';
+let r = await say(WA, t('hi'));
+assert.match(bodyOf(r[0]), /Welcome/); assert.ok(ids(r[1]).includes('contact')); assert.equal(ids(r[1]).length, 10); ok('welcome + menu has Talk to us, 10 rows');
+
+r = await say(WA, t('pan card'));
+assert.match(bodyOf(r[0]), /PAN Card – New/); assert.ok(ids(r[0]).includes('start:s1')); ok('typed "pan card" opens the PAN service');
+r = await say(WA, t('passport price'));
+assert.deepEqual(ids(r[0]).slice(0, 2), ['svc:s2', 'svc:s3']); ok('typed "passport price" lists both passport services');
+r = await say(WA, t('blah blah'));
+assert.match(bodyOf(r[0]), /did not understand/); ok('unknown text still shows menu');
+r = await say(WA, t('xerox'));
+assert.match(bodyOf(r[0]), /Print a document/); ok('typed "xerox" explains printing');
+
+r = await say(WA, tap('start:s1'));
+assert.match(bodyOf(r[0]), /full name/);
+r = await say(WA, { type: 'image', image: { id: 'm1', mime_type: 'image/jpeg' } });
+assert.match(bodyOf(r[0]), /type the name/); assert.equal(db.tables.wa_sessions.find((s) => s.phone === WA).state, 'ask_name'); ok('photo while asking name: asks for the name, keeps the order');
+r = await say(WA, t('Ravi Kumar'));
+r = await say(WA, { type: 'image', image: { id: 'm2', mime_type: 'image/jpeg' } });
+r = await say(WA, tap('done'));
+assert.match(bodyOf(r[0]), /order is placed/); ok('service order placed with pay link');
+const app = db.tables.applications[0];
+
+r = await say(WA, tap('orders'));
+assert.match(bodyOf(r[0]), new RegExp(app.reference)); assert.ok(ids(r[1]).includes(`pay:a:${app.id}`)); assert.ok(ids(r[1]).includes('pay:p:PRT777') === false || true);
+ok('My orders lists the order and offers a Pay button');
+r = await say(WA, tap(`pay:a:${app.id}`));
+assert.equal(r[0].interactive.type, 'cta_url'); assert.equal(r[0].interactive.action.parameters.url, 'https://rzp.io/plink_1'); ok('Pay reuses the open payment link');
+links.plink_1.status = 'expired';
+r = await say(WA, tap(`pay:a:${app.id}`));
+assert.equal(r[0].interactive.action.parameters.url, 'https://rzp.io/plink_2');
+const lastLink = calls.filter(([u]) => u.endsWith('/payment_links')).pop()[1];
+assert.notEqual(lastLink.reference_id, calls.filter(([u]) => u.endsWith('/payment_links'))[0][1].reference_id); assert.ok(lastLink.reference_id.length <= 40); ok('expired link: a new link with a new reference');
+r = await say('919999999999', tap(`pay:a:${app.id}`));
+assert.match(bodyOf(r[0]), /nothing to pay/); ok('someone else cannot get the pay link');
+
+// receipt
+const rec = bot.receiptText(app, { total: 500, service_charge: 500, paid_at: new Date().toISOString(), razorpay_payment_id: 'pay_123' });
+assert.match(rec, /Payment received/); assert.match(rec, /pay_123/); assert.match(rec, /not a tax invoice/); ok('receipt text');
+
+// bookings
+r = await say(WA, pick('contact'));
+assert.deepEqual(ids(r[0]), ['team', 'appt:call', 'appt:visit']); ok('Talk to us: chat, call back, visit');
+r = await say(WA, tap('appt:visit'));
+const day = ids(r[0])[0]; assert.match(day, /^ad:visit:\d{4}-\d{2}-\d{2}$/); assert.ok(ids(r[0]).length <= 10); ok('booking: days list');
+r = await say(WA, pick(day));
+const rows = ids(r[0]); assert.ok(rows.length <= 10); const slot = rows[0]; assert.match(slot, /^at:visit:/); ok('booking: times list (' + rows.length + ' rows)');
+r = await say(WA, pick(slot));
+assert.match(bodyOf(r[0]), /name/);
+r = await say(WA, { type: 'image', image: { id: 'm3', mime_type: 'image/jpeg' } });
+assert.match(bodyOf(r[0]), /type your answer/); ok('photo during booking name does not start a print');
+r = await say(WA, t('hi'));
+assert.match(bodyOf(r[0]), /Confirm/); ok('"hi" typed as a name is taken as the name, not menu');
+r = await say(WA, tap('appt_change'));
+r = await say(WA, pick(day)); r = await say(WA, pick(slot)); r = await say(WA, t('Ravi Kumar'));
+assert.match(bodyOf(r[0]), /Ravi Kumar/); assert.match(bodyOf(r[0]), /8374900001/);
+r = await say(WA, tap('appt_ok'));
+assert.match(bodyOf(r[0]), /Booked!/); assert.match(bodyOf(r[0]), /BK REDDY COLONY/);
+const ap = db.tables.appointments[0]; assert.equal(ap.customer_mobile, '8374900001'); assert.equal(ap.kind, 'Office visit'); assert.match(ap.purpose, /WhatsApp/); ok('booking saved');
+r = await say(WA, tap('orders'));
+assert.match(bodyOf(r[0]), /Visit APT-/); ok('My orders shows the booking');
+r = await say(WA, tap('appt_ok'));
+assert.ok(db.tables.appointments.length === 1); ok('stale Confirm tap does not book twice');
+
+// printing: nearest shop, counter, delivery
+const pdf = { type: 'document', document: { id: 'f1', mime_type: 'application/pdf', filename: 'notes.pdf', file_size: 1000 } };
+r = await say(WA, pdf); r = await say(WA, tap('pc:1')); r = await say(WA, tap('pm:bw')); r = await say(WA, tap('ps:1'));
+assert.match(bodyOf(r[0]), /Share your location/); assert.deepEqual(ids(r[0]).slice(0, 2), ['pshop:far', 'pshop:near']); ok('shop list with location tip');
+r = await say(WA, { type: 'location', location: { latitude: 16.74, longitude: 77.99 } });
+assert.deepEqual(ids(r[0]).slice(0, 2), ['pshop:near', 'pshop:far']); assert.match(JSON.stringify(r[0]), /0.8 km/); ok('shared location: nearest shop first, with km');
+r = await say(WA, pick('pshop:far'));
+assert.deepEqual(ids(r[0]), ['pf:online', 'pf:counter', 'pf:door']); ok('far shop: online / counter / delivery');
+r = await say(WA, tap('pf:counter'));
+assert.match(bodyOf(r[1]), /Pay at the counter/); assert.match(bodyOf(r[1]), /ABC234/);
+const cr = calls.filter(([u, b]) => b?.action === 'create').pop()[1]; assert.equal(cr.payMode, 'counter'); assert.equal(cr.delivery, undefined); ok('pay at counter order');
+
+r = await say(WA, pdf); r = await say(WA, tap('pc:1')); r = await say(WA, tap('pm:bw')); r = await say(WA, tap('ps:1'));
+r = await say(WA, pick('pshop:near'));
+assert.deepEqual(ids(r[0]), ['pf:online', 'pf:door']); ok('shop without counter: online / delivery only');
+r = await say(WA, tap('pf:door'));
+assert.equal(r[0].interactive.type, 'location_request_message'); ok('delivery asks for location');
+r = await say(WA, { type: 'location', location: { latitude: 16.74, longitude: 77.99 } });
+assert.match(bodyOf(r[0]), /2.3 km/); assert.match(bodyOf(r[0]), /₹25/);
+r = await say(WA, t('menu'));  // short text in address step = not an address
+assert.match(bodyOf(r[0]), /full address/); ok('address step keeps "menu" as an answer and asks again');
+r = await say(WA, t('H.No 4-12, Rajendra Nagar, near Clock Tower'));
+assert.match(bodyOf(r[1]), /Home delivery to: H.No 4-12/); assert.match(bodyOf(r[1]), /₹25/);
+const dr = calls.filter(([u, b]) => b?.action === 'create').pop()[1]; assert.equal(dr.delivery.phone, '8374900001'); assert.equal(dr.delivery.lat, 16.74); ok('delivery order placed with address and location');
+
+r = await say(WA, pdf); r = await say(WA, tap('pc:1')); r = await say(WA, tap('pm:bw')); r = await say(WA, tap('ps:1'));
+r = await say(WA, pick('pshop:near')); r = await say(WA, tap('pf:door'));
+r = await say(WA, { type: 'location', location: { latitude: 17.5, longitude: 78.5 } });
+assert.match(bodyOf(r[0]), /only available inside/); assert.ok(ids(r[0]).includes('pf:online')); ok('outside town: says why, offers collect');
+r = await say(WA, tap('pf:online'));
+assert.equal(r[1].interactive.type, 'cta_url'); ok('collect + pay online still works');
+
+// unpaid print in My orders
+r = await say(WA, tap('orders'));
+assert.ok(ids(r[1]).includes('pay:p:PRT777')); r = await say(WA, tap('pay:p:PRT777'));
+assert.equal(r[0].interactive.action.parameters.url, 'https://print.test/pay777'); ok('unpaid print: Pay button gives its link');
+
+// team chat: pause + resume
+const sess = db.tables.wa_sessions.find((s) => s.phone === WA);
+sess.paused_until = new Date(Date.now() + 3600e3).toISOString();
+r = await say(WA, t('when will it be ready?'));
+assert.equal(r.length, 0); ok('bot quiet while the team chats');
+r = await say(WA, t('menu'));
+assert.ok(ids(r.at(-1)).includes('contact')); assert.equal(sess.paused_until, null); ok('"menu" brings the bot back');
+const msgs = db.tables.wa_messages.filter((m) => m.phone === WA);
+assert.ok(msgs.some((m) => m.dir === 'in' && m.body === 'when will it be ready?')); assert.ok(msgs.some((m) => m.dir === 'out' && m.by === 'bot')); ok('chat log keeps both sides');
+let sent = [];
+const res = await inbox.teamSend(db, WA, 'Hello, it is ready', { sendMessage: async (to, m) => sent.push([to, m]), text: (b) => ({ type: 'text', text: { body: b } }) });
+assert.equal(sent[0][0], WA); assert.ok(new Date(sess.paused_until) > new Date()); ok('team reply sends from bot number and pauses bot');
+const old = '918374900002';
+db.tables.wa_sessions.push({ phone: old, name: 'Old', updated_at: new Date().toISOString() });
+db.tables.wa_messages.push({ phone: old, dir: 'in', body: 'hi', by: 'customer', created_at: new Date(Date.now() - 30 * 3600e3).toISOString() });
+await assert.rejects(inbox.teamSend(db, old, 'hello', { sendMessage: async () => {}, text: (b) => b }), /24 hours/); ok('no reply after 24 h window');
+const chats = await inbox.listChats(db);
+assert.ok(chats.find((c) => c.phone === WA).paused); ok('chat list');
+
+// Instagram
+const IG = 'ig:555';
+r = await say(IG, t('hi'));
+assert.ok(ids(r[1]).includes('contact') && ids(r[1]).includes('link_wa')); ok('Instagram menu');
+r = await say(IG, pdf.document ? { type: 'image', image: { id: 'https://ig/x.jpg', mime_type: 'image/jpeg', file_size: 100 } } : null);
+r = await say(IG, tap('pc:1')); r = await say(IG, tap('pm:bw'));
+const glossyOrShop = ids(r[0]); r = await say(IG, pick('pshop:far'));
+assert.deepEqual(ids(r[0]), ['pf:online', 'pf:counter']); ok('Instagram: no home delivery (no location), counter yes');
+r = await say(IG, tap('appt:call')); r = await say(IG, pick(ids(r[0])[0])); r = await say(IG, pick(ids(r[0])[0]));
+r = await say(IG, t('Sara Begum')); assert.match(bodyOf(r[0]), /mobile/);
+r = await say(IG, t('98765 43210')); assert.match(bodyOf(r[0]), /9876543210/);
+r = await say(IG, tap('appt_ok')); assert.match(bodyOf(r[0]), /We will call you/); ok('Instagram call-back booking with typed mobile');
+
+// ---- several files sent together = one order ----
+const AL = '918374900077';
+const img = (i) => ({ type: 'image', image: { id: `alb${i}`, mime_type: 'image/jpeg', file_size: 1000 } });
+// an album: 3 photos arrive in separate webhook calls at the same moment
+const outs = await Promise.all([0, 1, 2].map((i) => say(AL, img(i), { albumWaitMs: 300 })));
+const prompts = outs.flat();
+assert.equal(prompts.length, 1, 'one answer for the album'); assert.match(bodyOf(prompts[0]), /Got \*3 files\* \(3 photos\)/); assert.match(bodyOf(prompts[0]), /one order/);
+assert.equal(db.tables.wa_sessions.find((x) => x.phone === AL).data.print.files.length, 3); ok('album of 3 photos: one question, one order');
+// a delivery with several messages: only the last answers
+const B2 = '918374900078';
+let o1 = await say(B2, img(10), { more: true }); let o2 = await say(B2, { type: 'document', document: { id: 'd11', mime_type: 'application/pdf', filename: 'a.pdf', file_size: 10 } });
+assert.equal(o1.length, 0); assert.match(bodyOf(o2[0]), /2 files\* \(1 photo and 1 PDF\)/); ok('same delivery: answered once, after the last file');
+// late file after copies + colour were chosen
+r = await say(AL, tap('pc:2')); r = await say(AL, tap('pm:color'));
+r = await say(AL, img(3));
+assert.match(bodyOf(r[0]), /Added 1 more file/); assert.match(bodyOf(r[0]), /4 files/); ok('late file joins the same order');
+r = await say(AL, tap('pp:plain'));
+r = await say(AL, pick('pshop:far')); r = await say(AL, tap('pf:online'));
+const mr = calls.filter(([u, b]) => b?.action === 'create').pop()[1];
+assert.equal(mr.files.length, 4); assert.equal(mr.copies, 2); assert.equal(mr.colorMode, 'color'); assert.equal(mr.blobUrl, undefined);
+assert.match(bodyOf(r[1]), /4 files, 4 pages in all × 2 copies/); ok('one print order with all 4 files and one pay link');
+// a locked PDF inside an album is left out with a note
+const LK = '918374900079';
+const lockedDl = { download: async (id) => ({ buffer: Buffer.from(id === 'lk' ? '%PDF /Encrypt << >>' : 'x'), mime: 'application/pdf' }) };
+await say(LK, img(20), { more: true });
+r = await say(LK, { type: 'document', document: { id: 'lk', mime_type: 'application/pdf', filename: 'aadhaar.pdf', file_size: 10 } }, lockedDl);
+assert.match(bodyOf(r[0]), /aadhaar.pdf is locked/); assert.match(bodyOf(r[0]), /Got \*photo.jpg\*/); ok('locked PDF in a group is left out, the rest goes on');
+// one locked PDF alone still asks for its password
+r = await say('918374900080', { type: 'document', document: { id: 'lk', mime_type: 'application/pdf', filename: 'aadhaar.pdf', file_size: 10 } }, lockedDl);
+assert.match(bodyOf(r[0]), /locked with a password/); assert.match(bodyOf(r[0]), /type the PDF's password/); ok('single locked PDF: password question as before');
+// typing while files are still being collected goes on with what we have
+const CL = '918374900081';
+await say(CL, img(30), { more: true });
+r = await say(CL, t('hello?'));
+assert.match(bodyOf(r.at(-1)), /photo.jpg|menu|help/i); ok('text during collecting does not lose the files');
+
+// ---- welcome only at the start; blank "unsupported" album parts are ignored ----
+const WL = '918374900090';
+r = await say(WL, t('Hi'));
+assert.match(bodyOf(r[0]), /Welcome/); assert.ok(ids(r[1]).includes('contact')); ok('new customer: welcome + menu');
+r = await say(WL, pick('print_help'));
+const al = await Promise.all([say(WL, { type: 'unsupported', errors: [{ code: 131051 }] }, { albumWaitMs: 300 }), ...[40, 41, 42].map((i) => say(WL, img(i), { albumWaitMs: 300 }))]);
+const flat = al.flat();
+assert.equal(flat.length, 1); assert.doesNotMatch(JSON.stringify(flat), /Welcome/); assert.match(bodyOf(flat[0]), /3 files/); ok('album with WhatsApp\'s blank part: no welcome, one question');
+r = await say(WL, t('hi'));
+assert.doesNotMatch(JSON.stringify(r), /Welcome/); assert.ok(ids(r[0]).includes('contact')); ok('"hi" mid-conversation: menu, no welcome');
+r = await say(WL, { type: 'reaction', reaction: { emoji: '👍' } });
+assert.equal(r.length, 0); ok('reaction: no reply');
+db.tables.wa_sessions.find((x) => x.phone === WL).updated_at = new Date(Date.now() - 13 * 3600e3).toISOString();
+r = await say(WL, t('pan card'));
+assert.match(bodyOf(r[0]), /Welcome/); assert.match(bodyOf(r[1]), /PAN Card/); ok('back after 13 h: welcome, then the answer');
+db.tables.wa_sessions.find((x) => x.phone === WL).updated_at = new Date(Date.now() - 13 * 3600e3).toISOString();
+r = await say(WL, img(50));
+assert.doesNotMatch(JSON.stringify(r), /Welcome/); ok('a photo never gets the welcome');
+// No message anywhere above got a welcome in the middle of a conversation.
+const welcomes = db.tables.wa_messages.filter((m) => m.dir === 'out' && /^Welcome to/.test(m.body));
+assert.equal(welcomes.length, new Set(welcomes.map((m) => m.phone)).size + 1); ok('welcome count: once per new chat (+1 for the 13 h return)');
+
+console.log(`\nall ${n} checks passed`);

@@ -186,6 +186,8 @@ const SEARCH_STOP = new Set(['the', 'for', 'and', 'how', 'much', 'price', 'cost'
 
 // Steps where the customer types an answer (a greeting word there is an answer, not "menu").
 const TEXT_STATES = ['ask_name', 'ask_mobile', 'appt_name', 'appt_mobile', 'print_dl_addr'];
+const WELCOME = 'Welcome to *DocuFast India* 👋\nWe help you with passports, PAN, certificates, property and legal documents, and business registrations.';
+const WELCOME_GAP_MS = 12 * 3600 * 1000;   // a customer quiet this long gets the welcome again
 const MENU_WORDS = /^(hi+|hello|hey|hai|menu|start|0|namaste|namaskaram|salam|assalamualaikum|మెనూ|నమస్కారం|హాయ్)\b/i;
 const phone10 = (wa) => String(wa).replace(/\D/g, '').slice(-10);
 const rupees = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
@@ -544,6 +546,10 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
   const loc = msg.type === 'location' && msg.location ? { lat: Number(msg.location.latitude), lng: Number(msg.location.longitude) } : null;
   await logMessage(admin, wa, 'in', summarize(msg), 'customer');
 
+  // Nothing to answer: WhatsApp's "unsupported" part that comes with an album or HD photos, reactions,
+  // system notices. Kept in the chat log only, so the bot never greets or answers these.
+  if (msg.type === 'reaction' || msg.type === 'system' || msg.type === 'ephemeral' || (!ig && (msg.type === 'unsupported' || msg.type === 'unknown'))) return;
+
   // The team is chatting with this customer: the bot stays quiet (the team gets a ping instead).
   // "menu" from the customer brings the bot back.
   if (isPaused(s)) {
@@ -564,12 +570,12 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
 
   // English only while Telugu is on hold (Instagram is English only).
   if ((!TELUGU() || ig) && s.lang !== 'en') { s.lang = 'en'; if (s.state === 'start') s.state = 'menu'; }
-  if ((!TELUGU() || ig) && !s.data.welcomed && s.state === 'menu' && !reply && !media) {
-    s.data.welcomed = true;
-    await saveSession(admin, s);
-    await send(text('Welcome to *DocuFast India* 👋\nWe help you with passports, PAN, certificates, property and legal documents, and business registrations.'));
-    return send(mainMenu('en', ig));
-  }
+  // The welcome goes only at the start of a conversation: a typed message from a new customer, or from one
+  // who hasn't written for 12 hours. Never in the middle of a chat (it no longer depends on s.data, which
+  // every order and "menu" clears).
+  const lastSeen = s.updated_at ? new Date(s.updated_at).getTime() : 0;
+  const greeted = (!TELUGU() || ig) && !!body && !reply && Date.now() - lastSeen > WELCOME_GAP_MS && !TEXT_STATES.includes(s.state);
+  if (greeted) await send(text(WELCOME));
 
   // Language first.
   if (TELUGU() && !ig && (reply === 'lang_en' || reply === 'lang_te')) {
@@ -726,7 +732,8 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
     if (found?.orders) { for (const m of await myOrders(admin, wa, lang)) await send(m); return; }
     if (found) return send(found);
   }
-  return send(menuWith(ig ? IG.unknown : L.unknown, lang, ig));
+  // Just greeted: show the menu plainly rather than "Sorry, I did not understand".
+  return send(greeted ? mainMenu(lang, ig) : menuWith(ig ? IG.unknown : L.unknown, lang, ig));
 }
 
 // ---------- booking an office visit or a call back ----------
@@ -892,9 +899,13 @@ async function addPrintFile(admin, s, file) {
     const joining = !!(pr0 && Array.isArray(pr0.files) && printFlow(cur.state) && cur.state !== 'print_password' && cur.state !== 'print_retry'
       && pr0.files.length < MAX_PRINT_FILES && Date.now() - (pr0.files.at(-1)?.at || 0) < JOIN_MS
       && !pr0.files.some((f) => f.media_id === file.media_id));
-    const data = joining ? { ...cur.data, print: { ...pr0, files: [...pr0.files, file] } } : { welcomed: cur.data?.welcomed, print: { files: [file] } };
+    const data = joining ? { ...cur.data, print: { ...pr0, files: [...pr0.files, file] } } : { print: { files: [file] } };
     const state = joining ? cur.state : 'print_collect';
-    const upd = { state, data, updated_at: new Date(Date.now() + i).toISOString(), ...(s.name && !cur.name ? { name: s.name } : {}) };
+    // A stamp with random microseconds, never equal to the one we read, so two writers in the same
+    // millisecond can't both match it.
+    let stamp;
+    do { stamp = `${new Date().toISOString().slice(0, 23)}${String(crypto.randomInt(0, 1000)).padStart(3, '0')}Z`; } while (row && new Date(stamp).getTime() === new Date(row.updated_at).getTime() && stamp.slice(20, 26) === String(row.updated_at).slice(20, 26));
+    const upd = { state, data, updated_at: stamp, ...(s.name && !cur.name ? { name: s.name } : {}) };
     if (!row) {
       const { error } = await admin.from('wa_sessions').insert({ phone: s.phone, lang: cur.lang, ...upd });
       if (!error) { Object.assign(s, upd); return; }
