@@ -30,6 +30,7 @@ globalThis.fetch = async (url, init = {}) => {
     if (body.action === 'rate') return body.code === 'DONE22' ? ok({ error: 'You have already rated this order.' }, 400) : ok({ ok: true });
     if (body.action === 'list') return ok({ orders: [{ code: 'PRT777', ref: body.refs[0], status: 'pending_payment', pages: 2, amount: 400, createdAt: new Date().toISOString(), payUrl: 'https://print.test/pay777' }] });
   }
+  if (url.includes('graph.facebook.com') && url.endsWith('/flows')) return ok({ id: 'FLOW1', success: true });
   if (url.includes('graph.facebook.com')) return ok({ url: 'https://media.test/x', mime_type: 'application/pdf' });
   if (url.includes('media.test')) return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(100), headers: { get: () => 'application/pdf' } };
   throw new Error('unexpected fetch ' + url);
@@ -365,5 +366,78 @@ r = await say(RT, pick('rated:ABC234:2'));
 assert.ok(ids(r[0]).includes('contact')); ok('low rating offers Talk to us');
 r = await say(RT, pick('rated:DONE22:4'));
 assert.match(bodyOf(r[0]), /already rated/); ok('rated twice: says so');
+
+// ---- the one-screen print options form (WhatsApp Flow) ----
+const flow = await import(`${APP}/api/_lib/wa-flow.js`);
+// Not set up yet (no business account id seen): the old questions, as all the tests above show.
+r = await say('918374900200', pdf);
+assert.deepEqual(ids(r[0]), ['pc:1', 'pc:2', 'pc:more']); ok('form not set up: old copies question (no crash)');
+await flow.rememberWaba(db, '1098765432109');
+const FM = '918374900201';
+r = await say(FM, pdf);
+const fm = r.find((m) => m.interactive?.type === 'flow');
+assert.ok(fm, 'form sent'); const fp = fm.interactive.action.parameters;
+assert.equal(fp.flow_id, 'FLOW1'); assert.equal(fp.flow_cta, 'Choose print options'); assert.equal(fp.flow_action_payload.screen, 'OPTIONS');
+assert.equal(fp.flow_action_payload.data.show_sides, true); assert.equal(fp.flow_action_payload.data.show_paper, false);
+assert.deepEqual(fp.flow_action_payload.data.colours.map((c) => c.id), ['bw', 'color']); assert.equal(fp.flow_action_payload.data.colour_init, 'bw');
+const made = calls.filter(([u]) => u.endsWith('/1098765432109/flows'));
+assert.equal(made.length, 1); assert.equal(made[0][1].publish, true); assert.equal(JSON.parse(made[0][1].flow_json).screens[0].id, 'OPTIONS');
+ok('first file: the bot makes and publishes the form once, then sends it');
+r = await say(FM, t('2 copies please'));
+assert.deepEqual(ids(r[0]), ['pform:chat', 'cancel']); ok('typing instead of the form: offers to answer here');
+const nfm = (tok, v) => ({ type: 'interactive', interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Sent', response_json: JSON.stringify({ flow_token: tok, ...v }) } } });
+r = await say(FM, nfm(fp.flow_token, { colour: 'color', copies: '3', sides: 'both', paper: 'normal' }));
+assert.ok(ids(r[0]).includes('pshop:far')); assert.ok(ids(r[0]).some((x) => x.startsWith('pdoor:'))); ok('form filled: straight to the shop list, with Home delivery');
+r = await say(FM, pick('pshop:far'));
+assert.deepEqual(ids(r[0]), ['pf:online', 'pf:counter', 'pchg']); assert.match(bodyOf(r[0]), /3 copies/); assert.match(bodyOf(r[0]), /Colour, both sides/); assert.match(bodyOf(r[0]), /Far Shop/);
+ok('check your order: every choice, Pay online / Pay at counter / Change');
+r = await say(FM, tap('pchg'));
+const fm2 = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+assert.equal(fm2.flow_action_payload.data.copies_init, '3'); assert.equal(fm2.flow_action_payload.data.colour_init, 'color'); assert.equal(fm2.flow_action_payload.data.sides_init, 'both');
+assert.equal(calls.filter(([u]) => u.endsWith('/flows')).length, 1); ok('Change reopens the form with their choices filled in (form made only once)');
+r = await say(FM, nfm(fp.flow_token, { colour: 'bw', copies: '2' }));
+assert.match(bodyOf(r[0]), /earlier order/); ok('an old form can\'t change the order');
+r = await say(FM, nfm(fm2.flow_token, { colour: 'bw', copies: '2', sides: 'one' }));
+r = await say(FM, pick('pshop:near'));
+assert.deepEqual(ids(r[0]), ['pf:online', 'pchg']); ok('shop without counter: Pay online / Change');
+r = await say(FM, tap('pf:online'));
+let fc = lastCreate(); assert.equal(fc.copies, 2); assert.equal(fc.colorMode, 'bw'); assert.equal(fc.duplex, false); assert.equal(r.at(-1).interactive.type, 'cta_url'); ok('order placed from the form choices, Pay button');
+// photos: paper only for colour
+const FP = '918374900202';
+r = await say(FP, ph('fp1'));
+const pp = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+assert.equal(pp.flow_action_payload.data.show_paper, true); assert.equal(pp.flow_action_payload.data.show_sides, false); assert.equal(pp.flow_action_payload.data.colour_init, 'color');
+r = await say(FP, nfm(pp.flow_token, { colour: 'bw', copies: '1', paper: 'glossy' }));
+r = await say(FP, pick('pshop:far'));
+assert.match(bodyOf(r[0]), /Black & white, normal paper/); ok('photo in B&W: glossy ignored (normal paper)');
+r = await say(FP, tap('pchg'));
+const pp2 = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+r = await say(FP, nfm(pp2.flow_token, { colour: 'color', copies: '1', paper: 'glossy' }));
+assert.deepEqual(ids(r[0]).filter((x) => x.startsWith('pshop:')), ['pshop:far']);
+r = await say(FP, pick('pshop:far'));
+assert.match(bodyOf(r[0]), /Colour, glossy photo paper/); assert.match(bodyOf(r[0]), /₹20/); ok('colour photo on glossy: only glossy shops, price shown');
+// passport photos: colour only on the form
+const FPP = '918374900203';
+await say(FPP, pick('pt:passport')); await say(FPP, ph('face9'), photoDl);
+r = await say(FPP, tap('tn:6'), photoDl);
+const pf3 = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+assert.deepEqual(pf3.flow_action_payload.data.colours.map((c) => c.id), ['color']); assert.match(pf3.flow_action_payload.data.file_label, /Passport size photos \(6/); ok('passport sheet: form offers colour only');
+// home delivery row
+const FD = '918374900204';
+r = await say(FD, pdf);
+const fd = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+r = await say(FD, nfm(fd.flow_token, { colour: 'bw', copies: '1', sides: 'one' }));
+const door = ids(r[0]).find((x) => x.startsWith('pdoor:'));
+r = await say(FD, pick(door));
+assert.equal(r[0].interactive.type, 'location_request_message'); ok('Home delivery row asks for the location');
+// WhatsApp refuses the form message: old questions, and the form is set aside
+const FX = '918374900205';
+const bad = []; await bot.handleIncoming(db, { from: FX, id: 'x1', ...pdf }, 'Ravi', async (m) => { if (m.interactive?.type === 'flow') throw new Error('(#131009) Parameter value is not valid'); bad.push(m); }, { download: async () => ({ buffer: Buffer.from('x'), mime: 'application/pdf' }), albumWaitMs: 0 });
+assert.deepEqual(ids(bad.at(-1)), ['pc:1', 'pc:2', 'pc:more']); assert.equal(db.tables.wa_settings.find((x) => x.key === 'print_form_v1').value.state, 'failed'); ok('form refused by WhatsApp: old questions, no crash');
+r = await say('918374900206', pdf);
+assert.deepEqual(ids(r[0]), ['pc:1', 'pc:2', 'pc:more']); ok('after a refusal: old questions until the retry time');
+// Instagram never gets the form
+r = await say('ig:5550009', ph('igp'));
+assert.ok(!r.some((m) => m.interactive?.type === 'flow')); ok('Instagram: old questions');
 
 console.log(`\nall ${n} checks passed`);

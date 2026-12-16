@@ -12,6 +12,7 @@ import { pushToAdmins } from './push.js';
 import { sendBrevo, layout, inr, siteBase } from './mail.js';
 import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, uploadPrintFile, createPrintOrder, ratePrintOrder, printRefFor, perPage, listPrintsForPhone, deliveryQuote } from './wa-print.js';
 import { jpegInfo, passportSheet, copySheet, collageSheets, collagePer } from './wa-sheet.js';
+import { printFormId, formMessage, formAnswer, markFormBroken, opt } from './wa-flow.js';
 import { KINDS, loadSettings, openDays, book, upcomingFor, fmtFull, slotInstant } from './wa-appt.js';
 import { summarize, logMessage, isPaused, setPause } from './wa-inbox.js';
 import { businessInfo } from '../../src/lib/businessInfo.js';
@@ -545,6 +546,7 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
   const body = msg.type === 'text' ? String(msg.text?.body || '').trim() : '';
   const media = msg.type === 'image' ? msg.image : msg.type === 'document' ? msg.document : null;
   const loc = msg.type === 'location' && msg.location ? { lat: Number(msg.location.latitude), lng: Number(msg.location.longitude) } : null;
+  const form = ig ? null : formAnswer(msg);   // the filled print options form
   await logMessage(admin, wa, 'in', summarize(msg), 'customer');
 
   // Nothing to answer: WhatsApp's "unsupported" part that comes with an album or HD photos, reactions,
@@ -650,7 +652,7 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
   // ---------- printing ----------
   if (reply === 'print_help') return send(printOptions(ig));
   if (await handleTool(admin, s, { reply, body, media, more: !!io.more, wait: io.albumWaitMs }, send, download)) return;
-  if (await handlePrint(admin, s, { reply, body, media, loc, more: !!io.more, wait: io.albumWaitMs }, send, download)) return;
+  if (await handlePrint(admin, s, { reply, body, media, loc, form, more: !!io.more, wait: io.albumWaitMs }, send, download)) return;
 
   // Booking: name, then (Instagram) mobile.
   if (s.state === 'appt_name' || s.state === 'appt_mobile') return send(await handleAppt(admin, s, null, body));
@@ -854,6 +856,11 @@ const P = {
   gotMany: (files) => `📄 Got *${files.length} files* (${describeFiles(files)}).\nThey will be printed as *one order* with one payment.\n\nHow many copies of each file?`,
   added: (n, total) => `➕ Added ${n > 0 ? `${n} more file${n > 1 ? 's' : ''}` : 'that file'}. This order now has *${total} files*; your choices apply to all of them.`,
   lockedLeftOut: (names) => `🔒 ${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} locked with a password, so ${names.length > 1 ? 'they were' : 'it was'} left out of this order. Send ${names.length > 1 ? 'each one' : 'it'} on its own afterwards and we'll ask for the password.\n\n`,
+  formOne: (n) => `📄 Got *${n}*.\nTap *Choose print options* to pick colour, copies and the rest on one screen.`,
+  formMany: (files) => `📄 Got *${files.length} files* (${describeFiles(files)}).\nThey will be printed as *one order* with one payment. Tap *Choose print options* to pick colour, copies and the rest on one screen.`,
+  formWait: 'Tap *Choose print options* in the message above to pick colour and copies. Or answer here, one question at a time.',
+  formOld: 'That form was for an earlier order. Send your file again to start a new print order.',
+  check: (pr, shop, price) => `🧾 *Check your order*\n\n📄 ${pr.label || (pr.files?.length > 1 ? `${pr.files.length} files` : pr.filename)}\n🔢 ${pr.copies} cop${pr.copies > 1 ? 'ies' : 'y'}\n🎨 ${pr.colorMode === 'color' ? 'Colour' : 'Black & white'}${pr.image ? (pr.paper === 'glossy' ? ', glossy photo paper' : ', normal paper') : pr.tool ? '' : pr.duplex ? ', both sides' : ', one side'}\n🏪 Collect at *${shop}*${price ? `\n💰 ${price} a page. You see the exact total with the Pay button.` : ''}`,
   copiesOther: 'Type the number of copies (1–100).',
   badCopies: 'Please type a number from 1 to 100.',
   color: 'Black & white or colour?',
@@ -924,7 +931,7 @@ async function addPrintFile(admin, s, file) {
 }
 
 /** All files are in: ask the next question (or the PDF password when it's a single locked PDF). */
-async function filesReady(s, save) {
+async function filesReady(s, save, admin, send) {
   const pr = s.data.print;
   let files = pr.files || [];
   const locked = files.filter((f) => f.locked);
@@ -948,8 +955,11 @@ async function filesReady(s, save) {
   pr.prompted = files.length;
   // Still choosing copies (or just starting): the full question.
   if (s.state === 'print_collect' || s.state === 'print_copies') {
-    s.state = 'print_copies'; await save();
-    return buttons(note + (files.length > 1 ? P.gotMany(files) : P.got(files[0].filename)), copiesBtns);
+    const fallback = buttons(note + (files.length > 1 ? P.gotMany(files) : P.got(files[0].filename)), copiesBtns);
+    if (!admin) { s.state = 'print_copies'; await save(); return fallback; }
+    const intro = note + (files.length > 1 ? P.formMany(files) : P.formOne(files[0].filename));
+    await offerForm(admin, s, send, save, intro, fallback);
+    return null;
   }
   // Later steps already answered: just say the order grew; the same choices apply to every file.
   await save();
@@ -980,7 +990,8 @@ async function askShop(s, send) {
     return { state: s, msg: buttons(P.noShop, [{ id: 'contact', title: 'Talk to us' }, { id: 'menu', title: S.en.menuBtn }]) };
   }
   const isColor = pr.colorMode === 'color';
-  const pick = shops.slice(0, 9);
+  const doorShop = pr.form && !ig ? shops.slice(0, 8).find((sh) => Number.isFinite(Number(sh.lat)) && Number.isFinite(Number(sh.lng)) && sh.lat !== null) : null;
+  const pick = shops.slice(0, doorShop ? 8 : 9);
   const rows = pick.map((sh) => {
     const p = sh.prices || {};
     const price = wantGlossy ? p.glossy : isColor ? p.color : p.bw;
@@ -993,6 +1004,8 @@ async function askShop(s, send) {
     counter: sh.counter && Number(sh.counter.max) > 0 ? Number(sh.counter.max) : null,
     door: !ig && Number.isFinite(Number(sh.lat)) && Number.isFinite(Number(sh.lng)) && sh.lat !== null,
   }]));
+  pr.prices = Object.fromEntries(pick.map((sh) => [sh.slug, sh.prices || {}]));
+  if (doorShop) rows.push({ id: `pdoor:${doorShop.slug}`, title: 'Home delivery', description: `Printed at ${doorShop.name}, brought to you. Fee by distance.` });
   const tip = !ig && !pr.loc ? `\n\n${N.locTip}` : '';
   return { state: s, msg: listMenu(P.shop((ig ? 'Pick a shop below.' : 'Tap *Shops* and pick one.') + tip), 'Shops', [...rows, { id: 'cancel', title: 'Cancel' }], pr.loc ? 'Nearest shops' : 'Print shops') };
 }
@@ -1009,6 +1022,74 @@ function fulfilChoice(pr, slug) {
 }
 
 const locationRequest = (body) => ({ type: 'interactive', interactive: { type: 'location_request_message', body: { text: body }, action: { name: 'send_location' } } });
+
+// ---------- the one-screen print options form (WhatsApp only) ----------
+/** Sends the print options form; if it can't be used right now, asks the old way (fallback message). Never throws. */
+async function offerForm(admin, s, send, save, intro, fallback) {
+  const pr = s.data.print;
+  const old = async () => {
+    s.state = 'print_copies'; delete pr.formToken; delete pr.formOpts;
+    await save(); await send(fallback); return true;
+  };
+  try {
+    if (isIg(s.phone) || process.env.WHATSAPP_PRINT_FORM === 'off') return await old();
+    const id = await printFormId(admin);
+    if (!id) return await old();
+    const open = await printableShops().catch(() => []);
+    const canColor = !open.length || open.some((sh) => sh.can?.color !== false);
+    const glossy = !!pr.image && open.some((sh) => sh.prices?.glossy && sh.can?.color !== false);
+    const colours = pr.forceColour ? [opt('color', 'Colour')] : canColor ? [opt('bw', 'Black & white'), opt('color', 'Colour')] : [opt('bw', 'Black & white')];
+    const colourInit = colours.some((c) => c.id === pr.colorMode) ? pr.colorMode : colours.length === 1 ? colours[0].id : pr.image ? 'color' : 'bw';
+    const files = pr.files || [];
+    const data = {
+      file_label: pr.label || (files.length > 1 ? `${files.length} files (${describeFiles(files)})` : pr.filename || 'Your file'),
+      colours, colour_init: colourInit, copies_init: String(pr.copies || 1),
+      show_sides: !pr.image && !pr.tool, sides_init: pr.duplex ? 'both' : 'one',
+      show_paper: glossy, papers: [opt('normal', 'Normal paper'), opt('glossy', 'Glossy photo paper')], paper_init: pr.paper === 'glossy' ? 'glossy' : 'normal',
+    };
+    const token = `pf.${crypto.randomBytes(6).toString('hex')}`;
+    pr.formToken = token; pr.formOpts = { colours: colours.map((c) => c.id), sides: data.show_sides, glossy };
+    s.state = 'print_form'; await save();
+    try { await send(formMessage(id, token, intro, data)); }
+    catch (e1) {
+      // Meta's guide shows the form's data both as an object and as text: try the other way once.
+      try { await send(formMessage(id, token, intro, JSON.stringify(data))); }
+      catch (e2) {
+        console.error('[wa-flow] form not sent', e1?.message, e2?.message);
+        await markFormBroken(admin, e2?.message);
+        return await old();
+      }
+    }
+    return true;
+  } catch (e) {
+    console.error('[wa-flow] form', e?.message);
+    return old().catch(() => true);
+  }
+}
+
+/** The filled form: the same choices the old questions collect. */
+function applyForm(pr, f) {
+  const o = pr.formOpts || {};
+  const n = parseInt(String(f.copies || '1'), 10);
+  pr.copies = Number.isInteger(n) && n >= 1 && n <= MAX_COPIES ? n : 1;
+  const cols = o.colours?.length ? o.colours : ['bw', 'color'];
+  pr.colorMode = cols.includes(f.colour) ? f.colour : cols[0];
+  pr.duplex = !!o.sides && f.sides === 'both';
+  pr.paper = pr.image && pr.colorMode === 'color' && o.glossy && f.paper === 'glossy' ? 'glossy' : null;
+  pr.form = true;
+}
+
+/** "Check your order" after the shop is picked (form orders): pay online, pay at the counter, or change. */
+function checkMessage(pr, slug) {
+  const info = pr.info?.[slug] || {};
+  const p = pr.prices?.[slug] || {};
+  const price = pr.paper === 'glossy' ? p.glossy : pr.colorMode === 'color' ? p.color : p.bw;
+  return buttons(P.check(pr, pr.shops[slug], price ? perPage(price) : null), [
+    { id: 'pf:online', title: N.payOnline },
+    ...(info.counter ? [{ id: 'pf:counter', title: N.payCounter }] : []),
+    { id: 'pchg', title: 'Change options' },
+  ]);
+}
 
 /** Uploads the file and makes the print order. mode: 'online' | 'counter' | 'door'. */
 async function placePrint(admin, s, mode, send, download, save, out) {
@@ -1182,8 +1263,8 @@ async function buildSheet(admin, s, send, download, save, out) {
       image: K.photo, forceColour: K.photo, tool: t.kind, exact: !!K.exact,
       label: t.kind === 'passport' ? `Passport size photos (${t.count} on a sheet)` : t.kind === 'collage' ? `Photo collage (${t.photos.length} photos)` : K.label,
     } };
-    await save();
-    return out(buttons(msg, sheetBtns));
+    await offerForm(admin, s, send, save, `${msg.split('\n\n')[0]}\n\nTap *Choose print options* to pick ${K.photo ? 'copies and paper' : 'colour and copies'}.`, buttons(msg, sheetBtns));
+    return true;
   } catch (e) {
     console.error('[wa-tool] sheet', t.kind, e?.message);
     return out(buttons(T.fail, [{ id: 'tc:make', title: 'Try again' }, { id: 'contact', title: 'Talk to us' }, { id: 'cancel', title: 'Cancel' }]));
@@ -1270,9 +1351,17 @@ async function handleTool(admin, s, { reply, body, media, more = false, wait }, 
 }
 
 /** True when the message belonged to a print order (and was answered). */
-async function handlePrint(admin, s, { reply, body, media, loc, more = false, wait }, send, download = downloadMedia) {
+async function handlePrint(admin, s, { reply, body, media, loc, form, more = false, wait }, send, download = downloadMedia) {
   const save = () => saveSession(admin, s);
   const out = async (m) => { await send(m); return true; };
+  // A filled print options form.
+  if (form) {
+    const pr0 = s.data?.print;
+    if (s.state !== 'print_form' || !pr0 || !pr0.formToken || form.flow_token !== pr0.formToken) return out(buttons(P.formOld, [{ id: 'print_help', title: 'Print a document' }, { id: 'menu', title: S.en.menuBtn }]));
+    applyForm(pr0, form);
+    delete pr0.formToken;
+    const r = await askShop(s, send); await save(); return out(r.msg);
+  }
   // A file outside a service order starts a print order. Files sent together (an album, or several
   // within a few minutes before the order is placed) join ONE order: the bot answers once, after the last one.
   if (media && s.state !== 'docs') {
@@ -1291,12 +1380,19 @@ async function handlePrint(admin, s, { reply, body, media, loc, more = false, wa
     const fresh = await loadSession(admin, s.phone);
     if (fresh.data?.print?.files?.at(-1)?.media_id !== media.id) return true;
     Object.assign(s, { state: fresh.state, data: fresh.data || {}, name: fresh.name || s.name });
-    return out(await filesReady(s, save));
+    { const m = await filesReady(s, save, admin, send); if (m) await send(m); return true; }
   }
   if (!printFlow(s.state) || !s.data?.print) return false;
   const pr = s.data.print;
   // The customer wrote while we waited for the rest of their files: go on with what we have.
-  if (s.state === 'print_collect') return out(await filesReady(s, save));
+  if (s.state === 'print_collect') { const m = await filesReady(s, save, admin, send); if (m) await send(m); return true; }
+  if (s.state === 'print_form') {
+    if (reply === 'pform:chat') {
+      s.state = 'print_copies'; delete pr.formToken; await save();
+      return out(buttons(pr.files?.length > 1 ? P.gotMany(pr.files) : P.got(pr.label || pr.filename), copiesBtns));
+    }
+    return out(buttons(P.formWait, [{ id: 'pform:chat', title: 'Answer here' }, { id: 'cancel', title: 'Cancel' }]));
+  }
 
   if (s.state === 'print_password') {
     if (!body) return out(buttons(P.askPassword(pr.filename), [{ id: 'cancel', title: 'Cancel' }]));
@@ -1313,8 +1409,9 @@ async function handlePrint(admin, s, { reply, body, media, loc, more = false, wa
         s.state = 'menu'; s.data = {}; await save();
         return out(buttons(P.fail, [{ id: 'team', title: S.en.team }, { id: 'menu', title: S.en.menuBtn }]));
       }
-      delete pr.tries; s.state = 'print_copies'; await save();
-      return out(buttons(P.unlocked, [{ id: 'pc:1', title: '1 copy' }, { id: 'pc:2', title: '2 copies' }, { id: 'pc:more', title: 'More copies' }]));
+      delete pr.tries; s.state = 'print_copies';
+      await offerForm(admin, s, send, save, '✅ Unlocked. Tap *Choose print options* to pick colour, copies and the rest on one screen.', buttons(P.unlocked, [{ id: 'pc:1', title: '1 copy' }, { id: 'pc:2', title: '2 copies' }, { id: 'pc:more', title: 'More copies' }]));
+      return true;
     }
     if (!r.needsPassword) {
       s.state = 'menu'; s.data = {}; await save();
@@ -1366,9 +1463,14 @@ async function handlePrint(admin, s, { reply, body, media, loc, more = false, wa
   if (s.state === 'print_shop') {
     // A shared location here: show the nearest shops first.
     if (loc) { pr.loc = loc; const r = await askShop(s, send); await save(); return out(r.msg); }
+    if (reply?.startsWith('pdoor:') && pr.shops?.[reply.slice(6)]) {
+      pr.slug = reply.slice(6); s.state = 'print_fulfil';
+      return handlePrint(admin, s, { reply: 'pf:door' }, send, download);
+    }
     const slug = reply?.startsWith('pshop:') ? reply.slice(6) : null;
     if (!slug || !pr.shops?.[slug]) { const r = await askShop(s, send); await save(); return out(r.msg); }
     pr.slug = slug;
+    if (pr.form) { s.state = 'print_fulfil'; await save(); return out(checkMessage(pr, slug)); }
     const info = pr.info?.[slug] || {};
     if (info.counter || info.door) { s.state = 'print_fulfil'; await save(); return out(fulfilChoice(pr, slug)); }
     return placePrint(admin, s, 'online', send, download, save, out);
@@ -1380,6 +1482,10 @@ async function handlePrint(admin, s, { reply, body, media, loc, more = false, wa
       const mode = reply.slice(7);
       if (mode === 'door' && !(pr.addr && pr.loc)) return out(fulfilChoice(pr, pr.slug));
       return placePrint(admin, s, ['online', 'counter', 'door'].includes(mode) ? mode : 'online', send, download, save, out);
+    }
+    if (reply === 'pchg' && pr.form) {
+      await offerForm(admin, s, send, save, 'Change your print options and tap *Continue*.', buttons(pr.files?.length > 1 ? P.gotMany(pr.files) : P.got(pr.label || pr.filename), copiesBtns));
+      return true;
     }
     if (reply === 'pf:online') return placePrint(admin, s, 'online', send, download, save, out);
     if (reply === 'pf:counter' && info.counter) return placePrint(admin, s, 'counter', send, download, save, out);
@@ -1406,7 +1512,7 @@ async function handlePrint(admin, s, { reply, body, media, loc, more = false, wa
       pr.addr = addr;
       return placePrint(admin, s, 'door', send, download, save, out);
     }
-    return out(fulfilChoice(pr, pr.slug));
+    return out(pr.form && s.state === 'print_fulfil' ? checkMessage(pr, pr.slug) : fulfilChoice(pr, pr.slug));
   }
   return false;
 }

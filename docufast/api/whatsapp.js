@@ -12,6 +12,7 @@ import { adminClient, readRawBody, send, requireUser, HttpError } from './_lib/c
 import { verifyMetaSignature, waConfigured, markRead, sendMessage, text } from './_lib/whatsapp.js';
 import { listChats, getChat, teamSend, setPause, PAUSE_MS } from './_lib/wa-inbox.js';
 import { handleIncoming } from './_lib/wa-bot.js';
+import { rememberWaba } from './_lib/wa-flow.js';
 import { listWhatsAppPrints } from './_lib/wa-print.js';
 
 export const config = { api: { bodyParser: false } };
@@ -103,6 +104,8 @@ export default async function whatsappWebhook(req, res) {
       if (process.env.WHATSAPP_PHONE_NUMBER_ID && v.metadata?.phone_number_id !== process.env.WHATSAPP_PHONE_NUMBER_ID) continue;
       const names = Object.fromEntries((v.contacts || []).map((c) => [c.wa_id, c.profile?.name || '']));
       const list = v.messages || [];
+      // The business account id (for the print options form the bot publishes there).
+      if (list.length) await rememberWaba(admin, entry.id);
       for (const [i, msg] of list.entries()) {
         // Meta may deliver the same message twice; handle each message id once.
         const { error: dup } = await admin.from('wa_seen').insert({ message_id: msg.id });

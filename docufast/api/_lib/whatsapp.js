@@ -21,7 +21,7 @@ export function verifyMetaSignature(rawBody, header, secret = String(process.env
   return crypto.timingSafeEqual(Buffer.from(got, 'hex'), Buffer.from(expected, 'hex'));
 }
 
-async function graph(path, init = {}, fetchImpl = fetch) {
+export async function graph(path, init = {}, fetchImpl = fetch) {
   const r = await fetchImpl(`${GRAPH}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json', ...(init.headers || {}) },

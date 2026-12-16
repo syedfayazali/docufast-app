@@ -19,6 +19,8 @@ export function summarize(m) {
     if (i.type === 'list') return `${body}\n[list: ${i.action?.button || ''}]`;
     if (i.type === 'cta_url') return `${body}\n[button: ${i.action?.parameters?.display_text || ''}]`;
     if (i.type === 'location_request_message') return `${body}\n[asks for location]`;
+    if (i.type === 'flow') return `${body}\n[form: ${i.action?.parameters?.flow_cta || ''}]`;
+    if (i.type === 'nfm_reply' || i.nfm_reply) return `[filled the form] ${i.nfm_reply?.response_json || ''}`.slice(0, 300);
     return body;
   }
   if (m.type === 'template') return `[template ${m.template?.name || ''}]`;
