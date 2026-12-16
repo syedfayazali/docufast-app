@@ -23,7 +23,8 @@ globalThis.fetch = async (url, init = {}) => {
   if (url.includes('/api/app/whatsapp-print')) {
     if (body.action === 'upload') return ok({ token: 'tok', pathname: 'wa/x.pdf' });
     if (body.action === 'create') {
-      const o = { code: 'ABC234', amount: 600 + (body.delivery ? 2500 : 0), deliveryFee: body.delivery ? 2500 : 0, pages: body.files ? body.files.length : 3, copies: body.copies, payUrl: 'https://print.test/wa-pay.html?c=ABC234&t=s', ...(body.files ? { files: body.files.length, codes: body.files.map((_, i) => 'C' + i) } : {}) };
+      if (body.pageRange === '2-14') return ok({ error: "This file has 10 pages, so page 14 isn't there.", code: 'bad_pages', total: 10 }, 400);
+      const o = { code: 'ABC234', amount: 600 + (body.delivery ? 2500 : 0), deliveryFee: body.delivery ? 2500 : 0, pages: body.files ? body.files.length : 3, copies: body.copies, payUrl: 'https://print.test/wa-pay.html?c=ABC234&t=s', ...(body.files ? { files: body.files.length, codes: body.files.map((_, i) => 'C' + i) } : {}), ...(body.pageRange ? { selected: body.pageRange, ofPages: 10, pages: 4 } : {}) };
       if (body.payMode === 'counter') { if (body.shopSlug === 'far') Object.assign(o, { counter: true, autoPrint: false }); else o.counterError = 'This shop takes online payment only'; }
       return ok(o);
     }
@@ -433,9 +434,12 @@ assert.equal(r[0].interactive.type, 'location_request_message'); ok('Home delive
 // WhatsApp refuses the form message: old questions, and the form is set aside
 const FX = '918374900205';
 const bad = []; await bot.handleIncoming(db, { from: FX, id: 'x1', ...pdf }, 'Ravi', async (m) => { if (m.interactive?.type === 'flow') throw new Error('(#131009) Parameter value is not valid'); bad.push(m); }, { download: async () => ({ buffer: Buffer.from('x'), mime: 'application/pdf' }), albumWaitMs: 0 });
-assert.deepEqual(ids(bad.at(-1)), ['pc:1', 'pc:2', 'pc:more']); assert.equal(db.tables.wa_settings.find((x) => x.key === 'print_form_v2').value.state, 'failed'); ok('form refused by WhatsApp: old questions, no crash');
+assert.deepEqual(ids(bad.at(-1)), ['pc:1', 'pc:2', 'pc:more']); assert.equal(db.tables.wa_settings.find((x) => x.key === 'print_form_v3').value.state, 'failed'); ok('form refused by WhatsApp: old questions, no crash');
 r = await say('918374900206', pdf);
-assert.deepEqual(ids(r[0]), ['pc:1', 'pc:2', 'pc:more']); ok('after a refusal: old questions until the retry time');
+const fb = r.find((m) => m.interactive?.type === 'flow');
+assert.ok(fb); assert.equal(fb.interactive.action.parameters.flow_action_payload.data.shops, undefined);
+assert.equal(JSON.parse(calls.filter(([u]) => u.endsWith('/flows')).at(-1)[1].flow_json).screens.length, 1);
+ok('two-page form refused: the one-page form is made and used instead');
 // Instagram never gets the form
 r = await say('ig:5550009', ph('igp'));
 assert.ok(!r.some((m) => m.interactive?.type === 'flow')); ok('Instagram: old questions');
@@ -469,5 +473,58 @@ assert.match(bodyOf(r.at(-1)), /PDF and Word files: 1 copy/); ok('one order, eac
 r = await say(FJ, ph('j9'));
 const fj9 = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
 assert.equal(fj9.flow_action_payload.data.show_docs, false); ok('next order starts fresh (photo section only)');
+
+// ---- two-page form: options (with pages for one PDF), then shop, delivery and payment ----
+db.tables.wa_settings.find((x) => x.key === 'print_form_v3').value = { state: 'ready', id: 'FLOW3' };
+const two = JSON.parse(calls.filter(([u]) => u.endsWith('/flows'))[0][1].flow_json);
+assert.deepEqual(two.screens.map((x) => x.id), ['OPTIONS', 'SHOP']); assert.equal(two.screens[0].terminal, false);
+const fin = two.screens[1].layout.children.at(-1)['on-click-action'];
+assert.equal(fin.name, 'complete'); assert.equal(fin.payload.shop, '${form.shop}'); assert.equal(fin.payload.doc_pages, '${screen.OPTIONS.form.doc_pages}');
+ok('the form made first has two pages, ending in Place order with every answer');
+const T1 = '918374900300';
+r = await say(T1, pdf);
+let tf = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+let td = tf.flow_action_payload.data;
+assert.equal(tf.flow_id, 'FLOW3'); assert.equal(td.show_pages, true); assert.deepEqual(td.shops.map((x) => x.id), ['far', 'near']);
+assert.equal(td.show_door, true); assert.equal(td.show_counter, true); assert.match(td.shops[0].description, /B&W ₹2, colour ₹10 a page · New Town · Pay at counter OK/);
+assert.match(td.pays[1].description, /up to ₹200/); ok('one PDF: pages box, shops with prices, delivery and counter choices');
+r = await say(T1, nfm(tf.flow_token, { doc_colour: 'bw', doc_copies: '1', doc_sides: 'one', doc_pages: ' 2-5 ', shop: 'far', get: 'collect', pay: 'online' }));
+let c3 = lastCreate();
+assert.equal(c3.shopSlug, 'far'); assert.equal(c3.pageRange, '2-5'); assert.equal(c3.payMode, undefined);
+assert.equal(r.at(-1).interactive.type, 'cta_url'); assert.match(bodyOf(r.at(-1)), /4 pages \(pages 2-5 of 10\)/); assert.match(bodyOf(r.at(-1)), /Far Shop/);
+ok('Place order: order made at once with the chosen pages, Pay button (no shop list in the chat)');
+const T2 = '918374900301';
+r = await say(T2, pdf); tf = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+r = await say(T2, nfm(tf.flow_token, { doc_colour: 'bw', doc_copies: '2', doc_sides: 'both', doc_pages: '', shop: 'far', get: 'collect', pay: 'counter' }));
+c3 = lastCreate(); assert.equal(c3.payMode, 'counter'); assert.equal(c3.pageRange, undefined); assert.match(bodyOf(r.at(-1)), /Pay at the counter/);
+ok('pay at the counter: order held for the counter, empty pages box = all pages');
+const T3 = '918374900302';
+r = await say(T3, pdf); tf = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+r = await say(T3, nfm(tf.flow_token, { doc_colour: 'bw', doc_copies: '1', doc_sides: 'one', shop: 'near', get: 'collect', pay: 'counter' }));
+assert.equal(r.at(-1).interactive.type, 'cta_url'); assert.match(bodyOf(r.at(-1)), /online payment only/); ok('counter at a shop that says no: Pay button and why');
+const T4 = '918374900303';
+r = await say(T4, pdf); tf = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+r = await say(T4, nfm(tf.flow_token, { doc_colour: 'bw', doc_copies: '1', doc_sides: 'one', shop: 'near', get: 'door', pay: 'online' }));
+assert.equal(r.at(-1).interactive.type, 'location_request_message'); ok('home delivery: asks for the location in the chat');
+const T5 = '918374900304';
+r = await say(T5, pdf); tf = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+r = await say(T5, nfm(tf.flow_token, { doc_colour: 'bw', doc_copies: '1', doc_sides: 'one', doc_pages: '2-14', shop: 'far', get: 'collect', pay: 'online' }));
+assert.match(bodyOf(r.at(-1)), /has 10 pages, so page 14/); assert.deepEqual(ids(r.at(-1)), ['ppg:fix', 'ppg:all', 'cancel']); ok('a page that is not there: Fix pages / Print all pages');
+r = await say(T5, tap('ppg:fix'));
+tf = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+assert.equal(tf.flow_action_payload.data.pages_init, '2-14'); assert.equal(tf.flow_action_payload.data.shop_init, 'far'); ok('Fix pages reopens the form with what they typed');
+r = await say(T5, nfm(tf.flow_token, { doc_colour: 'bw', doc_copies: '1', doc_sides: 'one', doc_pages: '2-14', shop: 'far', get: 'collect', pay: 'online' }));
+r = await say(T5, tap('ppg:all'));
+c3 = lastCreate(); assert.equal(c3.pageRange, undefined); assert.equal(r.at(-1).interactive.type, 'cta_url'); ok('Print all pages: order made with every page');
+const T6 = '918374900305';
+r = await say(T6, ph('g1')); tf = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+assert.equal(tf.flow_action_payload.data.show_pages, false);
+r = await say(T6, nfm(tf.flow_token, { photo_colour: 'color', photo_copies: '1', photo_paper: 'glossy', shop: 'near', get: 'collect', pay: 'online' }));
+assert.match(bodyOf(r.find((m) => m.type === 'text') || {}), /Near Shop\* can't print on glossy photo paper/); assert.deepEqual(ids(r.at(-1)).filter((x) => x.startsWith('pshop:')), ['pshop:far']);
+ok('shop that can\'t print the choice: says so, then lists shops that can (no pages box for photos)');
+const T7 = '918374900306';
+await say(T7, pdf); r = await say(T7, { type: 'document', document: { id: 'x2', mime_type: 'application/pdf', filename: 'b.pdf', file_size: 10 } });
+tf = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+assert.equal(tf.flow_action_payload.data.show_pages, false); ok('two PDFs: no pages box');
 
 console.log(`\nall ${n} checks passed`);
