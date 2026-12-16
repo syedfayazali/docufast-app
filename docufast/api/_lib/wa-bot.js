@@ -179,7 +179,7 @@ const N = {
   badAddr: 'Please type the full address with a landmark (at least 8 letters).',
   noDoor: (why) => `${why}\n\nYou can pay online and collect at the shop instead.`,
   locWhere: 'Thanks for the location. To print, first send the file you want printed. Tap *Menu* for our services.',
-  counterPlaced: (o, shop, c, auto) => `🧾 *Print order ${o.code}*\n\n📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}`} × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}\n🏪 Collect at: *${shop}*\n💰 Pay at the counter: *${perPage(o.amount)}*\n\n${auto ? 'Your file has gone to the shop\'s printer.' : 'Your file prints when you reach the shop.'} Show the code *${o.code}* at the counter. Your file is deleted after printing.`,
+  counterPlaced: (o, shop, c, auto) => `🧾 *Print order ${o.code}*\n\n📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}`}${c.lines ? `\n${c.lines}` : ` × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}`}\n🏪 Collect at: *${shop}*\n💰 Pay at the counter: *${perPage(o.amount)}*\n\n${auto ? 'Your file has gone to the shop\'s printer.' : 'Your file prints when you reach the shop.'} Show the code *${o.code}* at the counter. Your file is deleted after printing.`,
   counterNo: (why) => `${why}\nPlease pay online with the button below.`,
   doorPlaced: (addr, fee) => `\n🚚 Home delivery to: ${addr} (delivery ${fee} included). A DocuFast delivery executive brings it after printing; we message you on the way.`,
 };
@@ -861,7 +861,7 @@ const P = {
   formWait: 'Tap *Choose print options* in the message above to pick colour and copies. Or answer here, one question at a time.',
   formOld: 'That form was for an earlier order. Send your file again to start a new print order.',
   formStale: 'That form is out of date because the order changed. Please use the newest *Choose print options* button below it.',
-  check: (pr, shop, price) => `🧾 *Check your order*\n\n📄 ${pr.label || (pr.files?.length > 1 ? `${pr.files.length} files` : pr.filename)}\n🔢 ${pr.copies} cop${pr.copies > 1 ? 'ies' : 'y'}\n🎨 ${pr.colorMode === 'color' ? 'Colour' : 'Black & white'}${pr.image ? (pr.paper === 'glossy' ? ', glossy photo paper' : ', normal paper') : pr.tool ? '' : pr.duplex ? ', both sides' : ', one side'}\n🏪 Collect at *${shop}*${price ? `\n💰 ${price} a page. You see the exact total with the Pay button.` : ''}`,
+  check: (pr, shop, price, lines) => `🧾 *Check your order*\n\n📄 ${pr.label || (pr.files?.length > 1 ? `${pr.files.length} files (${describeFiles(pr.files)})` : pr.filename)}\n${lines || `🔢 ${pr.copies} cop${pr.copies > 1 ? 'ies' : 'y'}\n🎨 ${pr.colorMode === 'color' ? 'Colour' : 'Black & white'}${pr.image ? (pr.paper === 'glossy' ? ', glossy photo paper' : ', normal paper') : pr.tool ? '' : pr.duplex ? ', both sides' : ', one side'}`}\n🏪 Collect at *${shop}*\n💰 ${price ? `${price} a page. ` : ''}You see the exact total with the Pay button.`,
   copiesOther: 'Type the number of copies (1–100).',
   badCopies: 'Please type a number from 1 to 100.',
   color: 'Black & white or colour?',
@@ -880,7 +880,7 @@ const P = {
   unlocked: '✅ Unlocked. How many copies do you want printed?',
   tooManyTries: 'Sorry, the password didn\'t work 3 times. Please check the password and send the PDF again, or open it on your phone, save it as a new PDF and send that. Or tap *Talk to our team*.',
   paper: (from) => `Which paper?\n\n• *Normal paper*\n• *Glossy photo paper*${from ? ` (from ${from} per page)` : ''}: shiny photo finish`,
-  placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n${c.label ? `🖼️ ${c.label}\n` : ''}📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}`} × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.`,
+  placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n${c.label ? `🖼️ ${c.label}\n` : ''}📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}`}${c.lines ? `\n${c.lines}` : ` × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}`}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.`,
   pay: (amt) => `Pay ${amt}`,
 };
 const MAX_COPIES = 100;
@@ -987,10 +987,10 @@ async function askShop(s, send) {
   if (all.length && !shops.length) {
     // Shops are open, but none can print this: offer the choice they can.
     if (wantColor && all.some((sh) => sh.can?.color !== false) === false) {
-      s.state = 'print_color'; pr.colorMode = null;
+      s.state = 'print_color'; pr.colorMode = null; delete pr.groups; pr.mixed = false;
       return { state: s, msg: buttons(P.noColorShop, [{ id: 'pm:bw', title: 'Black & white' }, { id: 'cancel', title: 'Cancel' }]) };
     }
-    s.state = 'print_sides'; pr.duplex = null;
+    s.state = 'print_sides'; pr.duplex = null; delete pr.groups; pr.mixed = false;
     return { state: s, msg: buttons(P.noDuplexShop, [{ id: 'ps:1', title: 'One side' }, { id: 'cancel', title: 'Cancel' }]) };
   }
   if (!shops.length) {
@@ -1045,18 +1045,26 @@ async function offerForm(admin, s, send, save, intro, fallback) {
     if (!id) return await old();
     const open = await printableShops().catch(() => []);
     const canColor = !open.length || open.some((sh) => sh.can?.color !== false);
-    const glossy = !!pr.image && open.some((sh) => sh.prices?.glossy && sh.can?.color !== false);
+    const glossy = open.some((sh) => sh.prices?.glossy && sh.can?.color !== false);
     const colours = pr.forceColour ? [opt('color', 'Colour')] : canColor ? [opt('bw', 'Black & white'), opt('color', 'Colour')] : [opt('bw', 'Black & white')];
-    const colourInit = colours.some((c) => c.id === pr.colorMode) ? pr.colorMode : colours.length === 1 ? colours[0].id : pr.image ? 'color' : 'bw';
+    const ids = colours.map((c) => c.id);
     const files = pr.files || [];
+    const kinds = new Set(files.map((f) => fileKind(pr, f)));
+    const hasDoc = kinds.has('doc'), hasPhoto = kinds.has('photo');
+    const names = (k) => (pr.tool ? pr.label : files.filter((f) => fileKind(pr, f) === k).map((f) => f.filename).join(', ')).slice(0, 120) || ' ';
+    const g = pr.groups || {};
+    const colourOr = (v, dflt) => (ids.includes(v) ? v : ids.includes(dflt) ? dflt : ids[0]);
     const data = {
       file_label: pr.label || (files.length > 1 ? `${files.length} files (${describeFiles(files)})` : pr.filename || 'Your file'),
-      colours, colour_init: colourInit, copies_init: String(pr.copies || 1),
-      show_sides: !pr.image && !pr.tool, sides_init: pr.duplex ? 'both' : 'one',
-      show_paper: glossy, papers: [opt('normal', 'Normal paper'), opt('glossy', 'Glossy photo paper')], paper_init: pr.paper === 'glossy' ? 'glossy' : 'normal',
+      show_docs: hasDoc, doc_title: pr.tool ? pr.label : 'PDF and Word files', doc_names: pr.tool ? 'One A4 sheet, real size' : names('doc'),
+      doc_colours: colours, doc_colour_init: colourOr(g.doc?.colorMode, 'bw'), doc_copies_init: String(g.doc?.copies || pr.copies || 1),
+      show_sides: hasDoc && !pr.tool, doc_sides_init: g.doc?.duplex ? 'both' : 'one',
+      show_photos: hasPhoto, photo_names: names('photo'),
+      photo_colours: colours, photo_colour_init: colourOr(g.photo?.colorMode, 'color'), photo_copies_init: String(g.photo?.copies || pr.copies || 1),
+      show_paper: hasPhoto && glossy, papers: [opt('normal', 'Normal paper'), opt('glossy', 'Glossy photo paper')], photo_paper_init: g.photo?.paper === 'glossy' ? 'glossy' : 'normal',
     };
     const token = `pf.${crypto.randomBytes(6).toString('hex')}`;
-    pr.formToken = token; pr.formOpts = { colours: colours.map((c) => c.id), sides: data.show_sides, glossy };
+    pr.formToken = token; pr.formOpts = { doc: hasDoc, photo: hasPhoto, colours: ids, sides: data.show_sides, glossy };
     s.state = 'print_form'; await save();
     try { await send(formMessage(id, token, intro, data)); }
     catch (e1) {
@@ -1075,16 +1083,41 @@ async function offerForm(admin, s, send, save, intro, fallback) {
   }
 }
 
-/** The filled form: the same choices the old questions collect. */
+/** Documents or photos: which section of the form a file belongs to. */
+const fileKind = (pr, f) => (pr.tool ? (pr.image ? 'photo' : 'doc') : f.image ? 'photo' : 'doc');
+
+/** The filled form: settings for each kind of file (documents, photos), plus the order-wide summary the rest
+ *  of the flow uses (shop filters, single-file orders). */
 function applyForm(pr, f) {
   const o = pr.formOpts || {};
-  const n = parseInt(String(f.copies || '1'), 10);
-  pr.copies = Number.isInteger(n) && n >= 1 && n <= MAX_COPIES ? n : 1;
+  const num = (v) => { const n = parseInt(String(v || '1'), 10); return Number.isInteger(n) && n >= 1 && n <= MAX_COPIES ? n : 1; };
   const cols = o.colours?.length ? o.colours : ['bw', 'color'];
-  pr.colorMode = cols.includes(f.colour) ? f.colour : cols[0];
-  pr.duplex = !!o.sides && f.sides === 'both';
-  pr.paper = pr.image && pr.colorMode === 'color' && o.glossy && f.paper === 'glossy' ? 'glossy' : null;
+  const col = (v) => (cols.includes(v) ? v : cols[0]);
+  pr.groups = {};
+  if (o.doc || !o.photo) pr.groups.doc = { copies: num(f.doc_copies), colorMode: col(f.doc_colour), duplex: !!o.sides && f.doc_sides === 'both', paper: null };
+  if (o.photo) {
+    const c = col(f.photo_colour);
+    pr.groups.photo = { copies: num(f.photo_copies), colorMode: c, duplex: false, paper: c === 'color' && o.glossy && f.photo_paper === 'glossy' ? 'glossy' : null };
+  }
+  const gs = Object.values(pr.groups);
+  pr.mixed = gs.length > 1;
+  pr.copies = pr.mixed ? Math.max(...gs.map((x) => x.copies)) : gs[0].copies;
+  pr.colorMode = gs.some((x) => x.colorMode === 'color') ? 'color' : 'bw';
+  pr.duplex = !!pr.groups.doc?.duplex;
+  pr.paper = pr.groups.photo?.paper || null;
   pr.form = true;
+}
+
+/** The settings of a mixed order, one line for each kind of file. */
+function mixedLines(pr) {
+  return [pr.groups.doc && `• PDF and Word files: ${groupLine(pr, 'doc', pr.groups.doc)}`, pr.groups.photo && `• Photos: ${groupLine(pr, 'photo', pr.groups.photo)}`].filter(Boolean).join('\n');
+}
+
+/** One line of settings: "2 copies · Colour · glossy photo paper". */
+function groupLine(pr, kind, g) {
+  const extra = kind === 'photo' ? (g.paper === 'glossy' ? ' · glossy photo paper' : ' · normal paper')
+    : pr.tool ? '' : g.duplex ? ' · both sides' : ' · one side';
+  return `${g.copies} cop${g.copies > 1 ? 'ies' : 'y'} · ${g.colorMode === 'color' ? 'Colour' : 'Black & white'}${extra}`;
 }
 
 /** "Check your order" after the shop is picked (form orders): pay online, pay at the counter, or change. */
@@ -1092,7 +1125,7 @@ function checkMessage(pr, slug) {
   const info = pr.info?.[slug] || {};
   const p = pr.prices?.[slug] || {};
   const price = pr.paper === 'glossy' ? p.glossy : pr.colorMode === 'color' ? p.color : p.bw;
-  return buttons(P.check(pr, pr.shops[slug], price ? perPage(price) : null), [
+  return buttons(P.check(pr, pr.shops[slug], price && !pr.mixed ? perPage(price) : null, pr.mixed ? mixedLines(pr) : null), [
     { id: 'pf:online', title: N.payOnline },
     ...(info.counter ? [{ id: 'pf:counter', title: N.payCounter }] : []),
     { id: 'pchg', title: 'Change options' },
@@ -1123,7 +1156,11 @@ async function placePrint(admin, s, mode, send, download, save, out) {
     }
     const appRef = await printRefFor(admin, s.phone);
     const o = await createPrintOrder({
-      ...(many ? { files: pr.files.map((f) => ({ blobUrl: f.blob_url, filename: f.filename })) } : { blobUrl, filename: pr.filename }),
+      ...(many ? { files: pr.files.map((f) => {
+        // Each file with the settings of its kind (documents or photos) when the form set them.
+        const g = pr.groups?.[fileKind(pr, f)];
+        return { blobUrl: f.blob_url, filename: f.filename, ...(g ? { copies: g.copies, colorMode: g.colorMode, duplex: !!g.duplex, ...(g.paper ? { paper: g.paper } : {}) } : {}) };
+      }) } : { blobUrl, filename: pr.filename }),
       copies: pr.copies, colorMode: pr.colorMode, duplex: !!pr.duplex, shopSlug: slug, appRef,
       paper: pr.paper === 'glossy' ? 'glossy' : undefined,
       ...(pr.tool ? { tool: pr.tool, exactSize: !!pr.exact } : {}),
@@ -1131,7 +1168,7 @@ async function placePrint(admin, s, mode, send, download, save, out) {
       ...(mode === 'door' ? { delivery: { name: s.name && s.name.length >= 2 ? s.name.slice(0, 60) : 'WhatsApp customer', phone: phone10(s.phone), address: pr.addr, lat: pr.loc.lat, lng: pr.loc.lng } } : {}),
     });
     const shop = pr.shops[slug];
-    const copy = { copies: pr.copies, colorMode: pr.colorMode, duplex: pr.duplex, paper: pr.paper, label: pr.label };
+    const copy = { copies: pr.copies, colorMode: pr.colorMode, duplex: pr.duplex, paper: pr.paper, label: pr.label, lines: pr.mixed && pr.groups ? mixedLines(pr) : null };
     s.state = 'menu'; s.data = { last_print: o.code };
     await save();
     if (mode === 'counter' && o.counter) return out(buttons(N.counterPlaced(o, shop, copy, !!o.autoPrint), [{ id: 'orders', title: S.en.myOrders }, { id: 'menu', title: S.en.menuBtn }]));
