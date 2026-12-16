@@ -860,6 +860,7 @@ const P = {
   formMany: (files) => `📄 Got *${files.length} files* (${describeFiles(files)}).\nThey will be printed as *one order* with one payment. Tap *Choose print options* to pick colour, copies and the rest on one screen.`,
   formWait: 'Tap *Choose print options* in the message above to pick colour and copies. Or answer here, one question at a time.',
   formOld: 'That form was for an earlier order. Send your file again to start a new print order.',
+  formStale: 'That form is out of date because the order changed. Please use the newest *Choose print options* button below it.',
   check: (pr, shop, price) => `🧾 *Check your order*\n\n📄 ${pr.label || (pr.files?.length > 1 ? `${pr.files.length} files` : pr.filename)}\n🔢 ${pr.copies} cop${pr.copies > 1 ? 'ies' : 'y'}\n🎨 ${pr.colorMode === 'color' ? 'Colour' : 'Black & white'}${pr.image ? (pr.paper === 'glossy' ? ', glossy photo paper' : ', normal paper') : pr.tool ? '' : pr.duplex ? ', both sides' : ', one side'}\n🏪 Collect at *${shop}*${price ? `\n💰 ${price} a page. You see the exact total with the Pay button.` : ''}`,
   copiesOther: 'Type the number of copies (1–100).',
   badCopies: 'Please type a number from 1 to 100.',
@@ -959,6 +960,13 @@ async function filesReady(s, save, admin, send) {
     if (!admin) { s.state = 'print_copies'; await save(); return fallback; }
     const intro = note + (files.length > 1 ? P.formMany(files) : P.formOne(files[0].filename));
     await offerForm(admin, s, send, save, intro, fallback);
+    return null;
+  }
+  // The form is open: send a fresh one that fits all the files now (sides for documents, paper for photos).
+  // The older form then can't be used, so the order is never printed with choices made for fewer files.
+  if (s.state === 'print_form' && admin) {
+    const fallback = buttons(note + P.added(files.length - before, files.length) + '\n\nHow many copies of each file?', copiesBtns);
+    await offerForm(admin, s, send, save, note + P.added(files.length - before, files.length) + '\n\nTap *Choose print options* below to pick them for all the files.', fallback);
     return null;
   }
   // Later steps already answered: just say the order grew; the same choices apply to every file.
@@ -1357,6 +1365,7 @@ async function handlePrint(admin, s, { reply, body, media, loc, form, more = fal
   // A filled print options form.
   if (form) {
     const pr0 = s.data?.print;
+    if (s.state === 'print_form' && pr0?.formToken && form.flow_token !== pr0.formToken) return out(text(P.formStale));
     if (s.state !== 'print_form' || !pr0 || !pr0.formToken || form.flow_token !== pr0.formToken) return out(buttons(P.formOld, [{ id: 'print_help', title: 'Print a document' }, { id: 'menu', title: S.en.menuBtn }]));
     applyForm(pr0, form);
     delete pr0.formToken;

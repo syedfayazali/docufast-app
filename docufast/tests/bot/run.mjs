@@ -396,7 +396,7 @@ const fm2 = r.find((m) => m.interactive?.type === 'flow').interactive.action.par
 assert.equal(fm2.flow_action_payload.data.copies_init, '3'); assert.equal(fm2.flow_action_payload.data.colour_init, 'color'); assert.equal(fm2.flow_action_payload.data.sides_init, 'both');
 assert.equal(calls.filter(([u]) => u.endsWith('/flows')).length, 1); ok('Change reopens the form with their choices filled in (form made only once)');
 r = await say(FM, nfm(fp.flow_token, { colour: 'bw', copies: '2' }));
-assert.match(bodyOf(r[0]), /earlier order/); ok('an old form can\'t change the order');
+assert.match(bodyOf(r[0]), /out of date/); ok('an old form can\'t change the order');
 r = await say(FM, nfm(fm2.flow_token, { colour: 'bw', copies: '2', sides: 'one' }));
 r = await say(FM, pick('pshop:near'));
 assert.deepEqual(ids(r[0]), ['pf:online', 'pchg']); ok('shop without counter: Pay online / Change');
@@ -439,5 +439,22 @@ assert.deepEqual(ids(r[0]), ['pc:1', 'pc:2', 'pc:more']); ok('after a refusal: o
 // Instagram never gets the form
 r = await say('ig:5550009', ph('igp'));
 assert.ok(!r.some((m) => m.interactive?.type === 'flow')); ok('Instagram: old questions');
+
+// a file sent while the form is open: a fresh form for all files; the old one can't be used
+db.tables.wa_settings.find((x) => x.key === 'print_form_v1').value = { state: 'ready', id: 'FLOW1' };
+const FJ = '918374900207';
+r = await say(FJ, ph('j1'));
+const fj1 = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+assert.equal(fj1.flow_action_payload.data.show_paper, true);
+r = await say(FJ, { type: 'document', document: { id: 'j2', mime_type: 'application/pdf', filename: 'aadhaar-scan.pdf', file_size: 10 } });
+const fj2 = r.find((m) => m.interactive?.type === 'flow');
+assert.ok(fj2); assert.match(bodyOf(fj2), /Added 1 more file/); const fj2p = fj2.interactive.action.parameters;
+assert.equal(fj2p.flow_action_payload.data.show_sides, true); assert.equal(fj2p.flow_action_payload.data.show_paper, false); assert.match(fj2p.flow_action_payload.data.file_label, /2 files \(1 photo and 1 PDF\)/);
+ok('file added while the form is open: new form for both files (sides, no paper)');
+r = await say(FJ, nfm(fj1.flow_token, { colour: 'color', copies: '1', paper: 'glossy' }));
+assert.match(bodyOf(r[0]), /out of date/); ok('the old form is refused, nothing changes');
+r = await say(FJ, nfm(fj2p.flow_token, { colour: 'bw', copies: '2', sides: 'both' }));
+r = await say(FJ, pick('pshop:far'));
+assert.match(bodyOf(r[0]), /2 files/); assert.match(bodyOf(r[0]), /Black & white, both sides/); ok('both files go in one order with the new choices');
 
 console.log(`\nall ${n} checks passed`);
