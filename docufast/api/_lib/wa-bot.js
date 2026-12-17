@@ -6,7 +6,7 @@
 // a phone number, files are photos only, orders carry source = instagram, and a one-time "LINK 123456"
 // code sent to this WhatsApp bot links the customer's WhatsApp (see instagram.js and migration 019).
 import crypto from 'node:crypto';
-import { sendMessage, text, buttons, listMenu, linkButton, downloadMedia } from './whatsapp.js';
+import { sendMessage, text, buttons, listMenu, linkButton, downloadMedia, uploadMedia } from './whatsapp.js';
 import { razorpay, makeReceipt } from './core.js';
 import { pushToAdmins } from './push.js';
 import { sendBrevo, layout, inr, siteBase } from './mail.js';
@@ -1673,8 +1673,20 @@ function printUpdateMsg({ title, body, rate, help }) {
   ]);
 }
 
-export async function printUpdateOnWhatsApp(phone, msg, send = sendMessage) {
+export async function printUpdateOnWhatsApp(phone, msg, send = sendMessage, upload = uploadMedia) {
   const { title, body } = msg;
+  if (msg.image) {
+    // The receipt picture with a short caption and the usual buttons, as one message. If WhatsApp won't take
+    // the picture, the text receipt below goes instead (never both).
+    try {
+      const id = await upload(msg.image, 'image/png', 'docufast-receipt.png');
+      await send(phone, { type: 'interactive', interactive: {
+        type: 'button', header: { type: 'image', image: { id } }, body: { text: String(msg.caption || title).slice(0, 1024) },
+        action: { buttons: [{ type: 'reply', reply: { id: 'orders', title: S.en.myOrders } }, { type: 'reply', reply: { id: 'menu', title: S.en.menuBtn } }] },
+      } });
+      return { sent: 1, image: true };
+    } catch (e) { console.warn('[wa-print] receipt picture not sent, sending text', e?.message); }
+  }
   try {
     await send(phone, printUpdateMsg(msg));
     return { sent: 1 };

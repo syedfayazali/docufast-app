@@ -71,6 +71,11 @@ export default handler(['POST'], async (req, res) => {
       title: clean(b.title, 80), body: b.waBody ? cleanLines(b.waBody, 900) : clean(b.body, 400),
       rate: /^[A-Z0-9]{4,16}$/.test(String(b.rate || '')) ? String(b.rate) : null, help: b.help === true,
     };
+    // The payment receipt as a picture (PNG, base64): sent with a short caption; the text above is the fallback.
+    const png = typeof b.image === 'string' && b.image.length < 1200000 ? Buffer.from(b.image, 'base64') : null;
+    if (png && png.length > 100 && png.subarray(1, 4).toString('latin1') === 'PNG') {
+      msg.image = png; msg.caption = cleanLines(b.caption || b.title, 300);
+    }
     if (isIg(wa.phone)) return send(res, 200, await printUpdateOnInstagram(admin, wa.phone, msg));
     return send(res, 200, await printUpdateOnWhatsApp(wa.phone, msg));
   }

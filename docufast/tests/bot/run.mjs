@@ -527,4 +527,16 @@ await say(T7, pdf); r = await say(T7, { type: 'document', document: { id: 'x2', 
 tf = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
 assert.equal(tf.flow_action_payload.data.show_pages, false); ok('two PDFs: no pages box');
 
+// ---- receipt picture ----
+const pic = []; const PNG = Buffer.concat([Buffer.from([0x89]), Buffer.from('PNG'), Buffer.alloc(200)]);
+let up = 0;
+await bot.printUpdateOnWhatsApp('918374968022', { title: 'Payment received – your receipt', body: '🧾 *Print order 8UCDEX*\n📄 1 page × 1 copy', image: PNG, caption: '✅ *Payment received* for print order *8UCDEX*' },
+  async (p, m) => { pic.push(m); }, async (buf, mime) => { up++; assert.equal(mime, 'image/png'); return 'MEDIA9'; });
+assert.equal(up, 1); assert.equal(pic.length, 1); assert.equal(pic[0].interactive.header.image.id, 'MEDIA9'); assert.match(pic[0].interactive.body.text, /8UCDEX/); assert.deepEqual(ids(pic[0]), ['orders', 'menu']);
+ok('receipt picture: one message, picture with caption and My orders / Menu');
+const pic2 = [];
+await bot.printUpdateOnWhatsApp('918374968022', { title: 'Payment received – your receipt', body: '🧾 *Print order 8UCDEX*\n📄 1 page × 1 copy', image: PNG, caption: 'x' },
+  async (p, m) => { pic2.push(m); }, async () => { throw new Error('upload refused'); });
+assert.equal(pic2.length, 1); assert.equal(pic2[0].interactive.header, undefined); assert.match(bodyOf(pic2[0]), /Print order 8UCDEX\*\n📄 1 page/); ok('picture refused: the text receipt instead, never both');
+
 console.log(`\nall ${n} checks passed`);

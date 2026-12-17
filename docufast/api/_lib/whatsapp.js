@@ -102,6 +102,20 @@ export async function downloadMedia(mediaId, fetchImpl = fetch) {
 }
 
 /** Mark the customer's message as read (blue ticks). Best effort. */
+/** Uploads a picture (PNG/JPEG Buffer) to WhatsApp and returns its media id, to send it by id. */
+export async function uploadMedia(buffer, mime = 'image/png', filename = 'receipt.png', fetchImpl = fetch) {
+  const form = new FormData();
+  form.append('messaging_product', 'whatsapp');
+  form.append('type', mime);
+  form.append('file', new Blob([buffer], { type: mime }), filename);
+  const r = await fetchImpl(`${GRAPH}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/media`, {
+    method: 'POST', headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}` }, body: form,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.id) { const e = new Error(j?.error?.message || `WhatsApp media upload ${r.status}`); e.status = r.status; throw e; }
+  return j.id;
+}
+
 export function markRead(messageId, fetchImpl) {
   return graph(`/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
     method: 'POST', body: JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: messageId }),
