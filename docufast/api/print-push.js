@@ -46,6 +46,8 @@ export async function verifyVercelToken(token) {
 }
 
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+// Chat text keeps its line breaks (the payment receipt is several lines).
+const cleanLines = (s, n) => String(s || '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
 
 export default handler(['POST'], async (req, res) => {
   const auth = String(req.headers.authorization || '');
@@ -66,7 +68,7 @@ export default handler(['POST'], async (req, res) => {
     // waBody: the print system's words for chat customers (the app's "tap to rate" / "open the app" mean
     // nothing there); rate (order code) adds a Rate order button, help a Talk to us button.
     const msg = {
-      title: clean(b.title, 80), body: clean(b.waBody || b.body, 400),
+      title: clean(b.title, 80), body: b.waBody ? cleanLines(b.waBody, 900) : clean(b.body, 400),
       rate: /^[A-Z0-9]{4,16}$/.test(String(b.rate || '')) ? String(b.rate) : null, help: b.help === true,
     };
     if (isIg(wa.phone)) return send(res, 200, await printUpdateOnInstagram(admin, wa.phone, msg));
