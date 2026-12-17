@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Printer, Bike, PackageCheck, Store, CheckCircle2, ChevronUp, ChevronDown, Phone, MapPin, KeyRound, Wallet } from "lucide-react";
+import { Printer, Bike, PackageCheck, Store, CheckCircle2, ChevronUp, ChevronDown, Phone, MapPin, KeyRound, Wallet, Check } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
-import { getPrintRef, listLivePrints } from "@/lib/printShops";
+import { getPrintRef, listLivePrints, PRINT_BASE } from "@/lib/printShops";
 import { playTone } from "@/lib/sounds";
 
 // Small live card above the bottom bar while a print order is on its way.
@@ -108,10 +108,11 @@ export default function LiveOrderCard() {
 
             {d?.executive && o.stage !== "delivered" && (
               <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
-                <span className="grid place-items-center w-10 h-10 rounded-full bg-violet-100 text-violet-700 font-bold">{(d.executive.name || "R")[0]}</span>
+                <RiderPhoto exec={d.executive} />
                 <div className="flex-1 min-w-0">
                   <div className="font-medium text-sm text-slate-900 truncate">{d.executive.name}</div>
-                  <div className="text-xs text-slate-500 truncate">{d.executive.vehicle || "Delivery partner"}{eta ? ` · ${eta} away` : ""}</div>
+                  <div className="text-xs text-slate-500 truncate">{[d.executive.model, d.executive.vehicle].filter(Boolean).join(" · ") || "Delivery partner"}{eta ? ` · ${eta} away` : ""}</div>
+                  {d.executive.checked && <div className="text-[11px] font-medium text-emerald-700">Checked by DocuFast</div>}
                 </div>
                 {d.executive.phone && (
                   <a href={`tel:${d.executive.phone}`} className="grid place-items-center w-10 h-10 rounded-full bg-emerald-600 text-white" aria-label="Call rider"><Phone className="w-4 h-4" /></a>
@@ -136,5 +137,19 @@ export default function LiveOrderCard() {
         )}
       </div>
     </div>
+  );
+}
+
+// The rider's selfie beside their name (their first letter until they add one, or if it can't load).
+function RiderPhoto({ exec }) {
+  const [broken, setBroken] = useState(false);
+  const src = exec.photo && !broken ? (exec.photo.startsWith("/") ? PRINT_BASE + exec.photo : exec.photo) : null;
+  return (
+    <span className="relative shrink-0">
+      {src
+        ? <img src={src} alt="" onError={() => setBroken(true)} className="w-12 h-12 rounded-full object-cover ring-2 ring-amber-400" />
+        : <span className="grid place-items-center w-12 h-12 rounded-full bg-violet-100 text-violet-700 font-bold">{(exec.name || "R")[0]}</span>}
+      {exec.checked && <span className="absolute -right-0.5 -bottom-0.5 grid place-items-center w-5 h-5 rounded-full bg-emerald-600 ring-2 ring-white" aria-label="Checked by DocuFast"><Check className="w-3 h-3 text-white" strokeWidth={3.2} /></span>}
+    </span>
   );
 }

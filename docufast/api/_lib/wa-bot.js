@@ -1686,6 +1686,16 @@ export async function printUpdateOnWhatsApp(phone, msg, send = sendMessage, uplo
       } });
       return { sent: 1, image: true };
     } catch (e) { console.warn('[wa-print] receipt picture not sent, sending text', e?.message); }
+  } else if (msg.photo) {
+    // The rider's selfie above the "Rider assigned" message, so the customer knows who comes to the door.
+    // Same words and buttons as the text message; if WhatsApp won't take the picture, the text goes alone.
+    try {
+      const id = await upload(msg.photo, 'image/jpeg', 'docufast-rider.jpg');
+      const m = printUpdateMsg(msg);
+      m.interactive.header = { type: 'image', image: { id } };
+      await send(phone, m);
+      return { sent: 1, image: true };
+    } catch (e) { console.warn('[wa-print] rider photo not sent, sending text', e?.message); }
   }
   try {
     await send(phone, printUpdateMsg(msg));

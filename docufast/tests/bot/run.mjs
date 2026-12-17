@@ -539,4 +539,15 @@ await bot.printUpdateOnWhatsApp('918374968022', { title: 'Payment received – y
   async (p, m) => { pic2.push(m); }, async () => { throw new Error('upload refused'); });
 assert.equal(pic2.length, 1); assert.equal(pic2[0].interactive.header, undefined); assert.match(bodyOf(pic2[0]), /Print order 8UCDEX\*\n📄 1 page/); ok('picture refused: the text receipt instead, never both');
 
+// ---- rider's selfie with "Rider assigned" ----
+const rp = []; const SELFIE = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300)]);
+await bot.printUpdateOnWhatsApp('918374968023', { title: 'Rider assigned', body: 'Ravi (Honda Shine, TS 06 EK 4521) will collect your prints.', photo: SELFIE },
+  async (p, m) => { rp.push(m); }, async (buf, mime) => { assert.equal(mime, 'image/jpeg'); return 'MEDIA7'; });
+assert.equal(rp.length, 1); assert.equal(rp[0].interactive.header.image.id, 'MEDIA7'); assert.match(rp[0].interactive.body.text, /Rider assigned\*\nRavi \(Honda Shine/); assert.deepEqual(ids(rp[0]), ['menu']);
+ok('rider assigned: selfie above the message, same words and Menu button');
+const rp2 = [];
+await bot.printUpdateOnWhatsApp('918374968023', { title: 'Rider assigned', body: 'Ravi will collect your prints.', photo: SELFIE },
+  async (p, m) => { rp2.push(m); }, async () => { throw new Error('upload refused'); });
+assert.equal(rp2.length, 1); assert.equal(rp2[0].interactive.header, undefined); assert.match(bodyOf(rp2[0]), /Ravi will collect/); ok('rider photo refused: the text message alone, never both');
+
 console.log(`\nall ${n} checks passed`);
