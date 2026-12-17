@@ -120,6 +120,33 @@ export function send(res, status, body) {
   res.status(status).setHeader('Cache-Control', 'no-store').json(body);
 }
 
+/** The caller's IP address as Vercel reports it. */
+export function clientIp(req) {
+  return String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+}
+
+/**
+ * Shared rate limit (database function rate_hit, migration 023). Counts one hit for `key` and returns
+ * false once it has gone over `max` inside `windowSeconds`. If the check itself fails it lets the
+ * request through, so a database hiccup never blocks customers or the bots.
+ */
+export async function rateLimit(admin, key, max, windowSeconds) {
+  try {
+    const { data, error } = await admin.rpc('rate_hit', { p_key: String(key).slice(0, 200), p_max: max, p_window_seconds: windowSeconds });
+    if (error) return true;
+    return data !== false;
+  } catch {
+    return true;
+  }
+}
+
+/** Same as rateLimit, but answers 429 "Too many requests" when the limit is used up. */
+export async function limitOrThrow(admin, key, max, windowSeconds) {
+  if (!(await rateLimit(admin, key, max, windowSeconds))) {
+    throw new HttpError(429, 'Too many requests. Please wait a few minutes and try again.');
+  }
+}
+
 /** Wrap a handler so thrown HttpErrors become clean JSON responses. */
 export function handler(methods, fn) {
   return async (req, res) => {

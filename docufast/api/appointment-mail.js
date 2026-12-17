@@ -3,7 +3,7 @@
 // Sends the customer an e-mail (via Brevo) that matches the appointment's CURRENT state.
 // The browser can only ask; this function checks who is asking and what really happened.
 // Needs env: BREVO_API_KEY, MAIL_FROM  (optional: MAIL_REPLY_TO, MAIL_ADMIN_COPY, SUPPORT_PHONE)
-import { adminClient, requireUser, handler, readJson, send, HttpError } from './_lib/core.js';
+import { adminClient, requireUser, handler, readJson, send, HttpError, limitOrThrow } from './_lib/core.js';
 import { pushToUser, appointmentPush } from './_lib/push.js';
 import { sendBrevo, layout } from './_lib/mail.js';
 
@@ -70,6 +70,7 @@ export function render({ a, event, location, siteUrl, note }) {
 export default handler(['POST'], async (req, res) => {
   const admin = adminClient();
   const user = await requireUser(req, admin);
+  await limitOrThrow(admin, `apptmail:${user.id}`, 15, 3600);
   const { id, event } = await readJson(req);
   if (!id || !STATUS_FOR[event]) throw new HttpError(400, 'Invalid request');
 
@@ -90,11 +91,10 @@ export default handler(['POST'], async (req, res) => {
   const pushMsg = appointmentPush(a, event);
   if (pushMsg) await pushToUser(admin, a.created_by_id, pushMsg);
 
-  let to = a.customer_email;
-  if (!to) {
-    const { data } = await admin.auth.admin.getUserById(a.created_by_id);
-    to = data?.user?.email;
-  }
+  // Who gets the e-mail. A customer's own booking goes only to the address they signed in with,
+  // so nobody can make DocuFast e-mail a stranger by typing someone else's address into a booking.
+  // A booking the team made (no customer account, or made by an admin) keeps the typed address.
+  const to = await appointmentRecipient(admin, a);
   if (!to) return send(res, 200, { sent: false, reason: 'no-email' });
 
   const { data: st } = await admin.from('appointment_settings').select('location,note').eq('id', 'main').maybeSingle();
@@ -113,3 +113,13 @@ export default handler(['POST'], async (req, res) => {
   if (markErr) console.error('[appointment-mail] could not save last_mailed (run migration 007?)', markErr.message);
   send(res, 200, { sent: true });
 });
+
+async function appointmentRecipient(admin, a) {
+  const typed = String(a.customer_email || '').trim();
+  if (!a.created_by_id) return typed || null;
+  const { data } = await admin.auth.admin.getUserById(a.created_by_id);
+  const own = data?.user?.email || null;
+  const { data: p } = await admin.from('profiles').select('role').eq('id', a.created_by_id).maybeSingle();
+  if (p?.role === 'admin') return typed || own;
+  return own;
+}

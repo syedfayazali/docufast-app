@@ -1,12 +1,13 @@
 // POST /api/create-order   body: { application_id }   header: Authorization: Bearer <supabase access token>
 // Creates a Razorpay order for the logged-in customer's pending payment.
 import {
-  adminClient, requireUser, razorpay, razorpayMode, makeReceipt, env, handler, readJson, send, HttpError,
+  adminClient, requireUser, razorpay, razorpayMode, makeReceipt, env, handler, readJson, send, HttpError, limitOrThrow,
 } from './_lib/core.js';
 
 export default handler(['POST'], async (req, res) => {
   const admin = adminClient();
   const user = await requireUser(req, admin);
+  await limitOrThrow(admin, `order:${user.id}`, 20, 600);
   const { application_id } = await readJson(req);
   if (!application_id) throw new HttpError(400, 'application_id is required');
 
@@ -15,7 +16,7 @@ export default handler(['POST'], async (req, res) => {
     .select('*')
     .eq('application_id', application_id)
     .maybeSingle();
-  if (error) throw new HttpError(500, error.message);
+  if (error) { console.error('[create-order]', error.message); throw new HttpError(500, 'Could not load this payment. Please try again.'); }
   if (!pay || pay.created_by_id !== user.id) throw new HttpError(404, 'Payment not found');
   if (pay.status === 'Paid') throw new HttpError(409, 'This payment is already complete');
   if (pay.status === 'Refunded') throw new HttpError(409, 'This payment was refunded');

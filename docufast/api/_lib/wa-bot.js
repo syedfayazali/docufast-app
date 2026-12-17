@@ -7,7 +7,7 @@
 // code sent to this WhatsApp bot links the customer's WhatsApp (see instagram.js and migration 019).
 import crypto from 'node:crypto';
 import { sendMessage, text, buttons, listMenu, linkButton, downloadMedia, uploadMedia } from './whatsapp.js';
-import { razorpay, makeReceipt } from './core.js';
+import { razorpay, makeReceipt, rateLimit } from './core.js';
 import { pushToAdmins } from './push.js';
 import { sendBrevo, layout, inr, siteBase } from './mail.js';
 import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, uploadPrintFile, createPrintOrder, ratePrintOrder, printRefFor, perPage, listPrintsForPhone, deliveryQuote } from './wa-print.js';
@@ -140,6 +140,7 @@ const IG = {
 const LINK = {
   ok: '✅ Linked! Your Instagram orders now show in *My orders* here, and their updates will also come to this WhatsApp chat.',
   bad: 'Sorry, that code is wrong or has expired. Open our Instagram chat and tap *Updates on WhatsApp* to get a new code.',
+  tooMany: 'Too many tries with a code. Please wait an hour, then open our Instagram chat and tap *Updates on WhatsApp* to get a new code.',
 };
 
 // Newer screens (English; Telugu is on hold).
@@ -502,6 +503,8 @@ function menuWith(body, lang, ig) {
 /** WhatsApp: "LINK 123456" sent from the customer's own WhatsApp links their Instagram (see instagram.js). */
 async function linkFromWhatsApp(admin, wa, code) {
   try {
+    // At most 5 tries per WhatsApp number per hour, so nobody can guess someone else's 6-digit code.
+    if (!(await rateLimit(admin, `iglink:${wa}`, 5, 3600))) return buttons(LINK.tooMany, [{ id: 'menu', title: S.en.menuBtn }]);
     const { data } = await admin.from('ig_links').select('ig, code_expires').eq('code', code).maybeSingle();
     if (!data || !data.code_expires || new Date(data.code_expires) < new Date()) return buttons(LINK.bad, [{ id: 'menu', title: S.en.menuBtn }]);
     const { error } = await admin.from('ig_links').update({ phone: String(wa), code: null, code_expires: null, linked_at: new Date().toISOString() }).eq('ig', data.ig);

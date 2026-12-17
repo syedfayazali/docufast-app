@@ -10,7 +10,7 @@
 //   weigh         { shipment_id, real_weight_g, zone? }                admin
 //   update        { shipment_id, status, place?, message?, tracking_number?, postage_paid_inr?, notify? }  admin
 import {
-  adminClient, requireUser, razorpay, razorpayMode, env, handler, readJson, send, HttpError, verifyCheckoutSignature,
+  adminClient, requireUser, razorpay, razorpayMode, env, handler, readJson, send, HttpError, verifyCheckoutSignature, limitOrThrow, clientIp,
 } from './_lib/core.js';
 import { quote, postageFor, settleShipmentOrder, notifyEvent, SERVICES, ORIGIN_PIN } from './_lib/shipping.js';
 
@@ -213,6 +213,7 @@ const actions = {
 
 export default handler(['POST'], async (req, res) => {
   const admin = adminClient();
+  await limitOrThrow(admin, `ship:${clientIp(req)}`, 60, 600);
   const body = await readJson(req);
   const fn = actions[body?.action];
   if (!fn) throw new HttpError(400, 'Unknown action');
