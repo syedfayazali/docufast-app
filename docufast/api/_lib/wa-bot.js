@@ -1706,7 +1706,7 @@ export async function printUpdateOnWhatsApp(phone, msg, send = sendMessage, uplo
   } catch (e) {
     try {
       const { template } = await import('./whatsapp.js');
-      const code = (String(body).match(/\b[A-HJ-NP-Z2-9]{6}\b/) || [''])[0] || '-';
+      const code = (String(body).match(/\b[A-HJ-NP-Z2-9]{6,8}\b/) || [''])[0] || '-';
       await send(phone, template(process.env.WHATSAPP_STATUS_TEMPLATE || 'order_update', 'en', ['Customer', code, 'Printing', title]));
       return { sent: 1, template: true };
     } catch (e2) {
