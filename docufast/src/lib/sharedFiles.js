@@ -18,6 +18,17 @@ export async function getSharedFiles() {
   }
   return out;
 }
+// Same rules as the service worker's share handler: photos, PDFs and Word files only, 10 at most.
+const SHARE_TYPES = /^(image\/|application\/pdf$|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document$)/;
+const typeOf = (f) => f.type || (/\.pdf$/i.test(f.name) ? "application/pdf" : /\.docx$/i.test(f.name) ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : /\.jpe?g$/i.test(f.name) ? "image/jpeg" : /\.png$/i.test(f.name) ? "image/png" : "");
+export async function putSharedFiles(list) {
+  if (!("caches" in window)) return 0;
+  const files = list.filter((f) => f && f.size > 0 && SHARE_TYPES.test(typeOf(f))).slice(0, 10);
+  await caches.delete(SHARE_CACHE);
+  const c = await caches.open(SHARE_CACHE);
+  await Promise.all(files.map((f, i) => c.put(`/shared/${i}`, new Response(f, { headers: { "content-type": typeOf(f), "x-name": encodeURIComponent(f.name || `file-${i + 1}`) } }))));
+  return files.length;
+}
 export async function clearSharedFiles() {
   if ("caches" in window) await caches.delete(SHARE_CACHE).catch(() => {});
 }

@@ -16,6 +16,7 @@ import '@fontsource/noto-sans-telugu/telugu-600.css'
 import '@fontsource/noto-sans-telugu/telugu-700.css'
 import { consumeHandoff } from '@/lib/handoff'
 import '@/lib/native'   // the DocuFast Android app's phone features (nothing in a browser)
+import '@/lib/fileLaunch'   // Windows: "Open with DocuFast" on a PDF or photo (nothing elsewhere)
 
 // Sign the customer in first when they arrive from the other address (payment hand-off).
 consumeHandoff().finally(() => {

@@ -7,6 +7,7 @@ import { ErrorState, SkeletonList, ListRowSkeleton } from "@/components/loaders"
 import { cachedShops, km, lastLocation, listShops, myLocation } from "@/lib/printShops";
 import { clearSharedFiles, getSharedFiles, lastShop, rememberShop } from "@/lib/sharedFiles";
 import { takeNativeShare } from "@/lib/native";
+import { waitForLaunchedFiles } from "@/lib/fileLaunch";
 
 // "Share -> DocuFast" from the gallery lands here: the files are on the phone, the customer picks a
 // shop, and the print page opens with the files already attached.
@@ -19,7 +20,8 @@ export default function PrintShare() {
 
   // In the DocuFast app the shared files come from the app itself first (?native=1).
   useEffect(() => {
-    const take = params.get("native") ? takeNativeShare().catch(() => 0) : Promise.resolve(0);
+    // On Windows, "Open with DocuFast" lands here with ?open=1 while the files are still arriving.
+    const take = params.get("native") ? takeNativeShare().catch(() => 0) : params.get("open") ? waitForLaunchedFiles() : Promise.resolve(0);
     take.then(() => getSharedFiles()).then(setFiles).catch(() => setFiles([]));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

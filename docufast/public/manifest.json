@@ -29,6 +29,12 @@
       "purpose": "any"
     },
     {
+      "src": "/icons/icon-any-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "/icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
@@ -36,6 +42,17 @@
     }
   ],
   "shortcuts": [
+    {
+      "name": "Print a document",
+      "short_name": "Print",
+      "url": "/print",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
     {
       "name": "Services",
       "url": "/services",
@@ -87,5 +104,28 @@
         }
       ]
     }
+  },
+  "file_handlers": [
+    {
+      "action": "/print/share?open=1",
+      "accept": {
+        "application/pdf": [
+          ".pdf"
+        ],
+        "image/jpeg": [
+          ".jpg",
+          ".jpeg"
+        ],
+        "image/png": [
+          ".png"
+        ],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [
+          ".docx"
+        ]
+      }
+    }
+  ],
+  "edge_side_panel": {
+    "preferred_width": 420
   }
 }
