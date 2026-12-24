@@ -18,9 +18,24 @@ const save = () => { try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(cach
 export const cachedShops = () => cache.list || null;
 export const cachedShop = (slug) => cache.shop?.[slug] || cache.list?.find((s) => s.slug === slug) || null;
 
-export const listShops = (pos) => getJson("/api/nearby" + (pos ? `?lat=${pos.lat.toFixed(4)}&lng=${pos.lng.toFixed(4)}` : "")).then((j) => {
-  cache.list = j.shops; save(); return j.shops;
-});
+// The city the customer picked when location is off (remembered on this phone).
+const CITY_KEY = "df_city";
+export const savedCity = () => { try { return localStorage.getItem(CITY_KEY) || null; } catch { return null; } };
+export const saveCity = (id) => { try { id ? localStorage.setItem(CITY_KEY, id) : localStorage.removeItem(CITY_KEY); } catch { /* ignore */ } };
+// Used until the server answers (and if it is an older server without a city list).
+export const DEFAULT_CITIES = [{ id: "mahabubnagar", name: "Mahabubnagar" }, { id: "hyderabad", name: "Hyderabad" }];
+
+// The server only sends shops of the customer's area: near their location, or in the city they picked.
+// -> { shops, area: { mode: 'near'|'nearest'|'city'|'choose', city, radiusKm, widened, note }, cities }
+export const listArea = (pos, city) => {
+  const q = pos ? `?lat=${pos.lat.toFixed(4)}&lng=${pos.lng.toFixed(4)}` : city ? `?city=${encodeURIComponent(city)}` : "";
+  return getJson("/api/nearby" + q).then((j) => {
+    const out = { shops: j.shops || [], area: j.area || null, cities: j.cities?.length ? j.cities : DEFAULT_CITIES };
+    cache.list = out.shops; cache.area = out.area; cache.cities = out.cities; save(); return out;
+  });
+};
+export const cachedArea = () => (cache.list ? { shops: cache.list, area: cache.area || null, cities: cache.cities || DEFAULT_CITIES } : null);
+export const listShops = (pos, city = savedCity()) => listArea(pos, city).then((r) => r.shops);
 export const getShop = (slug) => getJson("/api/nearby/" + encodeURIComponent(slug)).then((j) => {
   cache.shop = { ...(cache.shop || {}), [slug]: j.shop }; save(); return j;
 });

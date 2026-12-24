@@ -31,14 +31,30 @@ async function call(body, fetchImpl = fetch) {
   return j;
 }
 
-/** Shops that can print right now (open, printer online). from = { lat, lng } puts the nearest first (with km). */
+const nearbyQuery = (from) => from && from.lat != null && Number.isFinite(Number(from.lat)) && Number.isFinite(Number(from.lng)) ? `?lat=${Number(from.lat)}&lng=${Number(from.lng)}`
+  : from && from.city ? `?city=${encodeURIComponent(from.city)}` : '';
+
+/** Shops that can print right now (open, printer online), only in the customer's area.
+ *  from = { lat, lng } (nearest first, with km) or { city } (that city's shops) or null (every city: for "can any shop do X").
+ *  The array also carries .area from the server ({ mode, city, note }), e.g. "No DocuFast shop near you yet…". */
 export async function printableShops(from, fetchImpl = fetch) {
   if (typeof from === 'function') { fetchImpl = from; from = null; }
-  const q = from && Number.isFinite(Number(from.lat)) && Number.isFinite(Number(from.lng)) ? `?lat=${Number(from.lat)}&lng=${Number(from.lng)}` : '';
-  const r = await fetchImpl(`${PRINT_BASE}/api/nearby${q}`);
+  const r = await fetchImpl(`${PRINT_BASE}/api/nearby${nearbyQuery(from)}`);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Could not load shops');
-  return (j.shops || []).filter((s) => s.canPrint);
+  const list = (j.shops || []).filter((s) => s.canPrint);
+  list.area = j.area || null;
+  return list;
+}
+
+/** Cities that have DocuFast shops: [{ id, name }] (the bot asks the customer to pick one when there is no location). */
+export const DEFAULT_CITIES = [{ id: 'mahabubnagar', name: 'Mahabubnagar' }, { id: 'hyderabad', name: 'Hyderabad' }];
+export async function shopCities(fetchImpl = fetch) {
+  try {
+    const r = await fetchImpl(`${PRINT_BASE}/api/nearby`);
+    const j = await r.json().catch(() => ({}));
+    return r.ok && Array.isArray(j.cities) && j.cities.length ? j.cities.map((c) => ({ id: c.id, name: c.name })) : DEFAULT_CITIES;
+  } catch { return DEFAULT_CITIES; }
 }
 
 /** Puts the customer's file into the print system's private store. Returns its URL. */

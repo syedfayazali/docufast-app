@@ -5,6 +5,7 @@ const APP = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 process.env.RAZORPAY_KEY_ID = 'rzp_test_x'; process.env.RAZORPAY_KEY_SECRET = 'y';
 process.env.WHATSAPP_TOKEN = 't'; process.env.WHATSAPP_PHONE_NUMBER_ID = '1'; process.env.WHATSAPP_APP_SECRET = 's';
 const calls = [];
+const nearbySeen = []; const nearbyUrls = () => nearbySeen.slice();
 let links = {};
 const shops = [
   { name: 'Far Shop', slug: 'far', canPrint: true, prices: { bw: 200, color: 1000 }, can: { color: true, duplex: true }, lat: 16.8, lng: 78.0, counter: { max: 20000 }, area: 'New Town' },
@@ -16,6 +17,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (url.includes('/payment_links/')) { const id = url.split('/payment_links/')[1]; return ok(links[id] || { status: 'expired' }); }
   if (url.endsWith('/payment_links')) { const id = `plink_${Object.keys(links).length + 1}`; links[id] = { id, status: 'created', short_url: `https://rzp.io/${id}`, expire_by: Math.floor(Date.now() / 1000) + 86400 }; return ok(links[id]); }
   if (url.includes('/api/nearby')) {
+    nearbySeen.push(url);
     const near = url.includes('lat=');
     return ok({ shops: near ? [{ ...shops[1], km: 0.8 }, { ...shops[0], km: 6.1 }] : shops });
   }
@@ -58,7 +60,15 @@ const db = fakeDb({
 
 let out = [];
 const send = async (m) => { out.push(m); };
-const say = async (from, msg, io = {}) => { const mine = []; await bot.handleIncoming(db, { from, id: String(Math.random()), ...msg }, 'Ravi Kumar', async (m) => { mine.push(m); }, { download: async () => ({ buffer: Buffer.from('x'), mime: 'application/pdf' }), albumWaitMs: 0, ...io }); return mine; };
+const say0 = async (from, msg, io = {}) => { const mine = []; await bot.handleIncoming(db, { from, id: String(Math.random()), ...msg }, 'Ravi Kumar', async (m) => { mine.push(m); }, { download: async () => ({ buffer: Buffer.from('x'), mime: 'application/pdf' }), albumWaitMs: 0, ...io }); return mine; };
+// Once the city question itself is tested (below), later print flows answer it with Mahabubnagar automatically.
+let autoCity = false;
+const isCityQ = (m) => /Which city are you in/.test(m?.text?.body || m?.interactive?.body?.text || '');
+const say = async (from, msg, io = {}) => {
+  const mine = await say0(from, msg, io);
+  if (autoCity && mine.length && isCityQ(mine.at(-1))) return [...mine.slice(0, -1), ...(await say0(from, { type: 'interactive', interactive: { button_reply: { id: 'pcity:mahabubnagar', title: 'Mahabubnagar' } } }))];
+  return mine;
+};
 const t = (body) => ({ type: 'text', text: { body } });
 const tap = (id) => ({ type: 'interactive', interactive: { button_reply: { id, title: id } } });
 const pick = (id) => ({ type: 'interactive', interactive: { list_reply: { id, title: id } } });
@@ -133,7 +143,10 @@ assert.ok(db.tables.appointments.length === 1); ok('stale Confirm tap does not b
 // printing: nearest shop, counter, delivery
 const pdf = { type: 'document', document: { id: 'f1', mime_type: 'application/pdf', filename: 'notes.pdf', file_size: 1000 } };
 r = await say(WA, pdf); r = await say(WA, tap('pc:1')); r = await say(WA, tap('pm:bw')); r = await say(WA, tap('ps:1'));
-assert.match(bodyOf(r[0]), /Share your location/); assert.deepEqual(ids(r[0]).slice(0, 2), ['pshop:far', 'pshop:near']); ok('shop list with location tip');
+assert.match(bodyOf(r[0]), /Which city are you in/); assert.deepEqual(ids(r[0]), ['pcity:mahabubnagar', 'pcity:hyderabad', 'cancel']); ok('no location: asks the city first');
+r = await say(WA, tap('pcity:mahabubnagar'));
+assert.ok(nearbyUrls().pop().includes('city=mahabubnagar')); ok('picked city is sent to the shop list');
+assert.match(bodyOf(r[0]), /Share your location/); assert.ok(ids(r[0]).includes('pwhere')); ok('shop list has Change city'); assert.deepEqual(ids(r[0]).slice(0, 2), ['pshop:far', 'pshop:near']); ok('shop list with location tip'); autoCity = true;
 r = await say(WA, { type: 'location', location: { latitude: 16.74, longitude: 77.99 } });
 assert.deepEqual(ids(r[0]).slice(0, 2), ['pshop:near', 'pshop:far']); assert.match(JSON.stringify(r[0]), /0.8 km/); ok('shared location: nearest shop first, with km');
 r = await say(WA, pick('pshop:far'));
@@ -433,7 +446,9 @@ r = await say(FD, pick(door));
 assert.equal(r[0].interactive.type, 'location_request_message'); ok('Home delivery row asks for the location');
 // WhatsApp refuses the form message: old questions, and the form is set aside
 const FX = '918374900205';
-const bad = []; await bot.handleIncoming(db, { from: FX, id: 'x1', ...pdf }, 'Ravi', async (m) => { if (m.interactive?.type === 'flow') throw new Error('(#131009) Parameter value is not valid'); bad.push(m); }, { download: async () => ({ buffer: Buffer.from('x'), mime: 'application/pdf' }), albumWaitMs: 0 });
+const bad = []; const refuse = async (m) => { if (m.interactive?.type === 'flow') throw new Error('(#131009) Parameter value is not valid'); bad.push(m); };
+await bot.handleIncoming(db, { from: FX, id: 'x1', ...pdf }, 'Ravi', refuse, { download: async () => ({ buffer: Buffer.from('x'), mime: 'application/pdf' }), albumWaitMs: 0 });
+await bot.handleIncoming(db, { from: FX, id: 'x2', ...tap('pcity:mahabubnagar') }, 'Ravi', refuse, { albumWaitMs: 0 });
 assert.deepEqual(ids(bad.at(-1)), ['pc:1', 'pc:2', 'pc:more']); assert.equal(db.tables.wa_settings.find((x) => x.key === 'print_form_v3').value.state, 'failed'); ok('form refused by WhatsApp: old questions, no crash');
 r = await say('918374900206', pdf);
 const fb = r.find((m) => m.interactive?.type === 'flow');

@@ -10,7 +10,7 @@ import { sendMessage, text, buttons, listMenu, linkButton, downloadMedia, upload
 import { razorpay, makeReceipt, rateLimit } from './core.js';
 import { pushToAdmins } from './push.js';
 import { sendBrevo, layout, inr, siteBase } from './mail.js';
-import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, uploadPrintFile, createPrintOrder, ratePrintOrder, printRefFor, perPage, listPrintsForPhone, deliveryQuote } from './wa-print.js';
+import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, shopCities, uploadPrintFile, createPrintOrder, ratePrintOrder, printRefFor, perPage, listPrintsForPhone, deliveryQuote } from './wa-print.js';
 import { jpegInfo, passportSheet, copySheet, collageSheets, collagePer } from './wa-sheet.js';
 import { printFormId, formMessage, formAnswer, markFormBroken, opt, optD, FORM_KEY, FORM_KEY_V2 } from './wa-flow.js';
 import { KINDS, loadSettings, openDays, book, upcomingFor, fmtFull, slotInstant } from './wa-appt.js';
@@ -872,6 +872,9 @@ const P = {
   color: 'Black & white or colour?',
   sides: 'Print on one side of the paper, or both sides?',
   shop: (rows) => `Where do you want to collect your prints?\n\n${rows}`,
+  gotFile: (n) => (n > 1 ? `✅ Got your ${n} files.\n\n` : '✅ Got your file.\n\n'),
+  where: (ig) => ig ? '📍 *Which city are you in?*\nWe show only the print shops in your city. Tap your city below.'
+    : '📍 *Which city are you in?*\nWe show only the print shops in your city. Tap your city below, or share your location (📎 › Location) to see the nearest shops.',
   noShop: 'Sorry, no DocuFast print shop is taking orders right now (shops are closed or the printer is off). Please try again later.',
   noColorShop: 'Sorry, the shops open right now print *black & white only*. Do you want it in black & white?',
   noDuplexShop: 'Sorry, the shops open right now print on *one side only*. Do you want it printed on one side?',
@@ -980,11 +983,24 @@ async function filesReady(s, save, admin, send) {
 }
 const printFlow = (st) => typeof st === 'string' && st.startsWith('print_');
 
+// Where the customer is: their shared location, else the city they picked (null = not asked yet).
+const whereOf = (pr) => pr?.loc || (pr?.city ? { city: pr.city } : null);
+
+/** Asks which city the customer is in (or to share their location), so only shops there are offered. */
+async function askWhere(s) {
+  const ig = isIg(s.phone);
+  s.state = 'print_where';
+  const cities = (await shopCities()).slice(0, 2);
+  return { state: s, msg: buttons(P.where(ig), [...cities.map((c) => ({ id: `pcity:${c.id}`, title: c.name.slice(0, 20) })), { id: 'cancel', title: 'Cancel' }]) };
+}
+
 async function askShop(s, send) {
   const pr = s.data.print;
   const ig = isIg(s.phone);
+  // Shops are shown only for the customer's city: ask where they are first.
+  if (!whereOf(pr)) return askWhere(s);
   let all = [];
-  try { all = await printableShops(pr.loc || null); } catch (e) { console.error('[wa-print] shops', e); }
+  try { all = await printableShops(whereOf(pr)); } catch (e) { console.error('[wa-print] shops', e); }
   // Only shops whose printer can do what the customer chose (colour, both sides).
   const wantColor = pr.colorMode === 'color', wantDuplex = !!pr.duplex;
   const wantGlossy = pr.paper === 'glossy';
@@ -999,12 +1015,13 @@ async function askShop(s, send) {
     return { state: s, msg: buttons(P.noDuplexShop, [{ id: 'ps:1', title: 'One side' }, { id: 'cancel', title: 'Cancel' }]) };
   }
   if (!shops.length) {
+    const city = all.area?.city || (pr.city ? pr.city.replace(/^./, (c) => c.toUpperCase()) : null);
     s.state = 'menu'; s.data = {};
-    return { state: s, msg: buttons(P.noShop, [{ id: 'contact', title: 'Talk to us' }, { id: 'menu', title: S.en.menuBtn }]) };
+    return { state: s, msg: buttons(P.noShop + (city ? `\n\n(Shops in ${city}.)` : ''), [{ id: 'contact', title: 'Talk to us' }, { id: 'menu', title: S.en.menuBtn }]) };
   }
   const isColor = pr.colorMode === 'color';
   const doorShop = pr.form && !ig ? shops.slice(0, 8).find((sh) => Number.isFinite(Number(sh.lat)) && Number.isFinite(Number(sh.lng)) && sh.lat !== null) : null;
-  const pick = shops.slice(0, doorShop ? 8 : 9);
+  const pick = shops.slice(0, doorShop ? 7 : 8);   // list: shops + Home delivery + Change city + Cancel (WhatsApp allows 10 rows)
   const rows = pick.map((sh) => {
     const p = sh.prices || {};
     const price = wantGlossy ? p.glossy : isColor ? p.color : p.bw;
@@ -1019,8 +1036,10 @@ async function askShop(s, send) {
   }]));
   pr.prices = Object.fromEntries(pick.map((sh) => [sh.slug, sh.prices || {}]));
   if (doorShop) rows.push({ id: `pdoor:${doorShop.slug}`, title: 'Home delivery', description: `Printed at ${doorShop.name}, brought to you. Fee by distance.` });
+  rows.push({ id: 'pwhere', title: 'Change city', description: 'Pick another city or share your location' });
   const tip = !ig && !pr.loc ? `\n\n${N.locTip}` : '';
-  return { state: s, msg: listMenu(P.shop((ig ? 'Pick a shop below.' : 'Tap *Shops* and pick one.') + tip), 'Shops', [...rows, { id: 'cancel', title: 'Cancel' }], pr.loc ? 'Nearest shops' : 'Print shops') };
+  const area = all.area?.mode === 'nearest' && all.area.note ? `${all.area.note}\n\n` : all.area?.city ? `📍 Shops in *${all.area.city}*\n\n` : '';
+  return { state: s, msg: listMenu(area + P.shop((ig ? 'Pick a shop below.' : 'Tap *Shops* and pick one.') + tip), 'Shops', [...rows, { id: 'cancel', title: 'Cancel' }], pr.loc ? 'Nearest shops' : 'Print shops') };
 }
 
 /** How to pay / get the prints, when the shop offers more than "pay online, collect". */
@@ -1046,9 +1065,18 @@ async function offerForm(admin, s, send, save, intro, fallback) {
   };
   try {
     if (isIg(s.phone) || process.env.WHATSAPP_PRINT_FORM === 'off') return await old();
-    const open = await printableShops(pr.loc || null).catch(() => []);
+    const w = whereOf(pr);
+    if (!w && await printFormId(admin, FORM_KEY)) {
+      // The form's second page lists shops: ask the customer's city first (one tap), then send the form with that city's shops.
+      pr.whereNext = { intro, fallback };
+      const r = await askWhere(s);
+      r.msg.interactive.body.text = P.gotFile(pr.files?.length || 1) + r.msg.interactive.body.text;
+      await save(); await send(r.msg); return true;
+    }
+    const open = await printableShops(w).catch(() => []);
     // Two pages (options, then shop and payment) when shops are open; else, or if that form can't be made, one page.
-    const top = open.slice(0, 8);
+    // Shops on the form only when we know the customer's city: otherwise the one-page form, and the chat asks the city.
+    const top = w ? open.slice(0, 8) : [];
     let key = FORM_KEY, id = top.length ? await printFormId(admin, FORM_KEY) : null;
     if (!id) { key = FORM_KEY_V2; id = await printFormId(admin, FORM_KEY_V2); }
     if (!id) return await old();
@@ -1271,7 +1299,7 @@ async function afterColour(s, send, save, out) {
     pr.duplex = false;   // photos and one-sheet copies print on one side
     // Normal or glossy is asked only for photos printed in colour, and only when an open shop has glossy paper.
     if (pr.image && pr.colorMode === 'color') {
-      const open = await printableShops().catch(() => []);
+      const open = await printableShops(whereOf(pr)).catch(() => []);
       const glossy = open.filter((sh) => sh.prices?.glossy && sh.can?.color !== false);
       if (glossy.length) {
         s.state = 'print_paper'; await save();
@@ -1569,7 +1597,7 @@ async function handlePrint(admin, s, { reply, body, media, loc, form, more = fal
     if (reply !== 'pm:bw' && reply !== 'pm:color') return out(buttons(P.color, [{ id: 'pm:bw', title: 'Black & white' }, { id: 'pm:color', title: 'Colour' }, { id: 'cancel', title: 'Cancel' }]));
     if (reply === 'pm:color') {
       // Say it now if no open shop can print colour (instead of after the next question).
-      const open = await printableShops().catch(() => []);
+      const open = await printableShops(whereOf(pr)).catch(() => []);
       if (open.length && !open.some((sh) => sh.can?.color !== false)) return out(buttons(P.noColorShop, [{ id: 'pm:bw', title: 'Black & white' }, { id: 'cancel', title: 'Cancel' }]));
     }
     pr.colorMode = reply === 'pm:color' ? 'color' : 'bw';
@@ -1583,16 +1611,30 @@ async function handlePrint(admin, s, { reply, body, media, loc, form, more = fal
   if (s.state === 'print_sides') {
     if (reply !== 'ps:1' && reply !== 'ps:2') return out(buttons(P.sides, [{ id: 'ps:1', title: 'One side' }, { id: 'ps:2', title: 'Both sides' }, { id: 'cancel', title: 'Cancel' }]));
     if (reply === 'ps:2') {
-      const open = await printableShops().catch(() => []);
+      const open = await printableShops(whereOf(pr)).catch(() => []);
       const fits = (sh) => sh.can?.duplex !== false && (pr.colorMode !== 'color' || sh.can?.color !== false);
       if (open.length && !open.some(fits)) return out(buttons(P.noDuplexShop, [{ id: 'ps:1', title: 'One side' }, { id: 'cancel', title: 'Cancel' }]));
     }
     pr.duplex = reply === 'ps:2';
     const r = await askShop(s, send); await save(); return out(r.msg);
   }
+  if (s.state === 'print_where') {
+    // The customer tells us where they are: a shared location (nearest shops) or a city.
+    if (loc) { pr.loc = loc; pr.city = null; }
+    else if (reply?.startsWith('pcity:')) { pr.city = reply.slice(6).slice(0, 40); pr.loc = null; }
+    else { const r = await askWhere(s); await save(); return out(r.msg); }
+    if (pr.whereNext) {   // asked before the print options form: send the form now, with the shops of this area
+      const { intro, fallback } = pr.whereNext; delete pr.whereNext;
+      s.state = 'print_form';
+      await offerForm(admin, s, send, save, intro, fallback);
+      return true;
+    }
+    const r = await askShop(s, send); await save(); return out(r.msg);
+  }
   if (s.state === 'print_shop') {
     // A shared location here: show the nearest shops first.
-    if (loc) { pr.loc = loc; const r = await askShop(s, send); await save(); return out(r.msg); }
+    if (loc) { pr.loc = loc; pr.city = null; const r = await askShop(s, send); await save(); return out(r.msg); }
+    if (reply === 'pwhere') { const r = await askWhere(s); await save(); return out(r.msg); }
     if (reply?.startsWith('pdoor:') && pr.shops?.[reply.slice(6)]) {
       pr.slug = reply.slice(6); s.state = 'print_fulfil';
       return handlePrint(admin, s, { reply: 'pf:door' }, send, download);

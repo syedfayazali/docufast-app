@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { BadgeCheck, LocateFixed, MapPin, Navigation, Printer, ReceiptText, Star } from "lucide-react";
+import { BadgeCheck, Building2, LocateFixed, MapPin, Navigation, Printer, ReceiptText, Star } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import EmptyState from "@/components/EmptyState";
 import { ErrorState, SkeletonList, ListRowSkeleton } from "@/components/loaders";
-import { listShops, cachedShops, myLocation, lastLocation, directionsUrl, perPage, km, hoursText, photoUrl, logoUrl } from "@/lib/printShops";
+import { listArea, cachedArea, myLocation, lastLocation, savedCity, saveCity, DEFAULT_CITIES, directionsUrl, perPage, km, hoursText, photoUrl, logoUrl } from "@/lib/printShops";
 import { useAuth } from "@/lib/AuthContext";
 
 const FILTERS = [
@@ -69,18 +69,51 @@ export function ShopRow({ s }) {
   );
 }
 
+// "Showing shops in Mahabubnagar · within 10 km" / "Showing shops in Hyderabad" / picker text.
+function areaText(area, pos, locating) {
+  if (locating && !area) return "Finding shops around you…";
+  if (!area) return pos ? "Using your location" : "Location off";
+  if (area.mode === "near") return `Showing shops in ${area.city || "your area"} · within ${area.radiusKm} km of you`;
+  if (area.mode === "nearest") return area.city ? `Showing the nearest shops, in ${area.city}` : "Showing the nearest shops";
+  if (area.mode === "city") return `Showing shops in ${area.city}`;
+  return "Choose your city";
+}
+
+export function CityPicker({ cities, current, onPick, onLocate }) {
+  return (
+    <div className="rounded-2xl border border-border bg-white p-4 shadow-card">
+      <p className="flex items-center gap-2 font-heading text-[15px] font-bold text-foreground"><Building2 className="h-4 w-4 text-gold" />Choose your city</p>
+      <p className="mt-1 text-xs text-muted-foreground">We show only the print shops in your city.</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {cities.map((c) => (
+          <button key={c.id} onClick={() => onPick(c.id)}
+            className={`h-11 rounded-xl text-sm font-semibold ${current === c.id ? "bg-navy text-white" : "border border-border text-navy"}`}>{c.name}</button>
+        ))}
+      </div>
+      {onLocate && <button onClick={onLocate} className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-gold"><LocateFixed className="h-4 w-4" />Use my location instead</button>}
+    </div>
+  );
+}
+
 export default function PrintNearby() {
   // Show what we had last time straight away, then refresh in the background.
-  const [shops, setShops] = useState(cachedShops);
+  const first = cachedArea();
+  const [shops, setShops] = useState(first ? first.shops : null);
+  const [area, setArea] = useState(first ? first.area : null);
+  const [cities, setCities] = useState(first ? first.cities : DEFAULT_CITIES);
+  const [city, setCity] = useState(savedCity);          // picked city (used when location is off, or chosen over it)
+  const [byCity, setByCity] = useState(false);          // the customer chose a city instead of their location
+  const [picking, setPicking] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pos, setPos] = useState(lastLocation);
   const [locating, setLocating] = useState(true);
   const [on, setOn] = useState({});
   const { user } = useAuth();
 
-  const load = async (p) => {
+  const load = async (p, c = city) => {
     setFailed(false);
-    try { setShops(await listShops(p)); } catch { if (!cachedShops()) setFailed(true); }
+    try { const r = await listArea(p, c); setShops(r.shops); setArea(r.area); setCities(r.cities); }
+    catch { if (!cachedArea()) setFailed(true); }
   };
   useEffect(() => {
     // Don't wait for GPS: load now (with the last known position, if any), re-sort when the fix arrives.
@@ -94,17 +127,35 @@ export default function PrintNearby() {
     });
   }, []);
 
+  const pickCity = (id) => { saveCity(id); setCity(id); setByCity(true); setPicking(false); setShops(null); load(null, id); };
+  const useLocation = () => {
+    setPicking(false); setByCity(false); setLocating(true);
+    myLocation().then((p) => { setPos(p); setLocating(false); load(p); });
+  };
+
   const list = useMemo(() => (shops || []).filter((s) => FILTERS.every(([k, , f]) => !on[k] || f(s))), [shops, on]);
+  const choose = picking || (area?.mode === "choose" && !locating);
+  const usingPos = pos && !byCity;
 
   return (
     <div className="min-h-screen bg-secondary/40">
       <Header title="Print near you" />
       <main className="mx-auto max-w-xl space-y-3 px-4 pb-28 pt-4">
         <div className="flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2.5 text-sm shadow-card">
-          {pos ? <LocateFixed className="h-4 w-4 text-gold" /> : <MapPin className="h-4 w-4 text-muted-foreground" />}
-          <span className="flex-1 text-muted-foreground">{locating ? "Finding shops around you…" : pos ? "Using your location" : "Location off. Showing all shops."}</span>
-          {!pos && !locating && <button onClick={() => { setLocating(true); myLocation().then((p) => { setPos(p); setLocating(false); load(p); }); }} className="text-xs font-semibold text-gold">Use location</button>}
+          {usingPos ? <LocateFixed className="h-4 w-4 text-gold" /> : <MapPin className="h-4 w-4 text-muted-foreground" />}
+          <span className="flex-1 text-muted-foreground">{areaText(area, usingPos, locating)}</span>
+          {!choose && area && <button onClick={() => setPicking(true)} className="text-xs font-semibold text-gold">Change</button>}
+          {!pos && !locating && !area && <button onClick={useLocation} className="text-xs font-semibold text-gold">Use location</button>}
         </div>
+
+        {area?.mode === "nearest" && area.note && !choose && (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-900">{area.note}</p>
+        )}
+        {area?.widened && !choose && (
+          <p className="px-1 text-xs text-muted-foreground">No shop within a short distance, so we looked a little further.</p>
+        )}
+
+        {choose && <CityPicker cities={cities} current={byCity || !pos ? city : null} onPick={pickCity} onLocate={useLocation} />}
 
         {user && (
           <Link to="/prints" className="flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2.5 text-sm font-semibold text-navy shadow-card">
@@ -119,13 +170,15 @@ export default function PrintNearby() {
           ))}
         </div>
 
-        {failed ? <ErrorState title="Couldn't load shops" description="Check your internet and try again." onRetry={() => load(pos)} />
+        {choose ? null
+          : failed ? <ErrorState title="Couldn't load shops" description="Check your internet and try again." onRetry={() => load(byCity ? null : pos)} />
           : shops === null ? <SkeletonList count={3} as={ListRowSkeleton} />
+          : shops.length === 0 ? <EmptyState icon={Printer} title="No DocuFast shop here yet" description="We are adding shops soon. Try another city." />
           : list.length === 0 ? <EmptyState icon={Printer} title="No shops match" description="Try removing a filter." />
           : list.map((s) => <ShopRow key={s.slug} s={s} />)}
 
         <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
-          {!user && <>Sign in before you print to see your orders under My prints. </>}Shops that can print right now come first, then the nearest. Up to 2 nearby shops may pay to show on top; they are marked “Featured · Ad”, and the rest of the list keeps its normal order. Print money goes to the shop; DocuFast handles the online order.
+          {!user && <>Sign in before you print to see your orders under My prints. </>}We show only shops in your city. Shops that can print right now come first, then the nearest. Up to 2 nearby shops may pay to show on top; they are marked “Featured · Ad”, and the rest of the list keeps its normal order. Print money goes to the shop; DocuFast handles the online order.
         </p>
       </main>
       <BottomNav />
