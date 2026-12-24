@@ -76,7 +76,7 @@ function areaText(area, pos, locating) {
   if (area.mode === "near") return `Showing shops in ${area.city || "your area"} · within ${area.radiusKm} km of you`;
   if (area.mode === "nearest") return area.city ? `Showing the nearest shops, in ${area.city}` : "Showing the nearest shops";
   if (area.mode === "city") return `Showing shops in ${area.city}`;
-  return "Choose your city";
+  return "Location off";
 }
 
 export function CityPicker({ cities, current, onPick, onLocate }) {
@@ -163,12 +163,12 @@ export default function PrintNearby() {
           </Link>
         )}
 
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        {!choose && <div className="flex gap-2 overflow-x-auto pb-1">
           {FILTERS.map(([k, label]) => (
             <button key={k} onClick={() => setOn((o) => ({ ...o, [k]: !o[k] }))}
               className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold ${on[k] ? "bg-navy text-white" : "border border-border bg-white text-muted-foreground"}`}>{label}</button>
           ))}
-        </div>
+        </div>}
 
         {choose ? null
           : failed ? <ErrorState title="Couldn't load shops" description="Check your internet and try again." onRetry={() => load(byCity ? null : pos)} />
