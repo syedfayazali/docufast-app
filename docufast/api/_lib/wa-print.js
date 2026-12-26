@@ -120,3 +120,14 @@ export async function listWhatsAppPrints(admin, fetchImpl) {
     return { ...o, phone: ig ? null : key, channel: ig ? 'instagram' : 'whatsapp', name: nameOf[key] || null };
   });
 }
+
+// Feedback from the bot ("feedback"): saved with the apps' feedback on the print system; the owner reads it there.
+export async function sendFeedback({ message, name = null, contact = null, via = 'whatsapp' }, fetchImpl = fetch) {
+  try {
+    const r = await fetchImpl(`${PRINT_BASE}/api/feedback`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'whatsapp', message: String(message).slice(0, 2000), name, contact, appVersion: via === 'instagram' ? 'instagram bot' : 'whatsapp bot' }),
+    });
+    return r.ok;
+  } catch (e) { console.error('[wa-print] feedback', e?.message); return false; }
+}

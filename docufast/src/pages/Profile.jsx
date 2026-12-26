@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { t, tf } from "@/lib/i18n";
 import { useNavigate } from "react-router-dom";
-import { Pencil, FileText, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar } from "lucide-react";
+import { Pencil, FileText, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar, MessageSquareText, Compass } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import MembershipCard from "@/components/MembershipCard";
@@ -35,6 +35,8 @@ const menu = [
   { label: "Payment History", icon: CreditCard, to: "/payments" },
   { label: "Notifications", icon: Bell, to: "/notifications" },
   { label: "Help & Support", icon: Headphones, to: "/help" },
+  { label: "Send feedback", icon: MessageSquareText, to: "/feedback" },
+  { label: "App tour", icon: Compass, to: "/home?tour=1" },
   { label: "About DocuFast India", icon: Shield, to: "/about" },
 ];
 
@@ -219,7 +221,7 @@ export default function Profile() {
             <button
               key={label}
               onClick={() => navigate(to)}
-              className={`flex w-full items-center gap-3 px-4 py-3.5 text-left ${i !== menu.length - 1 ? "border-b border-border" : ""}`}
+              className={`flex w-full items-center gap-3 px-4 py-3.5 text-left ${i !== items.length - 1 ? "border-b border-border" : ""}`}
             >
               <Icon className="h-5 w-5 text-navy" />
               <span className="flex-1 text-sm font-medium text-foreground">{t(label)}</span>

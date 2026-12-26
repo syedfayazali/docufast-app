@@ -8,6 +8,7 @@ import BottomNav from "@/components/BottomNav";
 import LiveOrderCard from "@/components/LiveOrderCard";
 import BannerCarousel from "@/components/BannerCarousel";
 import Footer from "@/components/Footer";
+import AppTour from "@/components/AppTour";
 import ServiceCard from "@/components/ServiceCard";
 import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
@@ -202,6 +203,7 @@ export default function Home() {
       </main>
       <Footer />
       <LiveOrderCard />
+      <AppTour enabled={isAuthenticated} />
       <BottomNav />
     </div>
   );

@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { autoEnablePush } from '@/lib/push';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
+import NativeBack from '@/components/NativeBack';
 import HostGate from '@/components/HostGate';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { FullPageLoader, OfflineBanner, PageFallback } from '@/components/loaders';
@@ -46,6 +47,7 @@ const PrintShare = page(() => import('@/pages/PrintShare'));
 const ServiceDetail = page(() => import('@/pages/ServiceDetail'));
 const About = page(() => import('@/pages/About'));
 const Help = page(() => import('@/pages/Help'));
+const Feedback = page(() => import('@/pages/Feedback'));
 const Terms = page(() => import('@/pages/legal/Terms'));
 const Privacy = page(() => import('@/pages/legal/Privacy'));
 const Refund = page(() => import('@/pages/legal/Refund'));
@@ -127,6 +129,7 @@ const AuthenticatedApp = () => {
       <Route path="/service/:id" element={<ServiceDetail />} />
       <Route path="/about" element={<About />} />
       <Route path="/help" element={<Help />} />
+      <Route path="/feedback" element={<Feedback />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/refund-policy" element={<Refund />} />
@@ -192,6 +195,7 @@ function App() {
       <QueryClientProvider client={queryClientInstance}>
         <Router>
           <ScrollToTop />
+          <NativeBack />
           <HostGate>
             <AuthenticatedApp />
             <AdminViewBar />

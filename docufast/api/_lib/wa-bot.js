@@ -10,7 +10,7 @@ import { sendMessage, text, buttons, listMenu, linkButton, downloadMedia, upload
 import { razorpay, makeReceipt, rateLimit } from './core.js';
 import { pushToAdmins } from './push.js';
 import { sendBrevo, layout, inr, siteBase } from './mail.js';
-import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, shopCities, uploadPrintFile, createPrintOrder, ratePrintOrder, printRefFor, perPage, listPrintsForPhone, deliveryQuote } from './wa-print.js';
+import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, shopCities, uploadPrintFile, createPrintOrder, ratePrintOrder, printRefFor, perPage, listPrintsForPhone, deliveryQuote, sendFeedback } from './wa-print.js';
 import { jpegInfo, passportSheet, copySheet, collageSheets, collagePer } from './wa-sheet.js';
 import { printFormId, formMessage, formAnswer, markFormBroken, opt, optD, FORM_KEY, FORM_KEY_V2 } from './wa-flow.js';
 import { KINDS, loadSettings, openDays, book, upcomingFor, fmtFull, slotInstant } from './wa-appt.js';
@@ -146,7 +146,11 @@ const LINK = {
 // Newer screens (English; Telugu is on hold).
 const N = {
   contactRow: { id: 'contact', title: 'Talk to us', description: 'Chat with our team, get a call back or book a visit' },
-  contact: 'How would you like to reach us?\n\n• *Chat with team*: a person replies in this chat\n• *Call me back*: pick a time and we call you\n• *Book a visit*: pick a time to come to our office',
+  contact: 'How would you like to reach us?\n\n• *Chat with team*: a person replies in this chat\n• *Call me back*: pick a time and we call you\n• *Book a visit*: pick a time to come to our office\n\nIdeas or problems with DocuFast? Send *feedback*.',
+  feedbackAsk: 'We would love to hear from you! Type your feedback in one message: problems, ideas, anything. It goes straight to the DocuFast team.\n\nSend *cancel* to stop.',
+  feedbackShort: 'Please write a few words, or send *cancel*.',
+  feedbackThanks: 'Thank you! Your feedback reached the DocuFast team. 🙏',
+  feedbackFail: 'Sorry, we could not save that just now. Please try again in a minute, or tap Talk to us.',
   chatTeam: 'Chat with team', callBack: 'Call me back', visit: 'Book a visit',
   apptClosed: 'Sorry, booking is closed right now. Tap *Chat with team* and we will help you.',
   apptNoDays: 'Sorry, there are no free times in the next days. Tap *Chat with team* and we will fit you in.',
@@ -188,7 +192,7 @@ const SEARCH_ALIAS = { aadhar: 'aadhaar', adhar: 'aadhaar', aadar: 'aadhaar', pa
 const SEARCH_STOP = new Set(['the', 'for', 'and', 'how', 'much', 'price', 'cost', 'want', 'need', 'apply', 'please', 'what', 'charges', 'charge', 'fee', 'fees', 'kya', 'hai', 'chahiye', 'mujhe', 'mera', 'meri', 'karna', 'can', 'you', 'get', 'help', 'with', 'about', 'details', 'info', 'sir', 'madam', 'bhai', 'anna', 'hello', 'service', 'services', 'documents', 'document', 'required']);
 
 // Steps where the customer types an answer (a greeting word there is an answer, not "menu").
-const TEXT_STATES = ['ask_name', 'ask_mobile', 'appt_name', 'appt_mobile', 'print_dl_addr'];
+const TEXT_STATES = ['ask_name', 'ask_mobile', 'appt_name', 'appt_mobile', 'print_dl_addr', 'feedback_text'];
 const WELCOME = 'Welcome to *DocuFast India* 👋\nWe help you with passports, PAN, certificates, property and legal documents, and business registrations.';
 const WELCOME_GAP_MS = 12 * 3600 * 1000;   // a customer quiet this long gets the welcome again
 const MENU_WORDS = /^(hi+|hello|hey|hai|menu|start|0|namaste|namaskaram|salam|assalamualaikum|మెనూ|నమస్కారం|హాయ్)\b/i;
@@ -614,6 +618,17 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
     s.state = 'menu';
     await saveSession(admin, s);
     return send(buttons(ig ? IG.teamOk : L.teamOk, [{ id: 'menu', title: L.menuBtn }]));
+  }
+  // Feedback, same as Settings > Send feedback in the apps: the next message goes to the DocuFast team.
+  if (reply === 'feedback' || /^feed ?back$/i.test(body)) {
+    s.state = 'feedback_text'; await saveSession(admin, s);
+    return send(buttons(N.feedbackAsk, [{ id: 'cancel', title: L.cancel }]));
+  }
+  if (s.state === 'feedback_text' && !reply && !media) {
+    if (body.length < 3) return send(buttons(N.feedbackShort, [{ id: 'cancel', title: L.cancel }]));
+    const ok = await sendFeedback({ message: body, name: s.name || null, contact: ig ? null : (s.phone ? '+' + String(s.phone).replace(/^\+/, '') : null), via: ig ? 'instagram' : 'whatsapp' });
+    s.state = 'menu'; await saveSession(admin, s);
+    return send(buttons(ok ? N.feedbackThanks : N.feedbackFail, [{ id: 'menu', title: L.menuBtn }, ...(ok ? [] : [{ id: 'contact', title: 'Talk to us' }])]));
   }
   if (reply === 'orders') { for (const m of await myOrders(admin, wa, lang)) await send(m); return; }
   if (reply?.startsWith('pay:')) return send(await payAgain(admin, wa, reply));

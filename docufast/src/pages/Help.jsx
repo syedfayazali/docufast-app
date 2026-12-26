@@ -49,6 +49,11 @@ export default function Help() {
           Or see our <Link to="/contact" className="font-semibold text-navy underline">Contact page</Link> for phone, email and address.
         </p>
         <div className="mt-3"><SupportForm /></div>
+
+        <Link to="/feedback" className="mt-4 flex items-center justify-between rounded-2xl border border-border bg-white px-4 py-3.5 shadow-card">
+          <span><span className="block text-sm font-semibold text-foreground">Send feedback</span><span className="block text-xs text-muted-foreground">Ideas or problems with the app? Tell us.</span></span>
+          <span className="text-sm font-semibold text-navy">Open</span>
+        </Link>
       </main>
       <Footer />
     </div>

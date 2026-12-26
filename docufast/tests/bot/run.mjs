@@ -36,6 +36,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (url.includes('graph.facebook.com') && url.endsWith('/flows')) return ok({ id: 'FLOW1', success: true });
   if (url.includes('graph.facebook.com')) return ok({ url: 'https://media.test/x', mime_type: 'application/pdf' });
   if (url.includes('media.test')) return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(100), headers: { get: () => 'application/pdf' } };
+  if (url.endsWith('/api/feedback')) return body.message?.length >= 3 ? ok({ ok: true }) : ok({ error: 'Please write a few words.' }, 400);
   throw new Error('unexpected fetch ' + url);
 };
 
@@ -564,5 +565,22 @@ const rp2 = [];
 await bot.printUpdateOnWhatsApp('918374968023', { title: 'Rider assigned', body: 'Ravi will collect your prints.', photo: SELFIE },
   async (p, m) => { rp2.push(m); }, async () => { throw new Error('upload refused'); });
 assert.equal(rp2.length, 1); assert.equal(rp2[0].interactive.header, undefined); assert.match(bodyOf(rp2[0]), /Ravi will collect/); ok('rider photo refused: the text message alone, never both');
+
+// ---- feedback ("feedback" -> next message goes to the DocuFast team, like Settings > Send feedback in the apps) ----
+const TF = '918374900411';
+await say(TF, { type: 'text', text: { body: 'hi' } });
+r = await say(TF, { type: 'text', text: { body: 'Feedback' } });
+assert.match(bodyOf(r.at(-1)), /Type your feedback/); assert.deepEqual(ids(r.at(-1)), ['cancel']); ok('"feedback" asks for the message');
+r = await say(TF, { type: 'text', text: { body: 'ok' } });
+assert.match(bodyOf(r.at(-1)), /a few words/); ok('too short: asks again');
+r = await say(TF, { type: 'text', text: { body: 'hi, add spiral binding please' } });
+assert.match(bodyOf(r.at(-1)), /Thank you! Your feedback reached/); ok('a message starting with "hi" while writing feedback is saved, not the menu');
+const fbCall = calls.filter(([u]) => u.endsWith('/api/feedback')).at(-1);
+assert.equal(fbCall[1].source, "whatsapp"); assert.equal(fbCall[1].message, "hi, add spiral binding please"); assert.equal(fbCall[1].contact, "+" + TF); assert.equal(fbCall[1].appVersion, "whatsapp bot"); ok('feedback sent to the print system with the phone number');
+await say(TF, { type: 'text', text: { body: 'feedback' } });
+r = await say(TF, { type: 'interactive', interactive: { button_reply: { id: 'cancel', title: 'Cancel' } } });
+assert.ok(!/Thank you! Your feedback/.test(bodyOf(r.at(-1)))); ok('cancel stops feedback');
+r = await say(TF, { type: 'interactive', interactive: { list_reply: { id: 'contact', title: 'Talk to us' } } });
+assert.match(bodyOf(r.at(-1)), /Send \*feedback\*/); ok('Talk to us mentions feedback');
 
 console.log(`\nall ${n} checks passed`);
