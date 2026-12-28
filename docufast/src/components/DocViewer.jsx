@@ -100,15 +100,19 @@ function Stage({ doc, onSwipe }) {
           for (let p = 1; p <= n && !dead; p++) {
             const page = await pdf.getPage(p);
             const base = page.getViewport({ scale: 1 });
-            // Sharp enough to zoom in: about 2.5x the screen width, capped for memory.
-            const scale = Math.min(3, (Math.min(window.innerWidth, 900) * 2.5) / base.width);
-            const v = page.getViewport({ scale });
+            // Drawn for this screen's real pixels (sharp phone screens have 2-3 per point), with room to
+            // zoom 2.5x, capped at 3200 px wide so a long PDF doesn't run the phone out of memory.
+            const dpr = Math.min(window.devicePixelRatio || 1, 3);
+            const target = Math.min(3200, Math.round(Math.min(window.innerWidth, 900) * dpr * 2.5));
+            const v = page.getViewport({ scale: target / base.width });
             const c = document.createElement("canvas");
             c.width = Math.round(v.width); c.height = Math.round(v.height);
             await page.render({ canvasContext: c.getContext("2d"), viewport: v }).promise;
-            const b = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
+            // PNG keeps small text crisp (JPEG smudges it).
+            const b = await new Promise((r) => c.toBlob(r, "image/png"));
+            c.width = 0; c.height = 0;
             const url = URL.createObjectURL(b); urls.push(url);
-            pages.push({ url, w: base.width, h: base.height });
+            pages.push({ url, w: v.width, h: v.height });
             if (!dead) setContent({ kind: "pdf", pages: [...pages] });
           }
         } else {
@@ -125,22 +129,25 @@ function Stage({ doc, onSwipe }) {
     return () => { dead = true; urls.forEach((u) => URL.revokeObjectURL(u)); };
   }, [doc, tryPw]);
 
-  // Size of the content at "fit" (scale 1).
-  let W = 0, H = 0, layout = null;
+  // The content is laid out at the file's own resolution (1 file pixel = 1 screen pixel) and scaled
+  // down to fit. Zooming then shows the file's real detail instead of stretching a small copy.
+  let NW = 0, NH = 0, fit = 1, layout = null;
   if (content && vw && vh) {
     const pad = 12;
+    const dpr = window.devicePixelRatio || 1;
     if (content.kind === "img") {
-      const f = Math.min((vw - pad * 2) / content.w, (vh - pad * 2) / content.h);
-      W = content.w * f; H = content.h * f;
-      layout = <img src={content.src} alt={doc.title} draggable={false} style={{ width: W, height: H, display: "block", borderRadius: 6 }} />;
+      NW = content.w / dpr; NH = content.h / dpr;
+      fit = Math.min((vw - pad * 2) / NW, (vh - pad * 2) / NH);
+      layout = <img src={content.src} alt={doc.title} draggable={false} style={{ width: NW, height: NH, display: "block", borderRadius: 6 / fit, imageRendering: "auto" }} />;
     } else {
-      const pw = Math.min(vw - pad * 2, 820);
-      const gap = 10;
-      const hs = content.pages.map((p) => (pw * p.h) / p.w);
-      W = pw; H = hs.reduce((a, b) => a + b, 0) + gap * (hs.length - 1);
+      NW = content.pages[0].w / dpr;
+      const hs = content.pages.map((p) => (NW * p.h) / p.w);
+      fit = Math.min(vw - pad * 2, 820) / NW;
+      const gap = 10 / fit;
+      NH = hs.reduce((a, b) => a + b, 0) + gap * (hs.length - 1);
       layout = (
-        <div style={{ width: W }}>
-          {content.pages.map((p, k) => <img key={k} src={p.url} alt={`${doc.title} page ${k + 1}`} draggable={false} style={{ width: W, height: hs[k], display: "block", marginTop: k ? gap : 0, background: "#fff", borderRadius: 4 }} />)}
+        <div style={{ width: NW }}>
+          {content.pages.map((p, k) => <img key={k} src={p.url} alt={`${doc.title} page ${k + 1}`} draggable={false} style={{ width: NW, height: hs[k], display: "block", marginTop: k ? gap : 0, background: "#fff", borderRadius: 4 / fit }} />)}
         </div>
       );
     }
@@ -163,33 +170,40 @@ function Stage({ doc, onSwipe }) {
         </form>
       ) : err ? <p className="absolute inset-x-6 top-1/3 text-center text-sm text-white/80">{err}</p>
         : !layout ? <div className="absolute inset-0 flex items-center justify-center"><DocSpinner className="h-8 w-8" /></div>
-          : <ZoomPan vw={vw} vh={vh} W={W} H={H} onSwipe={onSwipe}>{layout}</ZoomPan>}
+          : <ZoomPan vw={vw} vh={vh} NW={NW} NH={NH} fit={fit} onSwipe={onSwipe}>{layout}</ZoomPan>}
     </div>
   );
 }
 
-/** Pinch / double-tap / wheel zoom and drag, with sideways swipe when not zoomed. */
-function ZoomPan({ vw, vh, W, H, onSwipe, children }) {
-  const [t, setT] = useState({ s: 1, x: 0, y: 0 });
+/** Pinch / double-tap / wheel zoom and drag, with sideways swipe when not zoomed. s is the real scale; fit is the smallest. */
+function ZoomPan({ vw, vh, NW, NH, fit, onSwipe, children }) {
+  const minS = fit;
+  const maxS = Math.max(fit * MAX_SCALE, 2);
+  const [t, setT] = useState({ s: fit, x: 0, y: 0 });
   const st = useRef(t); st.current = t;
   const ptrs = useRef(new Map());
   const g = useRef({});
   const lastTap = useRef({ t: 0, x: 0, y: 0 });
+  const zoomed = t.s > minS * 1.01;
 
   const clamp = useCallback((s, x, y) => {
-    s = Math.min(MAX_SCALE, Math.max(1, s));
-    const cw = W * s, ch = H * s;
+    s = Math.min(maxS, Math.max(minS, s));
+    const cw = NW * s, ch = NH * s;
     x = cw <= vw ? (vw - cw) / 2 : Math.min(0, Math.max(vw - cw, x));
     y = ch <= vh ? (vh - ch) / 2 : Math.min(0, Math.max(vh - ch, y));
     return { s, x, y };
-  }, [W, H, vw, vh]);
+  }, [NW, NH, vw, vh, minS, maxS]);
 
-  // Start fitted: centred, or at the top of a long PDF.
-  useEffect(() => { setT(clamp(1, 0, 0)); }, [clamp]);
+  // Start fitted: centred, or at the top of a long PDF. Keep the zoom while more PDF pages arrive.
+  const fitted = useRef(false);
+  useEffect(() => {
+    if (!fitted.current) { fitted.current = true; setT(clamp(minS, 0, 0)); }
+    else setT((v) => clamp(v.s, v.x, v.y));
+  }, [clamp, minS]);
 
   const zoomAt = (ns, px, py) => {
     const { s, x, y } = st.current;
-    const k = Math.min(MAX_SCALE, Math.max(1, ns)) / s;
+    const k = Math.min(maxS, Math.max(minS, ns)) / s;
     setT(clamp(s * k, px - (px - x) * k, py - (py - y) * k));
   };
   const local = (e) => { const r = e.currentTarget.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -214,7 +228,7 @@ function ZoomPan({ vw, vh, W, H, onSwipe, children }) {
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const { d0, m0, t0 } = g.current;
-      const s = Math.min(MAX_SCALE, Math.max(1, (t0.s * d) / d0));
+      const s = Math.min(maxS, Math.max(minS, (t0.s * d) / d0));
       const k = s / t0.s;
       setT(clamp(s, m.x - (m0.x - t0.x) * k, m.y - (m0.y - t0.y) * k));
     } else if (pts.length === 1 && !g.current.pinch && g.current.last) {
@@ -224,7 +238,7 @@ function ZoomPan({ vw, vh, W, H, onSwipe, children }) {
       g.current.moved += Math.abs(dx) + Math.abs(dy);
       const { s, x, y } = st.current;
       // Not zoomed: only scroll up/down (long PDFs); sideways is a swipe to the next document.
-      setT(clamp(s, s > 1 ? x + dx : x, y + dy));
+      setT(clamp(s, s > minS * 1.01 ? x + dx : x, y + dy));
     }
   };
   const up = (e) => {
@@ -238,11 +252,11 @@ function ZoomPan({ vw, vh, W, H, onSwipe, children }) {
     }
     if (ptrs.current.size > 0 || g0.pinch || !g0.start || !p) return;
     const dx = p.x - g0.start.x, dy = p.y - g0.start.y;
-    if (st.current.s <= 1.01 && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) { onSwipe(dx < 0 ? 1 : -1); return; }
+    if (st.current.s <= minS * 1.01 && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) { onSwipe(dx < 0 ? 1 : -1); return; }
     if (g0.moved < 12) {
       const now = Date.now();
       if (now - lastTap.current.t < 300 && Math.hypot(p.x - lastTap.current.x, p.y - lastTap.current.y) < 30) {
-        zoomAt(st.current.s > 1.2 ? 1 : 2.5, p.x, p.y);
+        zoomAt(st.current.s > minS * 1.2 ? minS : minS * 2.5, p.x, p.y);
         lastTap.current = { t: 0 };
       } else lastTap.current = { t: now, x: p.x, y: p.y };
     }
@@ -250,7 +264,7 @@ function ZoomPan({ vw, vh, W, H, onSwipe, children }) {
   const wheel = (e) => {
     const p = local(e);
     if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) < 4) zoomAt(st.current.s * Math.exp(-e.deltaY * 0.01), p.x, p.y);
-    else if (st.current.s > 1 || H > vh) setT(clamp(st.current.s, st.current.x - e.deltaX, st.current.y - e.deltaY));
+    else if (st.current.s > minS * 1.01 || NH * minS > vh) setT(clamp(st.current.s, st.current.x - e.deltaX, st.current.y - e.deltaY));
     else zoomAt(st.current.s * Math.exp(-e.deltaY * 0.002), p.x, p.y);
   };
   useEffect(() => {
@@ -263,16 +277,17 @@ function ZoomPan({ vw, vh, W, H, onSwipe, children }) {
   return (
     <>
     <div id="df-zoom-stage" className="absolute inset-0 touch-none select-none" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel}>
-      <div style={{ position: "absolute", left: 0, top: 0, width: W, height: H, transform: `translate(${t.x}px, ${t.y}px) scale(${t.s})`, transformOrigin: "0 0", willChange: "transform" }}>
+      {/* Laid out at full resolution and scaled down, so it stays sharp at every zoom. */}
+      <div style={{ position: "absolute", left: 0, top: 0, width: NW, height: NH, transform: `translate(${t.x}px, ${t.y}px) scale(${t.s})`, transformOrigin: "0 0" }}>
         {children}
       </div>
     </div>
       <div className="absolute bottom-3 right-3 flex flex-col overflow-hidden rounded-xl border border-white/15 bg-[#0B1220]/85 shadow-lg">
         <button type="button" aria-label="Zoom in" onClick={() => zoomAt(t.s * 1.6, vw / 2, vh / 2)} className="flex h-10 w-10 items-center justify-center hover:bg-white/10"><ZoomIn className="h-5 w-5" /></button>
         <button type="button" aria-label="Zoom out" onClick={() => zoomAt(t.s / 1.6, vw / 2, vh / 2)} className="flex h-10 w-10 items-center justify-center hover:bg-white/10"><ZoomOut className="h-5 w-5" /></button>
-        <button type="button" aria-label="Fit to screen" onClick={() => setT(clamp(1, 0, 0))} className="flex h-10 w-10 items-center justify-center hover:bg-white/10"><Maximize className="h-4 w-4" /></button>
+        <button type="button" aria-label="Fit to screen" onClick={() => setT(clamp(minS, 0, 0))} className="flex h-10 w-10 items-center justify-center hover:bg-white/10"><Maximize className="h-4 w-4" /></button>
       </div>
-      {t.s <= 1.01 && <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-[11px] text-white/60 [text-shadow:0_1px_3px_rgba(0,0,0,.6)]">Pinch or double-tap to zoom</p>}
+      {!zoomed && <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-[11px] text-white/60 [text-shadow:0_1px_3px_rgba(0,0,0,.6)]">Pinch or double-tap to zoom</p>}
     </>
   );
 }
