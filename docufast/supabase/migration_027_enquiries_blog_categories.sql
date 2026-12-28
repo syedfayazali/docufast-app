@@ -45,3 +45,6 @@ alter table public.services add column if not exists needs_address boolean not n
 update public.services set needs_address = true
 where name ilike '%PVC%'
    or (category = 'Abroad & NRI Services' and (name ilike '%attestation%' or name ilike '%apostille%') and name not ilike 'Notary%');
+
+-- 029 (applied 28 Dec 2026): My Documents (user_documents, backfilled from applications) and admin push history (push_campaigns).
+-- See the Supabase migration "my_documents_and_push_campaigns" for the full statement.

@@ -17,6 +17,8 @@ const TABLES = {
   Service: 'services',
   Category: 'categories',
   Enquiry: 'enquiries',
+  UserDocument: 'user_documents',
+  PushCampaign: 'push_campaigns',
   Banner: 'banners',
   Application: 'applications',
   Payment: 'payments',
@@ -285,14 +287,20 @@ const Core = {
     return { file_uri: path };
   },
 
+  /** Customer's own file kept in My Documents. */
+  async DeleteMyDocumentFile({ file_uri }) {
+    const { error } = await supabase.storage.from(PRIVATE_BUCKET).remove([file_uri]);
+    if (error) fail(error);
+  },
+
   async DownloadPrivateFile({ file_uri }) {
     const { data, error } = await supabase.storage.from(PRIVATE_BUCKET).download(file_uri);
     if (error) fail(error);
     return data;
   },
 
-  async CreateFileSignedUrl({ file_uri, expires_in = 600 }) {
-    const { data, error } = await supabase.storage.from(PRIVATE_BUCKET).createSignedUrl(file_uri, expires_in);
+  async CreateFileSignedUrl({ file_uri, expires_in = 600, download }) {
+    const { data, error } = await supabase.storage.from(PRIVATE_BUCKET).createSignedUrl(file_uri, expires_in, download ? { download } : undefined);
     if (error) fail(error);
     return { signed_url: data.signedUrl };
   },

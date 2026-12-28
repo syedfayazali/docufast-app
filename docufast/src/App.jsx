@@ -55,6 +55,8 @@ const Contact = page(() => import('@/pages/legal/Contact'));
 const DeleteAccount = page(() => import('@/pages/legal/DeleteAccount'));
 const Dashboard = page(() => import('@/pages/Dashboard'));
 const Orders = page(() => import('@/pages/Orders'));
+const MyDocuments = page(() => import('@/pages/MyDocuments'));
+const AdminNotifications = page(() => import('@/pages/admin/AdminNotifications'));
 const ApplicationDetail = page(() => import('@/pages/ApplicationDetail'));
 const Apply = page(() => import('@/pages/Apply'));
 const ApplySuccess = page(() => import('@/pages/ApplySuccess'));
@@ -150,6 +152,7 @@ const AuthenticatedApp = () => {
         <Route path="/" element={<RoleRedirect />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/orders" element={<Orders />} />
+        <Route path="/documents" element={<MyDocuments />} />
         <Route path="/applications" element={<Navigate to="/orders?type=application" replace />} />
         <Route path="/applications/:id" element={<ApplicationDetail />} />
         <Route path="/apply/:serviceId" element={<Apply />} />
@@ -172,6 +175,7 @@ const AuthenticatedApp = () => {
           <Route path="/service-editor" element={<ServiceEditor />} />
           <Route path="/admin-users" element={<AdminUsers />} />
           <Route path="/admin-enquiries" element={<AdminEnquiries />} />
+          <Route path="/admin-notifications" element={<AdminNotifications />} />
           <Route path="/admin-payments" element={<AdminPayments />} />
           <Route path="/admin-appointments" element={<AdminAppointments />} />
           <Route path="/admin-orders" element={<AdminOrders />} />

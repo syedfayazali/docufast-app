@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon,
-  Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink,
+  Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing,
 } from "lucide-react";
 import Logo from "@/components/Logo";
 import { cn } from "@/lib/utils";
@@ -23,6 +23,7 @@ export const NAV = [
   ] },
   { group: "Customers", items: [
     { to: "/admin-enquiries", label: "Enquiries", note: "Call-back requests from the website", icon: Inbox, tile: "bg-amber-50 text-amber-700" },
+    { to: "/admin-notifications", label: "Notifications", note: "Send a message to customers' phones", icon: BellRing, tile: "bg-rose-50 text-rose-700" },
     { to: "/admin-whatsapp-chats", label: "WhatsApp chats", note: "Read chats and reply from the bot number", icon: MessagesSquare, tile: "bg-emerald-50 text-emerald-700" },
     { to: "/admin-users", label: "Users", note: "Customers and admins", icon: Users, tile: "bg-violet-50 text-violet-700" },
   ] },

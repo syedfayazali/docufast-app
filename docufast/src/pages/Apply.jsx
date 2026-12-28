@@ -6,6 +6,8 @@ import BottomNav from "@/components/BottomNav";
 import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
 import AddressPicker, { addressToFormFields } from "@/components/AddressPicker";
+import { listMyDocuments, rememberApplicationDocs } from "@/lib/myDocuments";
+import useBackClose from "@/lib/useBackClose";
 import { ButtonLoader, SavingOverlay } from "@/components/loaders";
 
 const steps = ["Details", "Documents", "Review & Pay"];
@@ -47,6 +49,15 @@ export default function Apply() {
   const [addressId, setAddressId] = useState(null);
   const [showAddress, setShowAddress] = useState(false);
   const [moreDetails, setMoreDetails] = useState(false);
+  const [myDocs, setMyDocs] = useState(null);
+  const [choosingFor, setChoosingFor] = useState(null);
+  React.useEffect(() => { if (user) listMyDocuments().then(setMyDocs).catch(() => setMyDocs([])); }, [user]);
+  const useSaved = (label, doc) => {
+    setDocError("");
+    setDocs((d) => ({ ...d, [label]: `${doc.title} (from My Documents)` }));
+    setFiles((f) => ({ ...f, [label]: { saved: doc } }));
+    setChoosingFor(null);
+  };
   const addressChosen = React.useRef(false);
 
   React.useEffect(() => {
@@ -168,10 +179,13 @@ export default function Apply() {
 
       // Upload the real files to private storage; keep only their paths in the record.
       const docPaths = {};
+      const fresh = [];
       for (const [label, file] of Object.entries(files)) {
         if (!file || !docs[label]) continue;
+        if (file.saved) { docPaths[label] = file.saved.file_path; continue; } // already in My Documents
         const up = await backend.integrations.Core.UploadPrivateFile({ file, folder: "documents" });
         docPaths[label] = up.file_uri;
+        fresh.push({ title: label, path: up.file_uri, file });
       }
       const app = await backend.entities.Application.create({
         reference: ref,
@@ -203,6 +217,8 @@ export default function Apply() {
         total,
         status: "Pending",
       });
+      // Keep the new files in My Documents for next time (never blocks the order).
+      await rememberApplicationDocs(app.id, fresh);
       navigate(`/pay?app=${app.id}`, { replace: true });
     } catch (e) {
       setSubmitError("Could not save your application. Please try again.");
@@ -319,7 +335,7 @@ export default function Apply() {
           {step === 2 && (
             <div>
               <h2 className="font-heading text-base font-bold text-navy">Upload Documents</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Accepted: PDF, JPG, JPEG, PNG. Max 5 MB each.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Photos or PDFs. {myDocs?.length ? "Pick from My Documents or upload new ones. " : ""}New files are kept in My Documents for next time.</p>
               {docError && <p className="mt-2 text-xs font-medium text-red-600">{docError}</p>}
               <div className="mt-3 space-y-3">
                 {uploadRows.map((r) => (
@@ -331,10 +347,15 @@ export default function Apply() {
                       ) : docs[r] ? (
                         <button onClick={() => removeFile(r)} className="text-xs font-semibold text-red-500">Remove</button>
                       ) : (
-                        <label className="cursor-pointer text-xs font-semibold text-gold">
-                          <Upload className="mr-1 inline h-3.5 w-3.5" />Upload
-                          <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="hidden" onChange={(e) => { pickFile(r, e.target.files[0]); e.target.value = ""; }} />
-                        </label>
+                        <span className="flex shrink-0 items-center gap-3">
+                          {myDocs?.length > 0 && (
+                            <button type="button" onClick={() => setChoosingFor(r)} className="text-xs font-semibold text-navy underline">My Documents</button>
+                          )}
+                          <label className="cursor-pointer text-xs font-semibold text-gold">
+                            <Upload className="mr-1 inline h-3.5 w-3.5" />Upload
+                            <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="hidden" onChange={(e) => { pickFile(r, e.target.files[0]); e.target.value = ""; }} />
+                          </label>
+                        </span>
                       )}
                     </div>
                     {docs[r] && (
@@ -418,7 +439,39 @@ export default function Apply() {
           </div>
         </div>
       </main>
+      {choosingFor && (
+        <ChooseSaved label={choosingFor} docs={myDocs || []} onPick={(d) => useSaved(choosingFor, d)} onClose={() => setChoosingFor(null)} />
+      )}
       <BottomNav />
+    </div>
+  );
+}
+
+/** Pick a document already in My Documents; the closest names come first. */
+function ChooseSaved({ label, docs, onPick, onClose }) {
+  useBackClose(true, onClose);
+  // Words that say what the paper is (Aadhaar, PAN, birth), not generic ones (card, certificate, proof).
+  const COMMON = new Set(["card", "cards", "certificate", "proof", "copy", "copies", "document", "documents", "self", "attested", "original", "the", "and", "for", "with", "class", "memo", "any", "one"]);
+  const words = label.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !COMMON.has(w));
+  const score = (d) => words.filter((w) => d.title.toLowerCase().includes(w)).length;
+  const list = [...docs].sort((a, b) => score(b) - score(a));
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 sm:items-center" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Choose from My Documents" onClick={(e) => e.stopPropagation()} className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-t-[26px] bg-white px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 sm:rounded-[26px]">
+        <span className="mx-auto mb-3 block h-[5px] w-11 rounded-full bg-slate-200 sm:hidden" />
+        <h2 className="px-1 text-lg font-extrabold text-navy">My Documents</h2>
+        <p className="mb-2 px-1 text-xs text-muted-foreground">For: {label}</p>
+        {list.map((d) => (
+          <button key={d.id} type="button" onClick={() => onPick(d)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left hover:bg-secondary">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy/5 text-navy"><FileText className="h-5 w-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-bold text-navy">{d.title}</span>
+              <span className="block truncate text-[11px] text-muted-foreground">{new Date(d.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
+            </span>
+            {score(d) > 0 && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Match</span>}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

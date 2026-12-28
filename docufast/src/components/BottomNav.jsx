@@ -1,7 +1,7 @@
 import React from "react";
 import { t, tf } from "@/lib/i18n";
 import { NavLink } from "react-router-dom";
-import { Home, LayoutGrid, ShoppingBag, User, CalendarCheck } from "lucide-react";
+import { Home, LayoutGrid, ShoppingBag, FolderOpen, CalendarCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const items = [
@@ -9,7 +9,8 @@ const items = [
   { to: "/services", label: "Services", icon: LayoutGrid },
   { to: "/book-appointment", label: "Bookings", icon: CalendarCheck, also: ["/my-appointments", "/appointment"] },
   { to: "/orders", label: "Orders", icon: ShoppingBag, also: ["/applications/", "/shipments/"] },
-  { to: "/profile", label: "Profile", icon: User },
+  // Profile is the round icon at the top right; this tab keeps the customer's papers.
+  { to: "/documents", label: "Documents", icon: FolderOpen },
 ];
 
 export default function BottomNav() {

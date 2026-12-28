@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { t, tf } from "@/lib/i18n";
 import { useNavigate } from "react-router-dom";
-import { Pencil, FileText, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar, MessageSquareText, Compass } from "lucide-react";
+import { FolderOpen, Pencil, FileText, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar, MessageSquareText, Compass } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import MembershipCard from "@/components/MembershipCard";
@@ -31,6 +31,7 @@ import { dfAlert } from "@/lib/dialog";
 
 const menu = [
   { label: "My Orders", icon: FileText, to: "/orders" },
+  { label: "My Documents", icon: FolderOpen, to: "/documents" },
   { label: "My Appointments", icon: Calendar, to: "/my-appointments" },
   { label: "Payment History", icon: CreditCard, to: "/payments" },
   { label: "Notifications", icon: Bell, to: "/notifications" },

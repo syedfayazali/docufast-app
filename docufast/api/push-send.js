@@ -1,4 +1,5 @@
 // POST /api/push-send  { type: 'status' | 'update' | 'translation', id }   (admin only)
+//   broadcast: { title, body, url, audience: 'all' | 'user' | 'test', userId } -> the admin's own message
 //   status: id = application id  -> tells the customer the application's CURRENT status
 //   translation: id = translation id -> sends the finished PDF to the chat, or an app alert
 //   update: id = update id       -> tells the customer about a new (non-private) update
@@ -13,10 +14,12 @@ import { deliverTranslation } from './_lib/wa-translation.js';
 export default handler(['POST'], async (req, res) => {
   const admin = adminClient();
   const user = await requireUser(req, admin);
-  const { type, id } = await readJson(req);
+  const body = readJson(req);
+  const { type, id } = await body;
 
   const { data: prof } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
   if (prof?.role !== 'admin') throw new HttpError(403, 'Not allowed');
+  if (type === 'broadcast') return send(res, 200, await broadcast(admin, user, await body));
   if (!id || !['status', 'update', 'translation'].includes(type)) throw new HttpError(400, 'Invalid request');
 
   if (type === 'status') {
@@ -55,3 +58,39 @@ export default handler(['POST'], async (req, res) => {
   if (!app) throw new HttpError(404, 'Application not found');
   send(res, 200, await pushToUser(admin, app.created_by_id, updatePush(app, u)));
 });
+
+// ---------- admin's own messages: everyone, one customer, or a test to yourself ----------
+const clean = (v, n) => String(v || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+async function broadcast(admin, me, b) {
+  const title = clean(b.title, 80);
+  const text = clean(b.body, 200);
+  const url = /^\/[\w\-/?=&%.]*$/.test(String(b.url || '')) ? String(b.url) : '/home';
+  const audience = ['all', 'user', 'test'].includes(b.audience) ? b.audience : '';
+  if (title.length < 2 || text.length < 2 || !audience) throw new HttpError(400, 'Write a title and a message.');
+
+  let ids = [];
+  if (audience === 'test') ids = [me.id];
+  else if (audience === 'user') {
+    if (!/^[0-9a-f-]{36}$/.test(String(b.userId || ''))) throw new HttpError(400, 'Choose a customer.');
+    ids = [b.userId];
+  } else {
+    // A message to everyone can't go twice by a double tap.
+    const since = new Date(Date.now() - 5 * 60_000).toISOString();
+    const { data: recent } = await admin.from('push_campaigns').select('id').eq('audience', 'all').gte('created_at', since).limit(1);
+    if (recent?.length) throw new HttpError(429, 'A message to everyone went out in the last 5 minutes. Please wait before sending another.');
+    const { data: users } = await admin.from('profiles').select('id').neq('role', 'admin');
+    ids = (users || []).map((u) => u.id);
+  }
+
+  const payload = { title, body: text, url, tag: `df-msg-${Date.now()}` };
+  let app = 0; let web = 0; let reached = 0;
+  for (let i = 0; i < ids.length; i += 6) {
+    const results = await Promise.all(ids.slice(i, i + 6).map((uid) => pushToUser(admin, uid, payload).catch(() => ({ sent: 0 }))));
+    for (const r of results) {
+      if (r.sent > 0) reached += 1;
+      if (r.via === 'app') app += r.sent; else web += r.sent || 0;
+    }
+  }
+  await admin.from('push_campaigns').insert({ title, body: text, url, audience, user_id: audience === 'user' ? ids[0] : null, users: ids.length, sent_app: app, sent_web: web, created_by: me.id });
+  return { users: ids.length, reached, sentApp: app, sentWeb: web };
+}

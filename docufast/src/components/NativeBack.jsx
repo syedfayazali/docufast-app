@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 // The DocuFast Android app asks window.dfBack() when the phone's Back button is pressed:
 // true = handled here, "exit" = main screen (the app asks "Exit DocuFast?"), false = the app goes back in history.
 const MAIN = new Set(["/home", "/welcome", "/login", "/"]);
-const TABS = new Set(["/services", "/book-appointment", "/orders", "/profile"]);
+const TABS = new Set(["/services", "/book-appointment", "/orders", "/profile", "/documents"]);
 
 export default function NativeBack() {
   const location = useLocation();

@@ -22,6 +22,8 @@ const TE = {
   "Property Documents": "ఆస్తి పత్రాలు",
   "Legal Documents": "లీగల్ డాక్యుమెంట్లు",
   "Attestation & Apostille": "అటెస్టేషన్ & అపోస్టిల్",
+  "Documents": "పత్రాలు",
+  "My Documents": "నా పత్రాలు",
   "Abroad & NRI Services": "విదేశీ & NRI సేవలు",
   "Attestation, apostille and translation for jobs and study abroad": "జాబ్ మరియు చదువు కోసం విదేశాలకు అటెస్టేషన్, అపోస్టిల్, అనువాదం",
   "Business Registrations": "వ్యాపార రిజిస్ట్రేషన్లు",
