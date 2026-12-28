@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { backend } from "@/api/backend";
 import DocumentLink from "@/components/DocumentLink";
 import UpdateCard, { useApplicationUpdates, stepForStatus } from "@/components/UpdatesPanel";
+import TranslationCard from "@/components/TranslationCard";
 import { ListRowSkeleton, TimelineSkeleton } from "@/components/loaders";
 
 const fmtDate = (d) => d ? new Date(d).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -146,6 +147,8 @@ export default function ApplicationDetail() {
             </div>
           )}
         </div>
+
+        <TranslationCard application={app} />
 
         <h2 className="mt-6 px-1 font-heading text-base font-bold text-foreground">Application Timeline</h2>
         <div className="mt-3 rounded-2xl border border-border bg-white p-5 shadow-card">

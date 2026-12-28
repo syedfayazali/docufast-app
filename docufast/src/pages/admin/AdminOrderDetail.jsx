@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Printer, ArrowLeft, ChevronDown } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
@@ -9,6 +9,9 @@ import { backend } from "@/api/backend";
 import { pushNotify } from "@/lib/push";
 import { addressLines, formRows, inr, when, methodLabel } from "@/lib/orders";
 import { InlineLoader } from "@/components/loaders";
+import { isTranslationOrder } from "@/lib/translation";
+
+const TranslationEditor = lazy(() => import("@/components/TranslationEditor"));
 
 const STATUSES = ["Submitted", "Under Review", "Action Required", "Approved", "Completed", "Rejected", "Cancelled"];
 
@@ -149,6 +152,7 @@ export default function AdminOrderDetail() {
 
       {/* ---- controls (not printed) ---- */}
       <div className="mx-auto mt-4 max-w-2xl space-y-3 print:hidden">
+        {isTranslationOrder(app) && <Suspense fallback={<InlineLoader />}><TranslationEditor application={app} onStatus={setApp} /></Suspense>}
         <div className="rounded-2xl border border-border bg-white p-4 shadow-card">
           <div className="flex items-center justify-between"><p className="text-xs font-bold text-navy">Order status</p><StatusBadge status={app.status} /></div>
           <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">

@@ -583,4 +583,26 @@ assert.ok(!/Thank you! Your feedback/.test(bodyOf(r.at(-1)))); ok('cancel stops 
 r = await say(TF, { type: 'interactive', interactive: { list_reply: { id: 'contact', title: 'Talk to us' } } });
 assert.match(bodyOf(r.at(-1)), /Send \*feedback\*/); ok('Talk to us mentions feedback');
 
+// ---- translations (the finished PDF in the chat) ----
+const tr = await import(`${APP}/api/_lib/wa-translation.js`);
+const TR = '918374900777';
+r = await say(TR, { type: 'text', text: { body: 'translation' } });
+assert.ok(!r.some((m) => m.type === 'document')); ok('"translation" without a finished one: normal answer');
+(db.tables.applications ||= []).push(
+  { id: 'trapp', reference: 'DFI-1', service_name: 'Document Translation (Arabic to English)', source: 'whatsapp', status: 'Completed', customer_name: 'Test', form_data: { whatsapp: TR } },
+  { id: 'trapp2', source: 'whatsapp', form_data: { whatsapp: '918374900778' } });
+db.tables.translations = [
+  { id: 't0', application_id: 'trapp', doc_no: 'DFT-2026-0001', status: 'cancelled', file_path: 'translations/t0/a.pdf', created_date: '2026-12-01' },
+  { id: 't1', application_id: 'trapp', doc_no: 'DFT-2026-0002', status: 'issued', file_path: 'translations/t1/a.pdf', created_date: '2026-12-02' },
+  { id: 't2', application_id: 'trapp2', doc_no: 'DFT-2026-0003', status: 'issued', file_path: 'translations/t2/a.pdf', created_date: '2026-12-03' }];
+r = await say(TR, { type: 'text', text: { body: 'Translation' } });
+assert.deepEqual(r.map((m) => m.document?.filename), ['DFT-2026-0002.pdf']); ok('"translation" sends only this customer\'s issued PDF, not cancelled ones or other customers\'');
+const trApp = db.tables.applications.find((a) => a.id === 'trapp'), trRow = db.tables.translations[1];
+const trSent = []; const trIo = { status: async () => { trSent.push('status'); return { sent: 1 }; }, statusIg: async () => { trSent.push('statusIg'); return { sent: 1 }; }, sendIg: async (k, m) => { trSent.push([k, m]); }, send: async (k, m) => { trSent.push([k, m]); } };
+db.tables.wa_messages = [{ phone: TR, dir: 'in', created_at: new Date().toISOString() }];
+assert.equal((await tr.deliverTranslation(db, trApp, trRow, trIo)).via, 'whatsapp'); assert.equal(trSent.pop()[1].type, 'document'); ok('issued: the PDF goes to WhatsApp inside 24 hours');
+assert.equal((await tr.deliverTranslation(db, trApp, trRow, { ...trIo, now: Date.now() + 25 * 3600e3 })).via, 'status'); assert.equal(trSent.pop(), 'status'); ok('issued after 24 hours: the approved status update instead');
+await tr.deliverTranslation(db, { source: 'instagram', form_data: { instagram: '55' } }, trRow, trIo);
+{ const [k, m] = trSent.pop(); assert.equal(k, 'ig:55'); assert.match(m.interactive.action.parameters.url, /files\.test/); } ok('Instagram gets a private link');
+
 console.log(`\nall ${n} checks passed`);

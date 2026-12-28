@@ -15,6 +15,7 @@ import { jpegInfo, passportSheet, copySheet, collageSheets, collagePer } from '.
 import { printFormId, formMessage, formAnswer, markFormBroken, opt, optD, FORM_KEY, FORM_KEY_V2 } from './wa-flow.js';
 import { KINDS, loadSettings, openDays, book, upcomingFor, fmtFull, slotInstant } from './wa-appt.js';
 import { summarize, logMessage, isPaused, setPause } from './wa-inbox.js';
+import { TRANSLATION_WORDS, myTranslations } from './wa-translation.js';
 import { businessInfo } from '../../src/lib/businessInfo.js';
 import { needsPassword, unlockPdf } from './pdf-unlock.js';
 import { isIg, igId, igKey, newLinkCode, LINK_TTL_MS, LINK_WORDS, whatsappBotNumber, igLinkedPhone, sendInstagram } from './instagram.js';
@@ -618,6 +619,11 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
     s.state = 'menu';
     await saveSession(admin, s);
     return send(buttons(ig ? IG.teamOk : L.teamOk, [{ id: 'menu', title: L.menuBtn }]));
+  }
+  // "translation": sends the customer's finished translation again (no finished one: normal service search).
+  if (body && TRANSLATION_WORDS.test(body) && !TEXT_STATES.includes(s.state)) {
+    const list = await myTranslations(admin, wa);
+    if (list) { for (const m of list) await send(m); return; }
   }
   // Feedback, same as Settings > Send feedback in the apps: the next message goes to the DocuFast team.
   if (reply === 'feedback' || /^feed ?back$/i.test(body)) {

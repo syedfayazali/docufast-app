@@ -7,7 +7,7 @@ export function fakeDb(tables = {}, rpcs = {}) {
   const db = {
     tables, log: [],
     rpc: async (name, args) => (rpcs[name] ? rpcs[name](args, db) : { data: null, error: null }),
-    storage: { from: () => ({ upload: async () => ({ error: null }) }) },
+    storage: { from: () => ({ upload: async () => ({ error: null }), createSignedUrl: async (p, s) => ({ data: { signedUrl: `https://files.test/${p}?for=${s}` }, error: null }) }) },
     from(name) {
       const q = { name, filters: [], op: 'select', ord: [], lim: null, single: null, head: false, values: null };
       const rows = () => {

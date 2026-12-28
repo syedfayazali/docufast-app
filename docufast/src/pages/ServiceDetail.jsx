@@ -27,6 +27,16 @@ const prepSteps = [
 ];
 const isPrep = (s) => s?.category === "Legal Documents";
 
+// Translations are made by us from the customer's document (no application to a department).
+const translationSteps = [
+  "Upload clear photos of both sides of your document",
+  "We prepare the English translation on the DocuFast India letterhead",
+  "Our team compares every name, number and date with your document, then signs and stamps it",
+  "You download the PDF here. Anyone can scan its QR code to check that we issued it",
+  "The office you give it to decides whether to accept it. Please ask them first if they need a notary",
+];
+const isTranslation = (s) => /translation/i.test(s?.name || "");
+
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
 export default function ServiceDetail() {
@@ -140,7 +150,9 @@ export default function ServiceDetail() {
             <ShieldCheck className="h-5 w-5 text-gold" />
             <h2 className="font-heading text-base font-bold text-navy">{t("Fees")}</h2>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">{isPrep(service)
+          <p className="mt-1 text-xs text-muted-foreground">{isTranslation(service)
+            ? t("This is our charge for the translation. A notary, if your office asks for one, is extra.")
+            : isPrep(service)
             ? t("This is our charge for preparing the document. The stamp paper value and any notary fee are extra; we tell you the amounts before printing.")
             : t("You pay DocuFast only for our help. The official fee is separate and goes straight to the department.")}</p>
           <div className="mt-3 divide-y divide-border">
@@ -158,7 +170,13 @@ export default function ServiceDetail() {
           )}
           <div className="mt-3 rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">
             <p className="font-semibold text-foreground">{t("What our service charge covers")}</p>
-            {isPrep(service) ? (
+            {isTranslation(service) ? (
+            <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              <li>{t("English translation of both sides of your card")}</li>
+              <li>{t("A signed and stamped PDF with a QR code")}</li>
+              <li>{t("Corrections if we made a mistake")}</li>
+            </ul>
+            ) : isPrep(service) ? (
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
               <li>{t("Drafting the document in the correct standard format")}</li>
               <li>{t("A preview for you to check, and corrections")}</li>
@@ -180,7 +198,7 @@ export default function ServiceDetail() {
         <section className="mt-4 rounded-2xl border border-border bg-white p-5 shadow-card">
           <h2 className="font-heading text-base font-bold text-navy">{t("Process")}</h2>
           <ol className="mt-3 space-y-3">
-            {(isPrep(service) ? prepSteps : processSteps).map((step, i) => (
+            {(isTranslation(service) ? translationSteps : isPrep(service) ? prepSteps : processSteps).map((step, i) => (
               <li key={i} className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gold/15 text-xs font-bold text-gold">{i + 1}</span>
                 <span className="text-sm text-foreground">{t(step)}</span>
@@ -193,10 +211,10 @@ export default function ServiceDetail() {
         <section className="mt-4 rounded-2xl border border-border bg-white p-5 shadow-card">
           <div className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-navy" />
-            <h2 className="font-heading text-base font-bold text-navy">{t(isPrep(service) ? "How long it takes" : "Our estimate of the time (not official)")}</h2>
+            <h2 className="font-heading text-base font-bold text-navy">{t(isPrep(service) || isTranslation(service) ? "How long it takes" : "Our estimate of the time (not official)")}</h2>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
-            {(service.processing_info ? tf(service, "processing_info") + " " : "") + t(isPrep(service)
+            {(service.processing_info ? tf(service, "processing_info") + " " : "") + t(isPrep(service) || isTranslation(service)
               ? "This is our usual time once we have all your details."
               : "This is only our estimate. The department decides the real time and we cannot promise a date.")}
           </p>

@@ -277,3 +277,12 @@ Customers get a pop-up on their phone when their application status changes, you
 3. In Vercel → Settings → Environment Variables add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (for example `mailto:docufast.india@gmail.com`). Keep the private key secret. Then **Redeploy**.
 4. Customers turn alerts on from **Profile** or **Notifications** (the button asks the phone for permission). You do the same on your admin phone to receive new-order alerts.
 5. Android app: after `git pull`, rebuild the `.aab` (version 2) and upload it. The app already includes notification support. iPhone only receives alerts when the website is added to the Home Screen.
+
+## Document translation (Arabic to English)
+
+Run `supabase/migration_026_translations.sql` once in Supabase → SQL Editor. Then:
+
+1. Admin → **Services** → *Document Translation (Arabic to English)*: set the price and switch it on. It then shows in the app, on WhatsApp and on Instagram.
+2. Open any translation order → **Translation → Setup** (once): choose the letterhead PDF and stamp photo, write your name and draw your signature. These stay in private storage. **Never put the stamp, signature or letterhead in this repository.**
+3. For each order: crop the card, type the details, **Preview PDF**, tick that you compared everything, then **Sign, stamp and issue**. The PDF goes to the customer (app, or chat). An issued translation cannot be edited; use **Cancel and correct**.
+4. The QR code opens `/verify/<code>`, which shows only the number, document type, date, status and a partly hidden name.

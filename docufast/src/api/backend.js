@@ -27,6 +27,9 @@ const TABLES = {
   Shipment: 'shipments',
   ShipmentEvent: 'shipment_events',
   PostalRate: 'postal_rates',
+  Translation: 'translations',
+  TranslationChecker: 'translation_checkers',
+  TranslationSettings: 'translation_settings',
 };
 
 // Columns the database owns; never sent back on update/create.
@@ -273,6 +276,20 @@ const Core = {
     return { file_uri: path };
   },
 
+  /** Admin only: letterhead, stamp and finished translations live outside personal folders. */
+  async UploadTranslationFile({ file, folder }) {
+    const path = `${folder}/${uid()}-${safeName(file.name)}`;
+    const { error } = await supabase.storage.from(PRIVATE_BUCKET).upload(path, file, { contentType: file.type });
+    if (error) fail(error);
+    return { file_uri: path };
+  },
+
+  async DownloadPrivateFile({ file_uri }) {
+    const { data, error } = await supabase.storage.from(PRIVATE_BUCKET).download(file_uri);
+    if (error) fail(error);
+    return data;
+  },
+
   async CreateFileSignedUrl({ file_uri, expires_in = 600 }) {
     const { data, error } = await supabase.storage.from(PRIVATE_BUCKET).createSignedUrl(file_uri, expires_in);
     if (error) fail(error);
@@ -292,5 +309,17 @@ const appointments = {
   },
 };
 
-export const backend = { entities, auth, integrations: { Core }, appointments };
+const rpcRow = async (name, args) => {
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) fail(error);
+  return Array.isArray(data) ? data[0] || null : data;
+};
+const translations = {
+  issue: (id, filePath) => rpcRow('issue_translation', { p_id: id, p_file_path: filePath, p_confirmed: true }),
+  cancel: (id) => rpcRow('cancel_translation', { p_id: id }),
+  /** Public: what a scanned QR code may show. */
+  verify: (code) => rpcRow('verify_translation', { p_code: code }),
+};
+
+export const backend = { entities, auth, integrations: { Core }, appointments, translations };
 export default backend;

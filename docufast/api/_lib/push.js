@@ -156,3 +156,10 @@ export const updatePush = (app, u) => ({
   url: `/applications/${app.id}`,
   tag: `upd-${u.id}`,
 });
+
+export const translationPush = (app, t) => ({
+  title: 'Your translation is ready',
+  body: `${t.doc_no} · Open the app to download the PDF.`,
+  url: `/applications/${app.id}`,
+  tag: `tr-${t.id}`,
+});

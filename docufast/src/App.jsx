@@ -80,6 +80,7 @@ const AdminWhatsAppOrders = page(() => import('@/pages/admin/AdminWhatsAppOrders
 const AdminWhatsAppChats = page(() => import('@/pages/admin/AdminWhatsAppChats'));
 const AdminShipmentDetail = page(() => import('@/pages/admin/AdminShipmentDetail'));
 const AdminBanners = page(() => import('@/pages/admin/AdminBanners'));
+const VerifyTranslation = lazy(() => import('@/pages/VerifyTranslation'));   // opened only from a printed QR code
 // After the first screen is up, fetch the other pages while the phone is idle (customer pages first).
 const ADMIN_FROM = 30;   // admin screens are only fetched for admins
 let preloaded = false;
@@ -135,6 +136,7 @@ const AuthenticatedApp = () => {
       <Route path="/refund-policy" element={<Refund />} />
       <Route path="/contact" element={<Contact />} />
       <Route path="/delete-account" element={<DeleteAccount />} />
+      <Route path="/verify/:code" element={<VerifyTranslation />} />
 
       {/* Auth */}
       <Route path="/login" element={<Login />} />
