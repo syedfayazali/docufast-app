@@ -1,7 +1,7 @@
 import React from "react";
 import { ShieldCheck, Eye, Activity, Headphones, Users } from "lucide-react";
-import Logo from "@/components/Logo";
-import Footer from "@/components/Footer";
+import BottomNav from "@/components/BottomNav";
+import Header from "@/components/Header";
 
 const values = [
   { icon: ShieldCheck, title: "No Hidden Charges", text: "You pay only our service charge. Any official fee is shown separately and paid by you to the department." },
@@ -13,18 +13,9 @@ const values = [
 export default function About() {
   return (
     <div className="min-h-screen bg-secondary/40">
-      <div className="bg-navy px-4 py-8 text-white">
-        <div className="mx-auto max-w-5xl">
-          <Logo variant="light" />
-          <h1 className="mt-6 font-heading text-2xl font-bold">About DocuFast India</h1>
-          <p className="mt-2 max-w-2xl text-sm text-white/75">
-            DocuFast India is a private document-help service in Mahabubnagar, Telangana. We help customers prepare
-            their documents and applications correctly and keep track of them. We are not connected with any government body,
-            and every service page links to the official website.
-          </p>
-        </div>
-      </div>
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-6">
+      <Header back title="About DocuFast India" subtitle="Private document help, Mahabubnagar" />
+      <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
+        <p className="mb-3 px-1 text-[13.5px] leading-relaxed text-muted-foreground">DocuFast India is a private document-help service in Mahabubnagar, Telangana. We help customers prepare their documents and applications correctly and keep track of them. We are not connected with any government body, and every service page links to the official website.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {values.map(({ icon: Icon, title, text }) => (
             <div key={title} className="rounded-2xl border border-border bg-white p-5 shadow-card">
@@ -49,7 +40,7 @@ export default function About() {
           </p>
         </div>
       </main>
-      <Footer />
+      <BottomNav />
     </div>
   );
 }

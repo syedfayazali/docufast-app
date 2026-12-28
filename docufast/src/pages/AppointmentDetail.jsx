@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { ChevronLeft, Printer, CalendarPlus } from "lucide-react";
+import { Printer, CalendarPlus } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { backend } from "@/api/backend";
@@ -56,9 +56,8 @@ export default function AppointmentDetail() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <div className="print:hidden"><Header /></div>
+      <div className="print:hidden"><Header back="/my-appointments" title="Your booking" /></div>
       <main className="mx-auto max-w-md px-4 pb-28 pt-4">
-        <button onClick={() => nav(-1)} className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground print:hidden"><ChevronLeft className="h-4 w-4" /> Back</button>
         {err && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
         {!a && !err && <InlineLoader />}
         {a && (

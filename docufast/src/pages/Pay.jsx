@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Copy, Check, ArrowLeft, Phone, Globe, ShieldCheck, Lock} from "lucide-react";
+import { Copy, Check, Phone, Globe, ShieldCheck, Lock} from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { QRCodeSVG } from "qrcode.react";
@@ -192,7 +192,7 @@ export default function Pay() {
   if (paid) {
     return (
       <div className="min-h-screen bg-secondary/40">
-        <Header title="Payment Successful" />
+        <Header back="/orders" title="Payment received" />
         <main className="mx-auto max-w-md px-4 pb-24 pt-4">
           <div className="rounded-2xl border border-border bg-white p-6 text-center shadow-card">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
@@ -243,13 +243,6 @@ export default function Pay() {
       <PaymentProcessing open={confirming} />
       <Header title="Pay" />
       <main className="mx-auto max-w-md px-4 pb-24 pt-4">
-        <button
-          onClick={() => navigate(-1)}
-          className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back
-        </button>
-
         {proofSubmitted || proofAlreadySubmitted ? (
           <div className="rounded-2xl border border-border bg-white p-6 text-center shadow-card">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-600">

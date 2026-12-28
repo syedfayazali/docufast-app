@@ -79,12 +79,9 @@ export default function MyAppointments() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header />
+      <Header back title="My bookings" subtitle="Office visits and call backs"
+        right={<Link to="/book-appointment" className="flex h-10 shrink-0 items-center rounded-full bg-gold px-4 text-[13px] font-bold text-navy">+ Book</Link>} />
       <main className="mx-auto max-w-lg px-4 pb-28 pt-4">
-        <div className="flex items-center justify-between">
-          <h1 className="font-heading text-xl font-bold text-foreground">My Appointments</h1>
-          <Link to="/book-appointment" className="rounded-xl bg-navy px-3 py-2 text-xs font-semibold text-white">+ Book</Link>
-        </div>
         {error && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {loading ? (
           <InlineLoader />

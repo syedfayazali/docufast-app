@@ -28,9 +28,8 @@ export default function VerifyTranslation() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header />
-      <main className="mx-auto max-w-md px-4 pb-16 pt-6">
-        <h1 className="mb-3 font-heading text-xl font-extrabold text-navy">Check a translation</h1>
+      <Header back="/home" title="Check a translation" subtitle="Issued by DocuFast India" />
+      <main className="mx-auto max-w-md px-4 pb-16 pt-4">
         {state.loading ? <InlineLoader message="Checking…" /> : (
           <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-card">
             <div className={`flex items-start gap-3 p-5 ${view.tone}`}>

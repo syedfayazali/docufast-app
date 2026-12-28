@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, MessageSquareText, Star, CheckCircle2 } from "lucide-react";
+import Header from "@/components/Header";
+import { MessageSquareText, Star, CheckCircle2 } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { useAuth } from "@/lib/AuthContext";
 import { PRINT_BASE } from "@/lib/printShops";
@@ -36,11 +37,8 @@ export default function Feedback() {
 
   return (
     <div className="min-h-screen bg-secondary/40 pb-24">
-      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-white px-4 py-3">
-        <button onClick={() => navigate(-1)} aria-label={t("Back")} className="rounded-full p-2 hover:bg-secondary"><ArrowLeft className="h-5 w-5 text-navy" /></button>
-        <h1 className="font-heading text-lg font-bold text-navy">{t("Send feedback")}</h1>
-      </div>
-      <main className="mx-auto max-w-xl px-4 pt-5">
+      <Header back title={t("Send feedback")} subtitle={t("It goes straight to the DocuFast team")} />
+      <main className="mx-auto max-w-xl px-4 pt-4">
         <div className="rounded-2xl border border-border bg-white p-5 shadow-card">
           <div className="flex items-start gap-3">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-secondary"><MessageSquareText className="h-5 w-5 text-navy" /></span>

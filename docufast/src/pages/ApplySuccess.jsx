@@ -1,5 +1,5 @@
 import React from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { CheckCircle2, ArrowRight, Home } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
@@ -12,7 +12,7 @@ export default function ApplySuccess() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header />
+      <Header back="/home" title="Submitted" />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
         <div className="rounded-2xl border border-border bg-white p-8 text-center shadow-card">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
@@ -32,8 +32,8 @@ export default function ApplySuccess() {
             <button onClick={() => navigate(state?.id ? `/applications/${state.id}` : "/applications")} className="flex items-center justify-center gap-2 rounded-xl border border-border px-6 py-3 text-sm font-semibold text-foreground">
               Track Request <ArrowRight className="h-4 w-4" />
             </button>
-            <button onClick={() => navigate("/dashboard")} className="flex items-center justify-center gap-2 rounded-xl border border-border px-6 py-3 text-sm font-semibold text-foreground">
-              <Home className="h-4 w-4" /> Go to Dashboard
+            <button onClick={() => navigate("/orders")} className="flex items-center justify-center gap-2 rounded-xl border border-border px-6 py-3 text-sm font-semibold text-foreground">
+              <Home className="h-4 w-4" /> Go to My orders
             </button>
           </div>
         </div>

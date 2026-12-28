@@ -45,7 +45,7 @@ export default function Header({ title, subtitle, back, right, showSearch = fals
     return (
       <header className="sticky top-0 z-30 rounded-b-[26px] bg-navy text-white pt-[env(safe-area-inset-top)] shadow-[0_6px_20px_-12px_rgba(10,46,110,0.6)]">
         <div className="mx-auto flex max-w-5xl items-center gap-2.5 px-4 pb-[18px] pt-4">
-          {back && (
+          {back !== false && (
             <button onClick={goBack} aria-label={t("Back")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.12] text-white hover:bg-white/20">
               <ChevronLeft className="h-5 w-5" strokeWidth={2.4} />
             </button>

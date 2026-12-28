@@ -80,7 +80,7 @@ export const statusTone = {
 };
 
 /** Slot counts -> Map(ms -> count) */
-export const countMap = (rows) => new Map((rows || []).map((r) => [new Date(r.slot_start).getTime(), Number(r.booked)]));
+export const countMap = (rows) => new Map((Array.isArray(rows) ? rows : []).map((r) => [new Date(r.slot_start).getTime(), Number(r.booked)]));
 
 import { supabase } from "@/lib/supabase";
 

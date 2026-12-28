@@ -70,7 +70,7 @@ export default function MyDocuments() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header title={t("My Documents")} subtitle={t("Private to you · use them in any service")} />
+      <Header back={false} title={t("My Documents")} subtitle={t("Private to you · use them in any service")} />
       <main className="mx-auto max-w-3xl px-4 pb-40 pt-4">
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setAdding(true)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-gold px-4 text-sm font-bold text-navy shadow-card">

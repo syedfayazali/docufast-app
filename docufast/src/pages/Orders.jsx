@@ -116,7 +116,7 @@ export default function Orders() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header title="My orders" />
+      <Header back={false} title="My orders" />
       <main className="mx-auto max-w-5xl px-4 pb-28 pt-4">
         <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1" role="tablist">
           {TABS.map((k) => {

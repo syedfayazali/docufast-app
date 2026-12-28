@@ -465,13 +465,18 @@ function Input({ label, value, onChange, type = "text", error, required, full })
   );
 }
 
+// Few choices → tap chips instead of the phone's plain picker.
 function Select({ label, value, onChange, options }) {
+  const opts = options.filter(Boolean);
   return (
     <div>
-      <label className="mb-1 block text-xs font-semibold text-foreground">{label}</label>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-xl border border-input bg-white px-3 py-2.5 text-sm outline-none focus:border-gold">
-        {options.map((o) => <option key={o} value={o}>{o || "Select"}</option>)}
-      </select>
+      <span className="mb-1.5 block text-[12px] font-bold text-navy">{label}</span>
+      <div className="flex gap-2" role="radiogroup" aria-label={label}>
+        {opts.map((o) => (
+          <button key={o} type="button" role="radio" aria-checked={value === o} onClick={() => onChange(value === o ? "" : o)}
+            className={`h-12 flex-1 rounded-xl border text-[14px] font-bold ${value === o ? "border-navy bg-navy text-white" : "border-input bg-white text-navy"}`}>{o}</button>
+        ))}
+      </div>
     </div>
   );
 }

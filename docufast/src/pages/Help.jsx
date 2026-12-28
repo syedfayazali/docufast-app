@@ -2,8 +2,8 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import SupportForm from "@/components/SupportForm";
-import Logo from "@/components/Logo";
-import Footer from "@/components/Footer";
+import BottomNav from "@/components/BottomNav";
+import Header from "@/components/Header";
 
 const faqs = [
   { q: "Is DocuFast a government department?", a: "No. DocuFast is an independent private document-help service. We are not a government body and are not connected with one." },
@@ -18,14 +18,8 @@ export default function Help() {
   const [open, setOpen] = useState(null);
   return (
     <div className="min-h-screen bg-secondary/40">
-      <div className="bg-navy px-4 py-8 text-white">
-        <div className="mx-auto max-w-5xl">
-          <Logo variant="light" />
-          <h1 className="mt-6 font-heading text-2xl font-bold">Help &amp; Support</h1>
-          <p className="mt-2 text-sm text-white/75">We're here to help. Find answers or reach out to our support team.</p>
-        </div>
-      </div>
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-6">
+      <Header back title="Help & support" subtitle="Answers, and how to reach our team" />
+      <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
         <h2 className="px-1 font-heading text-base font-bold text-navy">Frequently Asked Questions</h2>
         <div className="mt-3 space-y-2">
           {faqs.map((f, i) => (
@@ -55,7 +49,7 @@ export default function Help() {
           <span className="text-sm font-semibold text-navy">Open</span>
         </Link>
       </main>
-      <Footer />
+      <BottomNav />
     </div>
   );
 }

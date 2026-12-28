@@ -1,7 +1,8 @@
 import { govFeeCollected } from "@/lib/labels";
+import Header from "@/components/Header";
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 import { backend } from "@/api/backend";
 import { businessInfo, isPlaceholder } from "@/lib/businessInfo";
 import { InlineLoader } from "@/components/loaders";
@@ -53,14 +54,8 @@ export default function Receipt() {
 
   return (
     <div className="min-h-screen bg-secondary/40 print:bg-white">
-      <div className="mx-auto flex max-w-md items-center justify-between px-4 pt-4 print:hidden">
-        <button onClick={() => navigate(-1)} className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground">
-          <ArrowLeft className="h-4 w-4" /> Back
-        </button>
-        <button onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2 text-xs font-bold text-white">
-          <Printer className="h-4 w-4" /> Print / Save as PDF
-        </button>
-      </div>
+      <div className="print:hidden"><Header back title="Receipt"
+        right={<button onClick={() => window.print()} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white/[0.12] px-3 text-[12px] font-semibold text-white"><Printer className="h-4 w-4" /> Print / PDF</button>} /></div>
 
       <main className="mx-auto my-4 max-w-md rounded-2xl border border-border bg-white p-6 shadow-card print:my-0 print:border-0 print:shadow-none">
         <div className="text-center">

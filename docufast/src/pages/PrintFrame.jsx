@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ExternalLink, Printer, RefreshCw } from "lucide-react";
+import { ChevronLeft, ExternalLink, Printer, RefreshCw } from "lucide-react";
 import { PRINT_BASE, cachedShop, getPrintRef, printUrl, statusUrl } from "@/lib/printShops";
 import { useAuth } from "@/lib/AuthContext";
 import { clearSharedFiles, getSharedFiles, rememberShop } from "@/lib/sharedFiles";
@@ -72,9 +72,9 @@ export default function PrintFrame({ mode }) {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-secondary/40">
       <header className="bg-navy text-white pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-2">
-          <button onClick={back} aria-label="Back" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10"><ArrowLeft className="h-5 w-5" /></button>
-          <h1 className="min-w-0 flex-1 truncate font-heading text-base font-bold">{title}</h1>
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-2.5 px-4">
+          <button onClick={back} aria-label="Back" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.12] hover:bg-white/20"><ChevronLeft className="h-5 w-5" strokeWidth={2.4} /></button>
+          <h1 className="min-w-0 flex-1 truncate font-heading text-[18px] font-extrabold">{title}</h1>
           <a href={outside} target="_blank" rel="noopener" aria-label="Open in browser" title="Open in browser"
             className="flex h-11 w-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"><ExternalLink className="h-[18px] w-[18px]" /></a>
         </div>

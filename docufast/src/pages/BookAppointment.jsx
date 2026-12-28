@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { Phone, Building2, CheckCircle2 } from "lucide-react";
 import Header from "@/components/Header";
+import PickerSheet from "@/components/PickerSheet";
+import { sortServices } from "@/lib/catalog";
+import { catLabel } from "@/lib/labels";
 import BottomNav from "@/components/BottomNav";
 import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
@@ -9,7 +12,7 @@ import { bookableDays, slotsForDay, countMap, dow, DAY_NAMES, fmtFull, fmtDay, s
 import { cn } from "@/lib/utils";
 import { DocSpinner, InlineLoader } from "@/components/loaders";
 
-const field = "w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-gold";
+const field = "w-full rounded-xl border border-input bg-white px-3.5 py-3 text-[15px] outline-none focus:border-gold";
 
 export default function BookAppointment() {
   const { user } = useAuth();
@@ -152,7 +155,7 @@ export default function BookAppointment() {
             </div>
             <div className="mt-5 flex gap-2">
               <Link to="/my-appointments" className="flex-1 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">My appointments</Link>
-              <Link to="/dashboard" className="flex-1 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-foreground">Dashboard</Link>
+              <Link to="/home" className="flex-1 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-foreground">Home</Link>
             </div>
           </div>
         </main>
@@ -219,36 +222,44 @@ export default function BookAppointment() {
             {!existing && (
               <div className="mt-5 space-y-3 rounded-2xl border border-border bg-white p-4 shadow-card">
                 <div>
-                  <label className="text-xs font-semibold text-muted-foreground">Service you need help with *</label>
-                  <select className={field} value={applicationId ? (apps.find((x) => x.id === applicationId)?.service_id || "") : serviceId} disabled={!!applicationId} onChange={(e) => setServiceId(e.target.value)}>
-                    <option value="">— Select a service —</option>
-                    {[...new Set(services.map((x) => x.category))].map((c) => (
-                      <optgroup key={c} label={c}>
-                        {services.filter((x) => x.category === c).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                      </optgroup>
-                    ))}
-                    <option value="general">General enquiry / not sure</option>
-                  </select>
+                  <label className="mb-1.5 block text-[12px] font-bold text-navy">Service you need help with *</label>
+                  <PickerSheet
+                    title="Which service?"
+                    placeholder="Select a service"
+                    disabled={!!applicationId}
+                    value={applicationId ? (apps.find((x) => x.id === applicationId)?.service_id || "") : serviceId}
+                    onChange={setServiceId}
+                    options={[
+                      ...sortServices(services).map((x) => ({ value: x.id, label: x.name, group: catLabel(x.category) })),
+                      { value: "general", label: "General enquiry / not sure", group: "Other" },
+                    ]}
+                  />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-muted-foreground">Your name</label>
+                  <label className="mb-1.5 block text-[12px] font-bold text-navy">Your name</label>
                   <input className={field} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-muted-foreground">Mobile number</label>
+                  <label className="mb-1.5 block text-[12px] font-bold text-navy">Mobile number</label>
                   <input className={field} inputMode="tel" value={mobile} onChange={(e) => setMobile(e.target.value)} maxLength={15} />
                 </div>
                 {apps.length > 0 && (
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground">About an application (optional)</label>
-                    <select className={field} value={applicationId} onChange={(e) => { setApplicationId(e.target.value); if (e.target.value) setServiceId(""); }}>
-                      <option value="">— Not about a specific application —</option>
-                      {apps.map((a) => <option key={a.id} value={a.id}>{a.reference} · {a.service_name}</option>)}
-                    </select>
+                    <label className="mb-1.5 block text-[12px] font-bold text-navy">About an application (optional)</label>
+                    <PickerSheet
+                      title="About an application"
+                      placeholder="Not about a specific application"
+                      value={applicationId}
+                      onChange={(v) => { setApplicationId(v); if (v) setServiceId(""); }}
+                      options={[
+                        { value: "", label: "Not about a specific application" },
+                        ...apps.map((a) => ({ value: a.id, label: a.service_name, sub: `${a.reference} · ${a.status}` })),
+                      ]}
+                    />
                   </div>
                 )}
                 <div>
-                  <label className="text-xs font-semibold text-muted-foreground">What do you need help with? (optional)</label>
+                  <label className="mb-1.5 block text-[12px] font-bold text-navy">What do you need help with? (optional)</label>
                   <textarea className={field} rows={2} maxLength={500} value={purpose} onChange={(e) => setPurpose(e.target.value)} />
                 </div>
               </div>

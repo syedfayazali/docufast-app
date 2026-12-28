@@ -1,7 +1,7 @@
 import { govFeeCollected } from "@/lib/labels";
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Circle, AlertCircle, FileText, Receipt as ReceiptIcon } from "lucide-react";
+import { CheckCircle2, Circle, AlertCircle, FileText, Receipt as ReceiptIcon } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import StatusBadge from "@/components/StatusBadge";
@@ -52,7 +52,7 @@ export default function ApplicationDetail() {
   if (loading) {
     return (
       <div className="min-h-screen bg-secondary/40">
-        <Header />
+        <Header back="/orders" title="Your order" />
         <main className="mx-auto max-w-5xl space-y-3 px-4 pt-4"><ListRowSkeleton /><TimelineSkeleton /></main>
         <BottomNav />
       </div>
@@ -61,7 +61,7 @@ export default function ApplicationDetail() {
   if (!app) {
     return (
       <div className="min-h-screen bg-secondary/40">
-        <Header />
+        <Header back="/orders" title="Your order" />
         <main className="mx-auto max-w-5xl px-4 pt-4 text-sm text-muted-foreground">Application not found.</main>
         <BottomNav />
       </div>
@@ -91,11 +91,8 @@ export default function ApplicationDetail() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header />
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
-        <button onClick={() => navigate(-1)} className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> Back
-        </button>
+      <Header back="/orders" title={app.service_name} subtitle={`${app.reference || ""} · ${awaitingPayment ? "Started" : "Submitted"} ${fmtDate(app.created_date)}`} />
+      <main className="mx-auto max-w-3xl px-4 pb-28 pt-4">
 
         <div className="rounded-2xl border border-border bg-white p-5 shadow-card">
           <div className="flex items-center justify-between">

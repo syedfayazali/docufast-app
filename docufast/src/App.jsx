@@ -53,7 +53,6 @@ const Privacy = page(() => import('@/pages/legal/Privacy'));
 const Refund = page(() => import('@/pages/legal/Refund'));
 const Contact = page(() => import('@/pages/legal/Contact'));
 const DeleteAccount = page(() => import('@/pages/legal/DeleteAccount'));
-const Dashboard = page(() => import('@/pages/Dashboard'));
 const Orders = page(() => import('@/pages/Orders'));
 const MyDocuments = page(() => import('@/pages/MyDocuments'));
 const AdminNotifications = page(() => import('@/pages/admin/AdminNotifications'));
@@ -150,7 +149,7 @@ const AuthenticatedApp = () => {
       {/* Customer (protected) */}
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
         <Route path="/" element={<RoleRedirect />} />
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/dashboard" element={<Navigate to="/home" replace />} />
         <Route path="/orders" element={<Orders />} />
         <Route path="/documents" element={<MyDocuments />} />
         <Route path="/applications" element={<Navigate to="/orders?type=application" replace />} />
