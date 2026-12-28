@@ -147,6 +147,8 @@ const LINK = {
 
 // Newer screens (English; Telugu is on hold).
 const N = {
+  askAddress: '📮 We post this to you. Please type your *full address* with house no., street, area and the *6-digit PIN code*.',
+  badAddress: 'Please type the full address with the 6-digit PIN code, e.g. 1-9-69, Eidgah Street, Mahabubnagar 509001.',
   moreCats: 'More services',
   moreCatsD: 'All other service categories',
   moreCatsAsk: 'Pick a category:',
@@ -197,7 +199,7 @@ const SEARCH_ALIAS = { aadhar: 'aadhaar', adhar: 'aadhaar', aadar: 'aadhaar', pa
 const SEARCH_STOP = new Set(['the', 'for', 'and', 'how', 'much', 'price', 'cost', 'want', 'need', 'apply', 'please', 'what', 'charges', 'charge', 'fee', 'fees', 'kya', 'hai', 'chahiye', 'mujhe', 'mera', 'meri', 'karna', 'can', 'you', 'get', 'help', 'with', 'about', 'details', 'info', 'sir', 'madam', 'bhai', 'anna', 'hello', 'service', 'services', 'documents', 'document', 'required']);
 
 // Steps where the customer types an answer (a greeting word there is an answer, not "menu").
-const TEXT_STATES = ['ask_name', 'ask_mobile', 'appt_name', 'appt_mobile', 'print_dl_addr', 'feedback_text'];
+const TEXT_STATES = ['ask_name', 'ask_mobile', 'ask_address', 'appt_name', 'appt_mobile', 'print_dl_addr', 'feedback_text'];
 const WELCOME = 'Welcome to *DocuFast India* 👋\nWe help you with passports, PAN, certificates, property and legal documents, and business registrations.';
 const WELCOME_GAP_MS = 12 * 3600 * 1000;   // a customer quiet this long gets the welcome again
 const MENU_WORDS = /^(hi+|hello|hey|hai|menu|start|0|namaste|namaskaram|salam|assalamualaikum|మెనూ|నమస్కారం|హాయ్)\b/i;
@@ -332,12 +334,13 @@ async function placeOrder(admin, s) {
   // On Instagram the customer typed their mobile number (Instagram never shares one).
   const mobile = ig ? s.data.mobile : phone10(s.phone);
   const docPaths = Object.fromEntries(files.map((f, i) => [`${where} file ${i + 1} (${f.label})`, f.path]));
+  const addr = s.data.address ? { address: s.data.address, pin: s.data.pin } : {};
   const { data: app, error } = await admin.from('applications').insert({
     reference: ref, service_id: svc.id, service_name: svc.name, customer_name: s.data.name,
     customer_mobile: mobile, status: 'Draft', source: ig ? 'instagram' : 'whatsapp',
     form_data: ig
-      ? { fullName: s.data.name, mobile, instagram: igId(s.phone), language: s.lang, _doc_paths: docPaths }
-      : { fullName: s.data.name, mobile: phone10(s.phone), whatsapp: s.phone, language: s.lang, _doc_paths: docPaths },
+      ? { fullName: s.data.name, mobile, instagram: igId(s.phone), language: s.lang, ...addr, _doc_paths: docPaths }
+      : { fullName: s.data.name, mobile: phone10(s.phone), whatsapp: s.phone, language: s.lang, ...addr, _doc_paths: docPaths },
     documents: Object.keys(docPaths), notes: `Order placed on ${where}`,
   }).select().single();
   if (error) throw error;
@@ -740,9 +743,10 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
       await saveSession(admin, s);
       return send(text(IG.askMobile));
     }
+    const svc = await getService(admin, s.data.service_id);
+    if (svc?.needs_address) { s.state = 'ask_address'; await saveSession(admin, s); return send(text(N.askAddress)); }
     s.state = 'docs';
     await saveSession(admin, s);
-    const svc = await getService(admin, s.data.service_id);
     return send(docsButtons(lang, L.askDocs(svc ? docList(svc, lang) : '')));
   }
 
@@ -751,10 +755,23 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
     const digits = body.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
     if (!/^[6-9]\d{9}$/.test(digits)) return send(text(IG.badMobile));
     s.data.mobile = digits;
+    const svc = await getService(admin, s.data.service_id);
+    if (svc?.needs_address) { s.state = 'ask_address'; await saveSession(admin, s); return send(text(N.askAddress)); }
+    s.state = 'docs';
+    await saveSession(admin, s);
+    return send(docsButtons(lang, IG.askDocs(svc ? docList(svc, lang) : '')));
+  }
+
+  // Step (services we post): delivery address.
+  if (s.state === 'ask_address') {
+    const addr = body.replace(/\s+/g, ' ').trim();
+    const pin = (addr.match(/\b(\d{6})\b/) || [])[1];
+    if (addr.length < 12 || addr.length > 300 || !pin) return send(text(N.badAddress));
+    s.data.address = addr; s.data.pin = pin;
     s.state = 'docs';
     await saveSession(admin, s);
     const svc = await getService(admin, s.data.service_id);
-    return send(docsButtons(lang, IG.askDocs(svc ? docList(svc, lang) : '')));
+    return send(docsButtons(lang, (ig ? IG : L).askDocs(svc ? docList(svc, lang) : '')));
   }
 
   // Step: documents.

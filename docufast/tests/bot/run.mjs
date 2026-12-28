@@ -635,4 +635,27 @@ await tr.deliverTranslation(db, { source: 'instagram', form_data: { instagram: '
   assert.ok(rowsOf(r.at(-1)).some((x) => x.title === 'PAN & ID Cards')); ok('no categories in the database: built-in list');
 }
 
+// ---- services we post ask for the address (same rule as the app) ----
+{
+  const AW = '919000000888';
+  db.tables.services.push({ id: 's10', name: 'Aadhaar PVC Card', category: 'PAN & ID Cards', active: true, display_order: 9, short_description: 'PVC card by post', service_charge: 124, needs_address: true });
+  const bodyOf2 = (m) => m.text?.body || m.interactive?.body?.text || '';
+  const tapA = (id) => ({ type: 'interactive', interactive: { type: 'button_reply', button_reply: { id } } });
+  const tx = (b) => ({ type: 'text', text: { body: b } });
+  await say0(AW, tapA('start:s10'));
+  let r = await say0(AW, tx('Lakshmi Devi'));
+  assert.match(bodyOf2(r.at(-1)), /full address/); ok('PVC card: asks for the address after the name');
+  r = await say0(AW, tx('Mahabubnagar'));
+  assert.match(bodyOf2(r.at(-1)), /6-digit PIN/); ok('address without PIN is refused');
+  r = await say0(AW, tx('1-9-69, Eidgah Street, Mahabubnagar 509001'));
+  assert.match(bodyOf2(r.at(-1)), /photos or PDFs/); ok('good address: asks for documents');
+  await say0(AW, { type: 'image', image: { id: 'm9', mime_type: 'image/jpeg' } });
+  await say0(AW, tapA('done'));
+  const a = db.tables.applications.find((x) => x.service_id === 's10');
+  assert.equal(a.form_data.pin, '509001'); assert.match(a.form_data.address, /Eidgah/); ok('order keeps the address for the team');
+  r = await say0('919000000889', tapA('start:s1'));
+  r = await say0('919000000889', tx('Ravi Kumar'));
+  assert.match(bodyOf2(r.at(-1)), /photos or PDFs/); ok('PAN (nothing posted): no address question');
+}
+
 console.log(`\nall ${n} checks passed`);

@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 const EMPTY = {
   name: "", category: "", short_description: "", description: "",
   government_fee: 0, service_charge: 0, other_charges: 0, other_charges_note: "", processing_info: "",
-  appointment_required: false, active: true, display_order: 0,
+  appointment_required: false, needs_address: false, active: true, display_order: 0,
   requirements: "", eligibility: "", official_url: "",
   name_te: "", short_description_te: "", description_te: "", requirements_te: "", eligibility_te: "", processing_info_te: "", other_charges_note_te: "",
 };
@@ -210,7 +210,7 @@ function ServiceForm({ service, categories, onClose, onSaved }) {
         name: form.name.trim(), category: form.category, short_description: form.short_description.trim(), description: form.description,
         government_fee: Number(form.government_fee) || 0, service_charge: Number(form.service_charge) || 0, other_charges: Number(form.other_charges) || 0,
         other_charges_note: Number(form.other_charges) > 0 ? String(form.other_charges_note).trim() : null,
-        processing_info: form.processing_info, appointment_required: !!form.appointment_required, active: !!form.active,
+        processing_info: form.processing_info, appointment_required: !!form.appointment_required, needs_address: !!form.needs_address, active: !!form.active,
         display_order: Number(form.display_order) || 0, requirements: lines(form.requirements), eligibility: form.eligibility, official_url: url,
         ...Object.fromEntries(TE_FIELDS.map((k) => [k, String(form[k] || "").trim() || null])),
         requirements_te: lines(form.requirements_te).length ? lines(form.requirements_te) : null,
@@ -287,6 +287,7 @@ function ServiceForm({ service, categories, onClose, onSaved }) {
           <Section title="Showing">
             <Check2 label="Live in the app, website and bots" checked={form.active} onChange={(v) => set("active", v)} />
             <Check2 label="Needs an office appointment" checked={form.appointment_required} onChange={(v) => set("appointment_required", v)} />
+            <Check2 label="Ask for the customer's address (we post or return something, e.g. PVC card, attested originals)" checked={form.needs_address} onChange={(v) => set("needs_address", v)} />
             <NumField label="Position in its category (lower comes first)" value={form.display_order} onChange={(v) => set("display_order", v)} />
           </Section>
 

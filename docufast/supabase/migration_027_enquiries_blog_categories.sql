@@ -39,3 +39,9 @@ grant select on public.blog_posts to anon, authenticated;
 grant insert, update, delete on public.blog_posts to authenticated;
 create policy blog_read on public.blog_posts for select to anon, authenticated using (published = true or (select public.is_admin()));
 create policy blog_admin_write on public.blog_posts for all to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
+
+-- 028 (applied 28 Dec 2026): ask for the customer's address only where we post or return something.
+alter table public.services add column if not exists needs_address boolean not null default false;
+update public.services set needs_address = true
+where name ilike '%PVC%'
+   or (category = 'Abroad & NRI Services' and (name ilike '%attestation%' or name ilike '%apostille%') and name not ilike 'Notary%');
