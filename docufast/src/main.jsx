@@ -30,5 +30,17 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
 
+// After a new release the old page files are gone from the server. A page opened before the release
+// (or restored by the phone from its cache) then can't load the next screen: reload once to get the new files.
+window.addEventListener('vite:preloadError', (e) => {
+  try {
+    const last = Number(sessionStorage.getItem('df_reload_for_update') || 0)
+    if (Date.now() - last < 30000) return   // reloaded a moment ago: don't loop
+    sessionStorage.setItem('df_reload_for_update', String(Date.now()))
+  } catch { /* ignore */ }
+  e.preventDefault()
+  window.location.reload()
+})
+
 // Never leave the splash up if something unexpected stops the app from starting.
 setTimeout(hideSplash, 12000)

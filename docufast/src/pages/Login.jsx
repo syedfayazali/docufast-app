@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
+import { useAuth } from "@/lib/AuthContext";
 import { backend } from "@/api/backend";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +27,7 @@ export default function Login() {
     setLoading(true);
     try {
       await backend.auth.loginViaEmailPassword(email, password);
-      window.location.href = returnTo;
+      window.location.replace(returnTo);   // the sign-in page leaves history, so Back never lands on it
     } catch (err) {
       setError(err.message || "Invalid email or password");
     } finally {
@@ -48,6 +49,10 @@ export default function Login() {
     }
   };
   useNativeAuthResult(setError, setGoogleBusy);
+
+  // Already signed in (e.g. Back from Home in the Android app came here): go on, never show the sign-in form.
+  const { isAuthenticated } = useAuth();
+  if (isAuthenticated) return <Navigate to={returnTo} replace />;
 
   return (
     <AuthLayout

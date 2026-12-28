@@ -249,7 +249,7 @@ const auth = {
 
   redirectToLogin(returnTo) {
     const target = returnTo ? `?returnTo=${encodeURIComponent(new URL(returnTo, origin()).pathname)}` : '';
-    window.location.href = `/login${target}`;
+    window.location.replace(`/login${target}`);   // the page that needed sign-in isn't kept in Back history
   },
 };
 

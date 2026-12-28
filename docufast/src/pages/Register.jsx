@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
+import { useAuth } from "@/lib/AuthContext";
 import { backend } from "@/api/backend";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,7 +49,7 @@ export default function Register() {
       if (result?.access_token) {
         backend.auth.setToken(result.access_token);
       }
-      window.location.href = safeReturnTo();
+      window.location.replace(safeReturnTo());   // the sign-up page leaves history, so Back never lands on it
     } catch (err) {
       setError(err.message || "Invalid verification code");
     } finally {
@@ -82,6 +83,10 @@ export default function Register() {
     }
   };
   useNativeAuthResult(setError, setGoogleBusy);
+
+  // Already signed in (e.g. Back in the Android app came here): go on, never show the sign-up form.
+  const { isAuthenticated } = useAuth();
+  if (isAuthenticated) return <Navigate to={safeReturnTo()} replace />;
 
   if (showOtp) {
     return (
