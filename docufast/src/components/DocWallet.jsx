@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Eye, Download, Share2, Printer, MoreHorizontal, FileText, Image as ImageIcon, IdCard, CreditCard, Plane, Vote, Car, GraduationCap, Camera, Home, Receipt } from "lucide-react";
+import { Lock, Eye, Download, Share2, Printer, MoreHorizontal, FileText, Image as ImageIcon, IdCard, CreditCard, Plane, Vote, Car, GraduationCap, Camera, Home, Receipt } from "lucide-react";
 import { backend } from "@/api/backend";
 import { DocSpinner } from "@/components/loaders";
 import { cn } from "@/lib/utils";
@@ -51,7 +51,9 @@ function useThumb(doc, on) {
         } else if (isPdf(doc)) {
           const blob = await backend.integrations.Core.DownloadPrivateFile({ file_uri: doc.file_path });
           const lib = await loadPdfjs();
-          const pdf = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+          let pdf;
+          try { pdf = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise; }
+          catch (e) { if (e?.name === "PasswordException") { thumbs.set(doc.id, "locked"); if (!dead) setSrc("locked"); return; } throw e; }
           const page = await pdf.getPage(1);
           const v = page.getViewport({ scale: 240 / page.getViewport({ scale: 1 }).width });
           const c = document.createElement("canvas");
@@ -122,7 +124,8 @@ function WalletCard({ doc, isOpen, z, mt, sentWith, busy, onTap, onView, onSave,
             <p className="mt-2 text-[11px] text-white/70">Tap to view and zoom</p>
           </div>
           <div className="relative h-[100px] w-[76px] shrink-0 overflow-hidden rounded-lg bg-white shadow-md">
-            {thumb ? <img src={thumb} alt="" className="h-full w-full object-cover object-top" draggable={false} />
+            {thumb === "locked" ? <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-[10px] font-semibold text-slate-500"><Lock className="h-5 w-5" />Locked PDF</span>
+              : thumb ? <img src={thumb} alt="" className="h-full w-full object-cover object-top" draggable={false} />
               : <span className="flex h-full w-full items-center justify-center text-slate-400">{isOpen ? <DocSpinner className="h-5 w-5" /> : <Icon className="h-6 w-6" />}</span>}
           </div>
         </div>

@@ -66,6 +66,9 @@ function Stage({ doc, onSwipe }) {
   const [vh, setVh] = useState(0);
   const [content, setContent] = useState(null); // { kind:'img', src, w, h } | { kind:'pdf', pages:[{url,w,h}] }
   const [err, setErr] = useState("");
+  const [needPw, setNeedPw] = useState(false); // locked PDF: false | "ask" | "wrong"
+  const [pw, setPw] = useState("");
+  const [tryPw, setTryPw] = useState(null);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -83,7 +86,15 @@ function Stage({ doc, onSwipe }) {
         const blob = await backend.integrations.Core.DownloadPrivateFile({ file_uri: doc.file_path });
         if (isPdf(doc)) {
           const lib = await loadPdfjs();
-          const pdf = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+          let pdf;
+          try {
+            pdf = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), ...(tryPw ? { password: tryPw } : {}) }).promise;
+          } catch (e) {
+            // Password-protected PDF (Aadhaar e-PDFs are): ask the customer for it. It stays on this phone.
+            if (e?.name === "PasswordException") { if (!dead) setNeedPw(tryPw ? "wrong" : "ask"); return; }
+            throw e;
+          }
+          if (!dead) setNeedPw(false);
           const pages = [];
           const n = Math.min(pdf.numPages, 30);
           for (let p = 1; p <= n && !dead; p++) {
@@ -112,7 +123,7 @@ function Stage({ doc, onSwipe }) {
       }
     })();
     return () => { dead = true; urls.forEach((u) => URL.revokeObjectURL(u)); };
-  }, [doc]);
+  }, [doc, tryPw]);
 
   // Size of the content at "fit" (scale 1).
   let W = 0, H = 0, layout = null;
@@ -137,7 +148,20 @@ function Stage({ doc, onSwipe }) {
 
   return (
     <div ref={box} className="relative min-h-0 flex-1 overflow-hidden">
-      {err ? <p className="absolute inset-x-6 top-1/3 text-center text-sm text-white/80">{err}</p>
+      {needPw ? (
+        <form onSubmit={(e) => { e.preventDefault(); if (pw) { setContent(null); setTryPw(pw); } }} className="absolute inset-x-6 top-[18%] mx-auto max-w-sm rounded-2xl bg-white p-5 text-navy">
+          <p className="text-base font-extrabold">This PDF has a password</p>
+          <p className="mt-1 text-xs text-slate-600">
+            {/aadhaar|aadhar/i.test(doc.title)
+              ? "Aadhaar PDF password: first 4 letters of the name in CAPITALS + year of birth, e.g. RAVI1990."
+              : "Type the password you use to open this file."}
+          </p>
+          <input type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="off" className="mt-3 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-gold" aria-label="PDF password" />
+          {needPw === "wrong" && <p className="mt-2 text-xs font-semibold text-red-600">That password didn't work. Please check and try again.</p>}
+          <button type="submit" className="mt-3 h-11 w-full rounded-xl bg-navy text-sm font-bold text-white">Open</button>
+          <p className="mt-2 text-[11px] text-slate-500">The password is only used on this phone and is not saved.</p>
+        </form>
+      ) : err ? <p className="absolute inset-x-6 top-1/3 text-center text-sm text-white/80">{err}</p>
         : !layout ? <div className="absolute inset-0 flex items-center justify-center"><DocSpinner className="h-8 w-8" /></div>
           : <ZoomPan vw={vw} vh={vh} W={W} H={H} onSwipe={onSwipe}>{layout}</ZoomPan>}
     </div>
