@@ -43,7 +43,12 @@ export async function removeMyDocument(doc) {
   if (doc.source !== "upload") throw new Error("Documents issued by DocuFast stay in your account.");
   await backend.entities.UserDocument.delete(doc.id);
   if (doc.source === "upload" && /\/my-documents\//.test(doc.file_path)) {
-    await Core().DeleteMyDocumentFile({ file_uri: doc.file_path }).catch(() => {});
+    // A file picked from My Documents for an application is that order's copy too: keep it,
+    // so DocuFast and the shop can still open it. Only the My Documents entry goes.
+    const apps = await backend.entities.Application.list("-created_date", 500).catch(() => null);
+    if (!apps) return; // can't tell, so keep the file
+    const used = apps.some((a) => Object.values(a.form_data?._doc_paths || {}).includes(doc.file_path));
+    if (!used) await Core().DeleteMyDocumentFile({ file_uri: doc.file_path }).catch(() => {});
   }
 }
 
