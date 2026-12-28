@@ -15,7 +15,7 @@ export const CATEGORIES = [
   { name: "Certificates", icon: FileText, color: "bg-blue-50 text-blue-700", blurb: "Income, caste, birth & more" },
   { name: "Property Documents", icon: ScrollText, color: "bg-emerald-50 text-emerald-700", blurb: "Deeds, EC, certified copies" },
   { name: "Legal Documents", icon: Scale, color: "bg-rose-50 text-rose-700", blurb: "Affidavits, agreements, POA, ready to print" },
-  { name: "Attestation & Apostille", icon: BadgeCheck, color: "bg-teal-50 text-teal-700", blurb: "Certificates for jobs and study abroad" },
+  { name: "Abroad & NRI Services", icon: Globe, color: "bg-teal-50 text-teal-700", blurb: "Attestation, apostille and translation for jobs and study abroad" },
   { name: "Business Registrations", icon: Briefcase, color: "bg-violet-50 text-violet-700", blurb: "GST, Udyam, trade & labour licence, FSSAI" },
 ];
 

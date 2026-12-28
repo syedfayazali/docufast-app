@@ -28,7 +28,7 @@ export const CATS = [
   ['Certificates', 'సర్టిఫికెట్లు'],
   ['Property Documents', 'ఆస్తి పత్రాలు'],
   ['Legal Documents', 'లీగల్ డాక్యుమెంట్లు'],
-  ['Attestation & Apostille', 'అటెస్టేషన్ & అపోస్టిల్'],
+  ['Abroad & NRI Services', 'విదేశీ & NRI సేవలు'],
   ['Business Registrations', 'వ్యాపార రిజిస్ట్రేషన్లు'],
 ];
 
