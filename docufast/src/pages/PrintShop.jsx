@@ -36,7 +36,7 @@ export default function PrintShop() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header title="Shop details" />
+      <Header back title="Shop details" />
       <main className="mx-auto max-w-xl space-y-3 px-4 pb-28 pt-4">
         {s.photos?.length > 0 && (
           <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4">
@@ -75,6 +75,13 @@ export default function PrintShop() {
           {priceRows.map(([k, v]) => (
             <div key={k} className="flex justify-between border-b border-border py-2 text-sm last:border-0"><span className="text-muted-foreground">{k}</span>{v == null ? <span className="text-xs font-semibold text-slate-500">Not available here</span> : <span className="font-semibold">{perPage(v)} per page</span>}</div>
           ))}
+          {(s.prices.spiral || s.prices.laminate) && (
+            <>
+              <p className="mb-1 mt-3 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Finishing</p>
+              {s.prices.spiral && <div className="flex justify-between border-b border-border py-2 text-sm"><span className="text-muted-foreground">Spiral binding</span><span className="font-semibold">{perPage(s.prices.spiral)} per book</span></div>}
+              {s.prices.laminate && <div className="flex justify-between py-2 text-sm"><span className="text-muted-foreground">Lamination</span><span className="font-semibold">{perPage(s.prices.laminate)} per sheet</span></div>}
+            </>
+          )}
           {(noColor || noDuplex) && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11.5px] text-slate-600">This shop prints {noColor ? "black & white only" : ""}{noColor && noDuplex ? ", " : ""}{noDuplex ? "on one side only" : ""}.{noColor ? " Passport photos and photo collages need a colour printer." : ""}</p>}
         </section>
 

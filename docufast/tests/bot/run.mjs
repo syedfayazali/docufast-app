@@ -176,6 +176,19 @@ assert.match(bodyOf(r[0]), /only available inside/); assert.ok(ids(r[0]).include
 r = await say(WA, tap('pf:online'));
 assert.equal(r[1].interactive.type, 'cta_url'); ok('collect + pay online still works');
 
+// finishing: a shop with spiral binding / lamination asks once, then sends it with the order
+shops[1].prices.spiral = 3000; shops[1].prices.laminate = 1500;
+r = await say(WA, pdf); r = await say(WA, tap('pc:1')); r = await say(WA, tap('pm:bw')); r = await say(WA, tap('ps:1'));
+r = await say(WA, pick('pshop:near')); r = await say(WA, tap('pf:online'));
+assert.deepEqual(ids(r[0]), ['pfin:none', 'pfin:spiral', 'pfin:lam']); assert.match(bodyOf(r[0]), /Spiral binding: ₹30 per book/); ok('shop with finishing: asks spiral / lamination');
+r = await say(WA, tap('pfin:spiral'));
+const fr = calls.filter(([u, b]) => b?.action === 'create').pop()[1]; assert.deepEqual(fr.finishing, { spiral: true }); ok('spiral binding sent with the order');
+assert.ok(r.some((m) => /Spiral binding/.test(bodyOf(m) || ''))); ok('order message says spiral binding');
+r = await say(WA, pdf); r = await say(WA, tap('pc:1')); r = await say(WA, tap('pm:bw')); r = await say(WA, tap('ps:1'));
+r = await say(WA, pick('pshop:near')); r = await say(WA, tap('pf:online')); r = await say(WA, tap('pfin:none'));
+const nr = calls.filter(([u, b]) => b?.action === 'create').pop()[1]; assert.equal(nr.finishing, undefined); ok('"No, just print" sends no finishing');
+delete shops[1].prices.spiral; delete shops[1].prices.laminate;
+
 // unpaid print in My orders
 r = await say(WA, tap('orders'));
 assert.ok(ids(r[1]).includes('pay:p:PRT777')); r = await say(WA, tap('pay:p:PRT777'));
