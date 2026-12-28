@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Lock, Eye, Download, Share2, Printer, MoreHorizontal, FileText, Image as ImageIcon, IdCard, CreditCard, Plane, Vote, Car, GraduationCap, Camera, Home, Receipt } from "lucide-react";
+import { BadgeCheck, Lock, Eye, Download, Share2, Printer, MoreHorizontal, FileText, Image as ImageIcon, IdCard, CreditCard, Plane, Vote, Car, GraduationCap, Camera, Home, Receipt } from "lucide-react";
 import { backend } from "@/api/backend";
 import { DocSpinner } from "@/components/loaders";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ const KINDS = [
   [/certificate|income|caste|birth|death|residence/i, "#1E5A6E", Receipt],
 ];
 const kindOf = (d) => {
+  if (d.source === "issued") return { color: "#0F5132", Icon: BadgeCheck };
   // The word that comes first in the name decides ("Proof of date of birth (… or PAN card)" is a birth proof).
   let k = null; let at = Infinity;
   for (const kind of KINDS) { const m = d.title.match(kind[0]); if (m && m.index < at) { at = m.index; k = kind; } }
@@ -88,7 +89,7 @@ export default function DocWallet({ docs, refs, busy, onView, onSave, onShare, o
         // A card overlaps the one above it, except right after the open card (so that one shows in full).
         const mt = i === 0 ? 0 : i === openIdx + 1 ? 14 : -(CARD - STRIP);
         return (
-          <WalletCard key={d.id} doc={d} isOpen={isOpen} z={i} mt={mt} sentWith={d.source === "application" ? refs[d.application_id] || "an application" : null}
+          <WalletCard key={d.id} doc={d} isOpen={isOpen} z={i} mt={mt} issuedFor={d.source === "issued" ? refs[d.application_id] || "your order" : null}
             busy={busy} onTap={() => (isOpen ? onView(d) : setOpen(d.id))}
             onView={() => onView(d)} onSave={() => onSave(d)} onShare={() => onShare(d)} onPrint={() => onPrint(d)} onMore={() => onMore(d)} />
         );
@@ -98,7 +99,7 @@ export default function DocWallet({ docs, refs, busy, onView, onSave, onShare, o
   );
 }
 
-function WalletCard({ doc, isOpen, z, mt, sentWith, busy, onTap, onView, onSave, onShare, onPrint, onMore }) {
+function WalletCard({ doc, isOpen, z, mt, issuedFor, busy, onTap, onView, onSave, onShare, onPrint, onMore }) {
   const { color, Icon } = kindOf(doc);
   const thumb = useThumb(doc, isOpen);
   return (
@@ -120,7 +121,7 @@ function WalletCard({ doc, isOpen, z, mt, sentWith, busy, onTap, onView, onSave,
         <div className="flex gap-3 px-4" style={{ height: CARD - STRIP - 58 }}>
           <div className="min-w-0 flex-1 pt-1">
             <p className="text-[11px] text-white/75">{[isPdf(doc) ? "PDF" : "Photo", fmtSize(doc.size)].filter(Boolean).join(" · ")}</p>
-            {sentWith && <span className="mt-1.5 inline-block max-w-full truncate rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold">Sent with {sentWith}</span>}
+            {issuedFor && <span className="mt-1.5 inline-flex max-w-full items-center gap-1 truncate rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-navy"><BadgeCheck className="h-3 w-3" />Issued by DocuFast · {issuedFor}</span>}
             <p className="mt-2 text-[11px] text-white/70">Tap to view and zoom</p>
           </div>
           <div className="relative h-[100px] w-[76px] shrink-0 overflow-hidden rounded-lg bg-white shadow-md">

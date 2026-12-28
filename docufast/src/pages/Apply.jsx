@@ -6,7 +6,7 @@ import BottomNav from "@/components/BottomNav";
 import { backend } from "@/api/backend";
 import { useAuth } from "@/lib/AuthContext";
 import AddressPicker, { addressToFormFields } from "@/components/AddressPicker";
-import { listMyDocuments, rememberApplicationDocs } from "@/lib/myDocuments";
+import { listMyDocuments } from "@/lib/myDocuments";
 import useBackClose from "@/lib/useBackClose";
 import { ButtonLoader, SavingOverlay } from "@/components/loaders";
 
@@ -179,13 +179,11 @@ export default function Apply() {
 
       // Upload the real files to private storage; keep only their paths in the record.
       const docPaths = {};
-      const fresh = [];
       for (const [label, file] of Object.entries(files)) {
         if (!file || !docs[label]) continue;
         if (file.saved) { docPaths[label] = file.saved.file_path; continue; } // already in My Documents
         const up = await backend.integrations.Core.UploadPrivateFile({ file, folder: "documents" });
         docPaths[label] = up.file_uri;
-        fresh.push({ title: label, path: up.file_uri, file });
       }
       const app = await backend.entities.Application.create({
         reference: ref,
@@ -217,8 +215,6 @@ export default function Apply() {
         total,
         status: "Pending",
       });
-      // Keep the new files in My Documents for next time (never blocks the order).
-      await rememberApplicationDocs(app.id, fresh);
       navigate(`/pay?app=${app.id}`, { replace: true });
     } catch (e) {
       setSubmitError("Could not save your application. Please try again.");
@@ -335,7 +331,7 @@ export default function Apply() {
           {step === 2 && (
             <div>
               <h2 className="font-heading text-base font-bold text-navy">Upload Documents</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Photos or PDFs. {myDocs?.length ? "Pick from My Documents or upload new ones. " : ""}New files are kept in My Documents for next time.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Photos or PDFs. {myDocs?.length ? "Upload new ones, or pick from My Documents." : "Upload a photo or PDF of each one."}</p>
               {docError && <p className="mt-2 text-xs font-medium text-red-600">{docError}</p>}
               <div className="mt-3 space-y-3">
                 {uploadRows.map((r) => (

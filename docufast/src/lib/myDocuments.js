@@ -13,7 +13,21 @@ export const DOC_TITLES = [
   "Bank passbook", "Electricity bill", "Rental agreement", "Signature",
 ];
 
-export const listMyDocuments = () => backend.entities.UserDocument.list("-created_at", 500);
+/**
+ * What My Documents shows: documents the customer saved themselves, and documents DocuFast issued
+ * to them (finished translations). Files sent with an application stay with that application.
+ */
+export async function listMyDocuments() {
+  const [mine, issued] = await Promise.all([
+    backend.entities.UserDocument.filter({ source: "upload" }, "-created_at", 500),
+    backend.entities.Translation.filter({ status: "issued" }, "-issued_at", 200).catch(() => []),
+  ]);
+  const fromDocuFast = issued.filter((t) => t.file_path).map((t) => ({
+    id: `t-${t.id}`, title: `Translation · ${t.doc_type || "document"}`, file_path: t.file_path, file_name: `${t.code || "translation"}.pdf`,
+    mime: "application/pdf", size: null, source: "issued", application_id: t.application_id, created_at: t.issued_at || t.created_date,
+  }));
+  return [...mine, ...fromDocuFast].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+}
 
 /** Upload a file into My Documents. */
 export async function addMyDocument(file, title) {
@@ -24,20 +38,9 @@ export async function addMyDocument(file, title) {
   });
 }
 
-/** Remember the files sent with an application (best effort; never blocks the order). */
-export async function rememberApplicationDocs(appId, entries) {
-  for (const { title, path, file } of entries) {
-    try {
-      await backend.entities.UserDocument.create({
-        title: String(title).replace(/\s*\(optional\)$/i, "").slice(0, 120), file_path: path, file_name: file?.name?.slice(0, 200) || null,
-        mime: file?.type || null, size: file?.size || null, source: "application", application_id: appId,
-      });
-    } catch { /* already saved, or offline: not critical */ }
-  }
-}
-
-/** Remove from My Documents. Files the customer added themselves are deleted; application files stay with the order. */
+/** Delete a document the customer saved (issued documents can't be removed here). */
 export async function removeMyDocument(doc) {
+  if (doc.source !== "upload") throw new Error("Documents issued by DocuFast stay in your account.");
   await backend.entities.UserDocument.delete(doc.id);
   if (doc.source === "upload" && /\/my-documents\//.test(doc.file_path)) {
     await Core().DeleteMyDocumentFile({ file_uri: doc.file_path }).catch(() => {});

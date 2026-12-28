@@ -61,11 +61,9 @@ export default function MyDocuments() {
   const [menuFor, setMenuFor] = useState(null);
   const view = (d) => setViewing(Math.max(0, shown.findIndex((x) => x.id === d.id)));
   const remove = async (d) => {
-    const fromOrder = d.source === "application";
-    if (!(await dfConfirm(fromOrder
-      ? `Remove "${d.title}" from My Documents?\nIt stays with your order ${refs[d.application_id] || ""} for the DocuFast team.`
-      : `Delete "${d.title}"?\nThis can't be undone.`, { ok: fromOrder ? "Remove" : "Delete", danger: true }))) return;
-    run(`d${d.id}`, async () => { await removeMyDocument(d); setDocs((all) => all.filter((x) => x.id !== d.id)); }, fromOrder ? "Removed" : "Deleted");
+    if (d.source !== "upload") return;
+    if (!(await dfConfirm(`Delete "${d.title}"?\nThis can't be undone.`, { ok: "Delete", danger: true }))) return;
+    run(`d${d.id}`, async () => { await removeMyDocument(d); setDocs((all) => all.filter((x) => x.id !== d.id)); }, "Deleted");
   };
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const endSelect = () => { setSelecting(false); setPicked([]); };
@@ -78,7 +76,7 @@ export default function MyDocuments() {
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10"><ShieldCheck className="h-6 w-6 text-gold" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold">Your papers, ready when you need them</p>
-            <p className="text-xs text-white/75">Private to you and the DocuFast team. View, save, share, print, or use them again in your next application.</p>
+            <p className="text-xs text-white/75">Save your Aadhaar, PAN, photos and more once; use them in any application. Documents DocuFast issues to you appear here too.</p>
           </div>
         </div>
 
@@ -105,7 +103,7 @@ export default function MyDocuments() {
             <div className="flex flex-col items-center rounded-2xl border border-dashed border-border bg-white px-6 py-10 text-center">
               <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-secondary text-navy"><FolderOpen className="h-7 w-7" /></span>
               <p className="text-sm font-bold text-navy">No documents yet</p>
-              <p className="mt-1 max-w-xs text-xs text-muted-foreground">Documents you send with an application are kept here automatically. You can also add your Aadhaar, PAN, photo and more now, so the next application is quicker.</p>
+              <p className="mt-1 max-w-xs text-xs text-muted-foreground">Add your Aadhaar, PAN, photo and more once. When you apply for a service, pick them from here instead of uploading again.</p>
             </div>
           ) : shown.length === 0 ? (
             <p className="rounded-2xl bg-white p-4 text-center text-sm text-muted-foreground">No documents match “{q}”.</p>
@@ -130,7 +128,7 @@ export default function MyDocuments() {
                     <span className="block truncate text-[11px] text-muted-foreground">
                       {[isImage(d) ? "Photo" : "PDF", fmtSize(d.size), fmtDate(d.created_at)].filter(Boolean).join(" · ")}
                     </span>
-                    {d.source === "application" && <span className="mt-0.5 inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Sent with {refs[d.application_id] || "an application"}</span>}
+                    {d.source === "issued" && <span className="mt-0.5 inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Issued by DocuFast</span>}
                   </span>
                   {!selecting && busy === `v${d.id}` && <DocSpinner className="h-4 w-4" />}
                 </button>
@@ -142,10 +140,10 @@ export default function MyDocuments() {
                     <Action icon={Printer} label="Print" busy={busy === `p${d.id}`} onClick={() => run(`p${d.id}`, () => printDocuments([d], navigate))} />
                   </div>
                 )}
-                {!selecting && (
+                {!selecting && d.source === "upload" && (
                   <div className="mt-1.5 flex justify-end gap-3">
                     <button type="button" onClick={() => setRenaming(d)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground"><Pencil className="h-3 w-3" /> Rename</button>
-                    <button type="button" onClick={() => remove(d)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-500"><Trash2 className="h-3 w-3" /> {d.source === "application" ? "Remove" : "Delete"}</button>
+                    {d.source === "upload" && <button type="button" onClick={() => remove(d)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-500"><Trash2 className="h-3 w-3" /> Delete</button>}
                   </div>
                 )}
               </article>
@@ -174,8 +172,9 @@ export default function MyDocuments() {
         <Sheet title={menuFor.title} onClose={() => setMenuFor(null)}>
           <div className="space-y-1">
             <button type="button" onClick={() => { const d = menuFor; setMenuFor(null); view(d); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-sm font-semibold text-navy hover:bg-secondary"><Eye className="h-5 w-5" /> Open</button>
-            <button type="button" onClick={() => { const d = menuFor; setMenuFor(null); setRenaming(d); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-sm font-semibold text-navy hover:bg-secondary"><Pencil className="h-5 w-5" /> Rename</button>
-            <button type="button" onClick={() => { const d = menuFor; setMenuFor(null); remove(d); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-sm font-semibold text-red-600 hover:bg-red-50"><Trash2 className="h-5 w-5" /> {menuFor.source === "application" ? "Remove from My Documents" : "Delete"}</button>
+            {menuFor.source === "upload" && <button type="button" onClick={() => { const d = menuFor; setMenuFor(null); setRenaming(d); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-sm font-semibold text-navy hover:bg-secondary"><Pencil className="h-5 w-5" /> Rename</button>}
+            {menuFor.source === "upload" ? <button type="button" onClick={() => { const d = menuFor; setMenuFor(null); remove(d); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-sm font-semibold text-red-600 hover:bg-red-50"><Trash2 className="h-5 w-5" /> Delete</button>
+              : <p className="px-2 py-2 text-xs text-muted-foreground">Issued by DocuFast. It stays in your account.</p>}
           </div>
         </Sheet>
       )}

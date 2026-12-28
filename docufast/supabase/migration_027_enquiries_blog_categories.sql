@@ -48,3 +48,7 @@ where name ilike '%PVC%'
 
 -- 029 (applied 28 Dec 2026): My Documents (user_documents, backfilled from applications) and admin push history (push_campaigns).
 -- See the Supabase migration "my_documents_and_push_campaigns" for the full statement.
+
+-- 030 (applied 28 Dec 2026): My Documents holds only documents the customer saves (source 'upload' in their
+-- my-documents folder); issued translations are listed from public.translations. Application files stay with applications.
+delete from public.user_documents where source = 'application';
