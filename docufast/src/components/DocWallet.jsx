@@ -38,6 +38,8 @@ const loadPdfjs = async () => {
   return (pdfjs = lib);
 };
 const thumbs = new Map();
+/** Forget document previews kept in memory (on sign-out). */
+export const clearDocThumbs = () => thumbs.clear();
 /** A small picture of the document (first page for a PDF), made once per session. */
 function useThumb(doc, on) {
   const [src, setSrc] = useState(thumbs.get(doc.id) || null);
@@ -48,7 +50,7 @@ function useThumb(doc, on) {
       try {
         let url;
         if (isImage(doc)) {
-          url = (await backend.integrations.Core.CreateFileSignedUrl({ file_uri: doc.file_path, expires_in: 3600 })).signed_url;
+          url = (await backend.integrations.Core.CreateFileSignedUrl({ file_uri: doc.file_path, expires_in: 300 })).signed_url;
         } else if (isPdf(doc)) {
           const blob = await backend.integrations.Core.DownloadPrivateFile({ file_uri: doc.file_path });
           const lib = await loadPdfjs();

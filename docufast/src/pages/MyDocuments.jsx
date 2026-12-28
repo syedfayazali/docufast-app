@@ -214,11 +214,13 @@ function AddSheet({ onClose, onSaved }) {
   const [title, setTitle] = useState("");
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
-  const pick = (f) => {
+  const pick = async (f) => {
     setErr("");
     if (!f) return;
     if (!/^(application\/pdf|image\/(jpeg|png))$/.test(f.type)) return setErr("Please choose a PDF, JPG or PNG.");
-    if (f.size > 10 * 1024 * 1024) return setErr("This file is over 10 MB. Please choose a smaller one.");
+    // Big phone photos are shrunk on the phone before upload (the limit is 5 MB per file).
+    if (f.type !== "application/pdf" && f.size > 1.5 * 1024 * 1024) f = await shrinkPhoto(f).catch(() => f);
+    if (f.size > 5 * 1024 * 1024) return setErr(f.type === "application/pdf" ? "This PDF is over 5 MB. Please choose a smaller one." : "This photo is too large. Please take it again.");
     setFile(f);
   };
   const save = async () => {
@@ -269,4 +271,22 @@ function RenameSheet({ doc, onClose, onSaved }) {
       <button type="button" onClick={save} disabled={saving} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-navy text-sm font-bold text-white disabled:opacity-60">{saving ? <DocSpinner className="h-4 w-4" /> : <Check className="h-4 w-4" />} Save</button>
     </Sheet>
   );
+}
+
+/** Shrink a large photo to at most 2000 px on its long side, as a JPEG. */
+function shrinkPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 2000 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob((b) => (b ? resolve(new File([b], file.name.replace(/\.(png|jpe?g)$/i, "") + ".jpg", { type: "image/jpeg" })) : reject(new Error("shrink"))), "image/jpeg", 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("image")); };
+    img.src = url;
+  });
 }

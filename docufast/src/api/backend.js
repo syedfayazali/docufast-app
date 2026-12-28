@@ -241,6 +241,8 @@ const auth = {
 
   async logout(redirectUrl) {
     await supabase.auth.signOut();
+    // Nothing of the customer's stays on a shared phone: files waiting to print are removed.
+    try { if ('caches' in window) await caches.delete('docufast-shared'); } catch { /* ignore */ }
     if (redirectUrl) window.location.href = redirectUrl;
   },
 

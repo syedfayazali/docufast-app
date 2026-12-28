@@ -52,3 +52,7 @@ where name ilike '%PVC%'
 -- 030 (applied 28 Dec 2026): My Documents holds only documents the customer saves (source 'upload' in their
 -- my-documents folder); issued translations are listed from public.translations. Application files stay with applications.
 delete from public.user_documents where source = 'application';
+
+-- 031 (applied 28 Dec 2026, "harden_my_documents_privacy"): staff can read a customer's my-documents file only
+-- when it is attached to one of that customer's applications; staff can't delete my-documents files; the My
+-- Documents list is owner-only; max 100 saved documents per account; trigger-only function not callable via API.
