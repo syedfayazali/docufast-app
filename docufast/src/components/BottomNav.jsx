@@ -13,27 +13,34 @@ const items = [
   { to: "/documents", label: "Documents", icon: FolderOpen },
 ];
 
+// Floating navy pill: the open tab stretches into a gold pill with its name; the others show icons.
 export default function BottomNav() {
+  const path = typeof window !== "undefined" ? window.location.pathname : "";
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-white pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto flex max-w-5xl items-stretch justify-between">
+    <nav aria-label="Main" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] print:hidden">
+      <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-1 rounded-full bg-navy p-1.5 shadow-[0_10px_30px_rgba(10,46,110,0.35)]">
         {items.map(({ to, label, icon: Icon, also }) => (
           <NavLink
             key={to}
             to={to}
-            className={({ isActive }) =>
-              cn(
-                "flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[10px] font-medium transition-colors",
-                isActive || (also || []).some((x) => window.location.pathname.startsWith(x)) ? "text-gold" : "text-muted-foreground"
-              )
-            }
+            aria-label={t(label)}
+            className={({ isActive }) => {
+              const on = isActive || (also || []).some((x) => path.startsWith(x));
+              return cn(
+                "flex h-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-all duration-300 ease-out",
+                on ? "flex-[1.9] bg-gold px-3 text-navy" : "flex-1 text-white/70 hover:text-white"
+              );
+            }}
           >
-            {({ isActive: navActive }) => { const isActive = navActive || (also || []).some((x) => window.location.pathname.startsWith(x)); return (
-              <>
-                <Icon className={cn("h-5 w-5", isActive && "stroke-[2.4]")} />
-                <span>{t(label)}</span>
-              </>
-            ); }}
+            {({ isActive }) => {
+              const on = isActive || (also || []).some((x) => path.startsWith(x));
+              return (
+                <>
+                  <Icon className={cn("h-5 w-5 shrink-0", on && "stroke-[2.4]")} aria-hidden="true" />
+                  {on && <span className="truncate">{t(label)}</span>}
+                </>
+              );
+            }}
           </NavLink>
         ))}
       </div>

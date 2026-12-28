@@ -149,7 +149,7 @@ export default function MyDocuments() {
       </main>
 
       {selecting && (
-        <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 border-t border-border bg-white px-4 py-3 shadow-[0_-8px_24px_rgba(10,46,110,0.08)]">
+        <div className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 rounded-2xl border border-border bg-white px-4 py-3 shadow-[0_-8px_24px_rgba(10,46,110,0.08)]">
           <div className="mx-auto flex max-w-3xl items-center gap-2">
             <span className="flex-1 text-sm font-semibold text-navy">{picked.length ? `${picked.length} selected` : "Tap documents to select"}</span>
             <button type="button" disabled={!picked.length || !!busy} onClick={() => run("hs", () => shareDocuments(chosen))} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold text-navy disabled:opacity-50"><Share2 className="h-4 w-4" /> Share</button>
