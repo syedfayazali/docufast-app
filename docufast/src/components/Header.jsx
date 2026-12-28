@@ -6,26 +6,37 @@ import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useAuth } from "@/lib/AuthContext";
 import useNotifDot from "@/lib/useNotifDot";
+import SearchHintTicker, { usePrefersReducedMotion } from "@/components/SearchHintTicker";
 
 // Two looks, both from the B1 design:
 //  • no title  → the Home bar: logo, theme, bell, profile (+ optional intro and search)
 //  • with title → inner page: round back button, big title, small subtitle (+ optional search)
-export default function Header({ title, subtitle, back, right, showSearch = false, onSearch, searchValue, intro, belowSearch, searchPlaceholder }) {
+export default function Header({ title, subtitle, back, right, showSearch = false, onSearch, searchValue, intro, belowSearch, searchPlaceholder, searchHints }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const dot = useNotifDot(user);
   const [photoFailed, setPhotoFailed] = useState(false);
+  // Moving hint (Home): only while the box is empty and not being typed in.
+  const [focused, setFocused] = useState(false);
+  const reduceMotion = usePrefersReducedMotion();
+  const showTicker = !!searchHints?.length && !focused && !searchValue && !reduceMotion;
   const searchBox = showSearch && (
     <div className="mx-auto max-w-5xl px-4 pb-4">
       <div className="flex items-center gap-2 rounded-[14px] bg-white px-3.5 py-3 shadow-card">
         <SearchIcon className="h-5 w-5 text-muted-foreground" />
-        <input
-          {...(searchValue !== undefined ? { value: searchValue } : {})}
-          onChange={(e) => onSearch?.(e.target.value)}
-          placeholder={searchPlaceholder || t("What service do you need?")}
-          enterKeyHint="search"
-          className="w-full bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
-        />
+        <span className="relative min-w-0 flex-1">
+          <input
+            {...(searchValue !== undefined ? { value: searchValue } : {})}
+            onChange={(e) => onSearch?.(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            placeholder={showTicker ? "" : searchPlaceholder || t("What service do you need?")}
+            aria-label={searchPlaceholder || t("What service do you need?")}
+            enterKeyHint="search"
+            className="w-full bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
+          />
+          {showTicker && <SearchHintTicker hints={searchHints} />}
+        </span>
         {searchValue && (
           <button onClick={() => onSearch?.("")} aria-label={t("Clear search")} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
             <X className="h-4 w-4" />

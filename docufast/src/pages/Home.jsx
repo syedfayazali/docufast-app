@@ -55,6 +55,11 @@ export default function Home() {
       })
     : categories.map((c) => (services || []).find((s) => s.category === c.name)).filter(Boolean); // one popular service per category
   const suggestions = ["Passport", "PAN", "Certificate", "GST", "Property"];
+  // Moving hint in the search box: each category, then its first service, one after another.
+  const searchHints = categories.flatMap((c) => {
+    const first = (services || []).find((s) => s.category === c.name);
+    return [catLabel(c.name), ...(first ? [tf(first, "name")] : [])];
+  });
 
   const { user } = useAuth();
   const first = (user?.full_name || "").trim().split(/\s+/)[0];
@@ -89,6 +94,7 @@ export default function Home() {
         onSearch={setQuery}
         searchValue={query}
         searchPlaceholder={t("Search: passport, PAN, income certificate…")}
+        searchHints={searchHints}
         intro={!query.trim() && (
           <>
             <h1 className="font-heading text-2xl font-extrabold leading-tight">{first && returning ? t("Hi {name}, welcome back", { name: first }) : first ? t("Hi {name}, what do you need today?", { name: first }) : t("What do you need today?")}</h1>
