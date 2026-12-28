@@ -16,6 +16,7 @@ export default function PrintFrame({ mode }) {
   const { user } = useAuth();
   const [params] = useSearchParams();
   const sharing = mode === "order" && params.get("share") === "1";
+  const scan = mode === "order" ? (/^S[A-Z0-9]{5}$/.exec(String(params.get("scan") || "").toUpperCase()) || [])[0] || null : null;
   const frameRef = useRef(null);
   const [src, setSrc] = useState(null);
   const [loaded, setLoaded] = useState(false);
@@ -23,8 +24,8 @@ export default function PrintFrame({ mode }) {
   const [tries, setTries] = useState(0);
 
   const shop = slug ? cachedShop(slug) : null;
-  const title = mode === "track" ? `Order ${code}` : shop ? `Print at ${shop.name}` : "Print";
-  const outside = mode === "track" ? statusUrl(code) + hash : printUrl(slug);
+  const title = mode === "track" ? `Order ${code}` : scan ? `Scan ${scan}` : shop ? `Print at ${shop.name}` : "Print";
+  const outside = mode === "track" ? statusUrl(code) + hash : printUrl(slug, null, { scan });
 
   // Build the frame address once we know the customer's private print reference (so the order
   // shows under My Orders). Signed out: start straight away.
@@ -32,12 +33,13 @@ export default function PrintFrame({ mode }) {
     let live = true;
     const build = (ref) => {
       if (!live) return;
-      setSrc(mode === "track" ? statusUrl(code, { embed: true }) + hash : printUrl(slug, ref, { embed: true }));
+      setSrc(mode === "track" ? statusUrl(code, { embed: true }) + hash : printUrl(slug, ref, { embed: true, scan }));
     };
-    if (mode === "order" && user) Promise.race([getPrintRef(), new Promise((r) => setTimeout(() => r(null), 2500))]).then(build);
+    // A scan opened from My prints needs the reference (it is what opens the scan), so wait longer for it.
+    if (mode === "order" && user) Promise.race([getPrintRef(), new Promise((r) => setTimeout(() => r(null), scan ? 8000 : 2500))]).then(build);
     else build(null);
     return () => { live = false; };
-  }, [mode, slug, code, user, hash]);
+  }, [mode, slug, code, user, hash, scan]);
 
   // If the page hasn't appeared after a while, offer a retry and a way to open it outside.
   useEffect(() => {

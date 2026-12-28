@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Printer, Bike, PackageCheck, Store, CheckCircle2, ChevronUp, ChevronDown, Phone, MapPin, KeyRound, Wallet, Check } from "lucide-react";
+import { Printer, Bike, PackageCheck, Store, CheckCircle2, ChevronUp, ChevronDown, Phone, MapPin, KeyRound, Wallet, Check, ScanLine } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
-import { getPrintRef, listLivePrints, PRINT_BASE } from "@/lib/printShops";
+import { getPrintRef, listLivePrints, PRINT_BASE, scanPath } from "@/lib/printShops";
 import { playTone } from "@/lib/sounds";
 
 // Small live card above the bottom bar while a print order is on its way.
@@ -15,7 +15,13 @@ const STAGES = {
   rider_to_shop:  { icon: Bike,         tone: "bg-indigo-600",  title: "Rider going to the shop", step: 1 },
   on_the_way:     { icon: Bike,         tone: "bg-violet-600",  title: "Out for delivery",        step: 2 },
   delivered:      { icon: CheckCircle2, tone: "bg-emerald-600", title: "Delivered",               step: 3 },
+  // Scan at the shop
+  scan_waiting:   { icon: ScanLine,     tone: "bg-sky-600",     title: "Show your scan code",     step: 0 },
+  scan_scanning:  { icon: ScanLine,     tone: "bg-violet-600",  title: "Scanning your papers",    step: 1 },
+  scan_choose:    { icon: ScanLine,     tone: "bg-amber-500",   title: "Scan ready: choose & pay", step: 2 },
+  scan_counter:   { icon: Wallet,       tone: "bg-amber-500",   title: "Pay for your scan",       step: 2 },
 };
+const SCAN_STEPS = ["Waiting", "Scanning", "Choose & pay", "Sent"];
 const DELIVERY_STEPS = ["Printed", "Picked up", "On the way", "Delivered"];
 const PICKUP_STEPS = ["Printing", "Ready", "Collected"];
 
@@ -39,7 +45,7 @@ export default function LiveOrderCard() {
         if (stop) return;
         if (stages.current) {
           const moved = (st) => list.some((x) => x.stage === st && stages.current[x.code] && stages.current[x.code] !== st);
-          if (moved("delivered")) playTone("delivered"); else if (moved("ready")) playTone("printed");
+          if (moved("delivered")) playTone("delivered"); else if (moved("ready") || moved("scan_choose")) playTone("printed");
         }
         stages.current = Object.fromEntries(list.map((x) => [x.code, x.stage]));
         setOrders(list);
@@ -59,9 +65,11 @@ export default function LiveOrderCard() {
   const Icon = s.icon;
   const d = o.delivery;
   const eta = d && o.stage === "on_the_way" && d.etaMin != null ? `${d.etaMin} min` : null;
-  const sub = [eta ? `Arriving in ${eta}` : null, o.shop].filter(Boolean).join(" · ");
-  const steps = d ? DELIVERY_STEPS : PICKUP_STEPS;
-  const step = d ? s.step : (o.stage === "ready" ? 1 : 0);
+  const isScan = o.kind === "scan";
+  const sub = isScan ? [o.code, o.pages ? `${o.pages} page${o.pages === 1 ? "" : "s"}` : null, o.shop].filter(Boolean).join(" · ")
+    : [eta ? `Arriving in ${eta}` : null, o.shop].filter(Boolean).join(" · ");
+  const steps = isScan ? SCAN_STEPS : d ? DELIVERY_STEPS : PICKUP_STEPS;
+  const step = isScan ? s.step : d ? s.step : (o.stage === "ready" ? 1 : 0);
 
   return (
     <div className="fixed inset-x-0 z-40 px-3 pointer-events-none" style={{ bottom: "calc(72px + env(safe-area-inset-bottom, 0px))" }}>
@@ -122,10 +130,14 @@ export default function LiveOrderCard() {
 
             {o.stage === "ready" && <p className="text-sm text-slate-600 flex items-center gap-2"><PackageCheck className="w-4 h-4 text-emerald-600" />Show code <b>{o.code}</b> at {o.shop}.</p>}
             {o.stage === "pay_at_counter" && <p className="text-sm text-slate-600">Pay at {o.shop} and show code <b>{o.code}</b>. Printing starts after you pay.</p>}
+            {o.stage === "scan_waiting" && <p className="text-sm text-slate-600">Show code <b>{o.code}</b> at the counter of {o.shop}. Your pages come here as the shop scans them.</p>}
+            {o.stage === "scan_scanning" && <p className="text-sm text-slate-600">{o.busy ? "The shop is scanning a page now." : "The shop is scanning your papers."} Delete any page that isn't clear.</p>}
+            {o.stage === "scan_choose" && <p className="text-sm text-slate-600">The shop finished. Pick PDF or photos and pay to get the file.</p>}
+            {o.stage === "scan_counter" && <p className="text-sm text-slate-600">Pay at {o.shop} and show code <b>{o.code}</b>. The file comes to you once the shop confirms.</p>}
 
             <div className="flex gap-2">
-              <button onClick={() => navigate(`/print/track/${encodeURIComponent(o.code)}`)} className="flex-1 h-11 rounded-xl bg-blue-600 text-white text-sm font-semibold flex items-center justify-center gap-2">
-                <MapPin className="w-4 h-4" />{d ? "Track on map" : "Order details"}
+              <button onClick={() => navigate(isScan ? scanPath(o) : `/print/track/${encodeURIComponent(o.code)}`)} className="flex-1 h-11 rounded-xl bg-blue-600 text-white text-sm font-semibold flex items-center justify-center gap-2">
+                {isScan ? <ScanLine className="w-4 h-4" /> : <MapPin className="w-4 h-4" />}{isScan ? (o.stage === "scan_choose" ? "Choose & pay" : "See pages live") : d ? "Track on map" : "Order details"}
               </button>
               {orders.length > 1 && (
                 <button onClick={() => setIdx((idx + 1) % orders.length)} className="h-11 px-3 rounded-xl bg-slate-100 text-slate-700 text-sm font-medium">

@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { MapPin, Printer, Truck } from "lucide-react";
+import { MapPin, Printer, Truck, ScanLine } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import EmptyState from "@/components/EmptyState";
 import { ErrorState, SkeletonList, ListRowSkeleton } from "@/components/loaders";
-import { getPrintRef, listMyPrints } from "@/lib/printShops";
+import { getPrintRef, listMyPrints, scanPath } from "@/lib/printShops";
 
 const STATUS = {
   unpaid: ["Not paid", "bg-slate-100 text-slate-600"],
@@ -22,11 +22,45 @@ const DELIVERY = {
   picked_up: "Out for delivery",
   delivered: "Delivered home",
 };
+// Scans at the shop (Scan tile on the print page, or the WhatsApp bot).
+const SCAN = {
+  scan_waiting: ["Show code at counter", "bg-sky-50 text-sky-800", "Show code {code} at the counter. The shop starts scanning from there."],
+  scan_scanning: ["Scanning", "bg-amber-50 text-amber-800", "Your pages are arriving now. Open to see them live."],
+  scan_choose: ["Choose & pay", "bg-orange-50 text-orange-800", "The shop finished. Pick PDF or photos and pay to get the file."],
+  scan_counter: ["Pay at counter", "bg-orange-50 text-orange-800", "Show code {code} and pay {amount} at the counter. The file comes here."],
+  scan_sent: ["Sent", "bg-emerald-50 text-emerald-700", null],
+};
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+export function ScanCard({ o, compact = false }) {
+  const [label, cls, hint] = SCAN[o.status] || SCAN.scan_sent;
+  const gone = o.status === "scan_sent" && (!o.filesUntil || new Date(o.filesUntil) < new Date());
+  const note = o.status === "scan_sent"
+    ? (gone ? `${o.fileName || "Your scan"} · our copy was deleted after 24 hours. The one in My Documents or your downloads stays.` : `${o.fileName || "Your scan"} · download until ${when(o.filesUntil)}`)
+    : hint.replace("{code}", o.code).replace("{amount}", inr(o.amount || 0));
+  const body = (
+    <>
+      <span className="flex items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><ScanLine className="h-5 w-5" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-heading text-[14.5px] font-extrabold text-navy">Scan · {o.pages ? plural(o.pages, "page") : "no pages yet"}</span>
+          <span className="block truncate text-[11.5px] text-muted-foreground">{o.code} · {compact ? when(o.createdAt) : o.shop} · {inr(o.amount || 0)}{["scan_waiting", "scan_scanning"].includes(o.status) ? " so far" : ""}</span>
+        </span>
+        <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${cls}`}>{label}</span>
+      </span>
+      <span className={`mt-2 block rounded-lg px-3 py-1.5 text-[11.5px] ${o.status === "scan_sent" ? "text-muted-foreground" : "bg-amber-50 text-amber-900"}`}>{note}</span>
+    </>
+  );
+  const box = "block rounded-2xl border border-border bg-white px-3.5 py-3 shadow-card";
+  return gone || !o.shopSlug ? <div className={box}>{body}</div> : <Link to={scanPath(o)} className={box}>{body}</Link>;
+}
+
 const inr = (p) => `₹${(p / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const when = (d) => new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export function PrintCard({ o, badge = null, compact = false }) {
   const navigate = useNavigate();
+  if (o.kind === "scan") return <ScanCard o={o} compact={compact} />;
             const [label, cls] = o.delivery && DELIVERY[o.delivery] ? [DELIVERY[o.delivery], o.delivery === "delivered" ? "bg-emerald-50 text-emerald-700" : "bg-sky-50 text-sky-800"] : STATUS[o.status] || STATUS.printing;
   if (compact) {
     // One line in My orders (B1 design); the full card is on the tracking page.

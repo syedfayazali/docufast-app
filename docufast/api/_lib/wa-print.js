@@ -92,14 +92,18 @@ export async function printRefFor(admin, phone) {
   return ref;
 }
 
-/** One WhatsApp number's print orders (newest first), for the bot's "My orders". */
+/** One WhatsApp number's print orders (newest first), for the bot's "My orders".
+ *  The array also carries .scans: their "Scan at the shop" scans (code, status scan_*, pages, shop). */
 export async function listPrintsForPhone(admin, phone, fetchImpl) {
   const { data: refs, error } = await admin.from('wa_print_refs').select('ref').eq('phone', String(phone));
   if (error) throw error;
-  if (!refs?.length) return [];
-  const { orders } = await call({ action: 'list', refs: refs.map((r) => r.ref) }, fetchImpl);
-  return orders || [];
+  if (!refs?.length) return Object.assign([], { scans: [] });
+  const { orders, scans } = await call({ action: 'list', refs: refs.map((r) => r.ref) }, fetchImpl);
+  return Object.assign(orders || [], { scans: scans || [] });
 }
+
+/** "Scan at the shop" from the chat: a scan at that shop for this customer -> { code, price, shop, watchUrl }. */
+export const startScanAt = (shopSlug, appRef, fetchImpl) => call({ action: 'scan', shopSlug, appRef }, fetchImpl);
 
 /** Price per page for the shop list (paise -> "₹2"). */
 export const perPage = (paise) => `₹${(Number(paise || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;

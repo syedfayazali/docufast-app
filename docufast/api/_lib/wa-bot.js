@@ -10,7 +10,7 @@ import { sendMessage, text, buttons, listMenu, linkButton, downloadMedia, upload
 import { razorpay, makeReceipt, rateLimit } from './core.js';
 import { pushToAdmins } from './push.js';
 import { sendBrevo, layout, inr, siteBase } from './mail.js';
-import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, shopCities, uploadPrintFile, createPrintOrder, ratePrintOrder, printRefFor, perPage, listPrintsForPhone, deliveryQuote, sendFeedback } from './wa-print.js';
+import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, shopCities, uploadPrintFile, createPrintOrder, ratePrintOrder, printRefFor, perPage, listPrintsForPhone, deliveryQuote, sendFeedback, startScanAt } from './wa-print.js';
 import { jpegInfo, passportSheet, copySheet, collageSheets, collagePer } from './wa-sheet.js';
 import { printFormId, formMessage, formAnswer, markFormBroken, opt, optD, FORM_KEY, FORM_KEY_V2 } from './wa-flow.js';
 import { KINDS, loadSettings, openDays, book, upcomingFor, fmtFull, slotInstant } from './wa-appt.js';
@@ -430,10 +430,13 @@ const printState = (o) => (o.collectedAt ? 'collected'
 const rows = (q) => q.then(({ data, error }) => { if (error) throw error; return data || []; });
 
 const failed = (what) => (e) => { console.error(`[wa-orders] ${what}`, e?.status || '', e?.message || e); return null; };
+const SCAN_STATUS = { scan_waiting: 'Show the code at the counter', scan_scanning: 'Scanning', scan_choose: 'Choose and pay', scan_counter: 'Pay at counter', scan_sent: 'Sent' };
 const orderLines = (L, apps, prints, ships) => [
   ...(apps || []).map((a) => ({ key: a.reference, at: a.created_date, line: `• ${a.reference} – ${a.service_name}: *${L.status[a.status] || a.status}*` })),
   ...(prints || []).filter((o) => !o.isTest).map((o) => ({ key: `print:${o.code}`, at: o.createdAt,
     line: `• 🖨️ ${L.print} ${o.code}${o.pages ? ` (${L.pages(o.pages)})` : ''}: *${L.printStatus[printState(o)]}*` })),
+  ...((prints && prints.scans) || []).map((x) => ({ key: `scan:${x.code}`, at: x.createdAt,
+    line: `• 📄 Scan ${x.code}${x.pages ? ` (${L.pages(x.pages)})` : ''}: *${SCAN_STATUS[x.status] || 'Scan'}*` })),
   ...(ships || []).map((p) => ({ key: `ship:${p.reference}`, at: p.created_date,
     line: `• 📦 ${L.parcel} ${p.reference}${p.receiver_pin ? ` ${L.to} ${p.receiver_pin}` : ''}: *${L.parcelStatus[p.status] || p.status}*` })),
 ];
@@ -731,6 +734,7 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
 
   // ---------- printing ----------
   if (reply === 'print_help') return send(printOptions(ig));
+  if (!ig && (reply === 'scan' || reply?.startsWith('scity:') || reply?.startsWith('sshop:') || reply?.startsWith('sgo:'))) return send(await scanAtShop(admin, s, reply));
   if (await handleTool(admin, s, { reply, body, media, more: !!io.more, wait: io.albumWaitMs }, send, download)) return;
   if (await handlePrint(admin, s, { reply, body, media, loc, form, more: !!io.more, wait: io.albumWaitMs }, send, download)) return;
 
@@ -1459,6 +1463,52 @@ const T = {
 const sheetBtns = [{ id: 'pc:1', title: '1 copy' }, { id: 'pc:2', title: '2 copies' }, { id: 'pc:more', title: 'More copies' }];
 
 /** The list a customer sees for "Print a document". */
+// ---------- "Scan at the shop" (same as the Scan tile on the print page) ----------
+// City -> a shop that scans -> the privacy note -> a code to show at the counter and a link to watch the
+// pages arrive. The print system then messages here as it goes (started, pages ready to pay, the file).
+const SC = {
+  where: 'Which city are you in? We show the shops there that scan.',
+  pick: (city) => `Shops in ${city} that scan your papers. Pick the one you will go to.`,
+  none: 'No shop near you scans papers yet. You can still print from your phone.',
+  note: (shop, price) => `*Scan at ${shop}* (${price} per page)\n\nThe shop scans your papers and each page comes to you. Only you and the shop see the pages, and they are deleted within 24 hours. You pay only for the pages you keep.`,
+  started: (o) => `🖨️ Show code *${o.code}* at the counter of ${o.shop}. ${perPage(o.price)} per page.\n\nWatch your pages arrive, delete any that are not clear, then pick PDF or photos and pay:\n${o.watchUrl}\n\nWe will message you here as the shop scans.`,
+  fail: 'Could not start the scan right now. Please try again in a minute.',
+};
+async function scanAtShop(admin, s, reply) {
+  const menuBtn = { id: 'menu', title: S.en.menuBtn };
+  if (reply === 'scan' || reply.startsWith('scity:')) {
+    let city = reply.startsWith('scity:') ? reply.slice(6).slice(0, 40) : null;
+    if (!city) {
+      const cities = (await shopCities()).slice(0, 2);
+      return buttons(SC.where, [...cities.map((c) => ({ id: `scity:${c.id}`, title: c.name.slice(0, 20) })), menuBtn]);
+    }
+    let shops = [];
+    try { shops = (await printableShops({ city })).filter((sh) => Number(sh.prices?.scan) > 0); } catch (e) { console.error('[wa-scan] shops', e?.message); }
+    if (!shops.length) return buttons(SC.none, [{ id: 'print_help', title: 'Print a document' }, menuBtn]);
+    const name = city.replace(/^./, (c) => c.toUpperCase());
+    return listMenu(SC.pick(name), 'Pick a shop', shops.slice(0, 9).map((sh) => ({
+      id: `sshop:${sh.slug}`.slice(0, 200), title: sh.name.slice(0, 24),
+      description: [`Scan ${perPage(sh.prices.scan)}/page`, sh.area || sh.city || ''].filter(Boolean).join(' · ').slice(0, 72),
+    })), 'Shops');
+  }
+  if (reply.startsWith('sshop:')) {
+    const slug = reply.slice(6).slice(0, 80);
+    let sh = null;
+    try { sh = (await printableShops(null)).find((x) => x.slug === slug && Number(x.prices?.scan) > 0); } catch { /* below */ }
+    if (!sh) return buttons(SC.none, [menuBtn]);
+    return buttons(SC.note(sh.name, perPage(sh.prices.scan)), [{ id: `sgo:${slug}`.slice(0, 256), title: 'Agree & start' }, menuBtn]);
+  }
+  // sgo: the customer agreed to the privacy note above.
+  try {
+    const ref = await printRefFor(admin, s.phone);
+    const o = await startScanAt(reply.slice(4).slice(0, 80), ref);
+    return buttons(SC.started(o), [{ id: 'orders', title: S.en.myOrders }, menuBtn]);
+  } catch (e) {
+    console.error('[wa-scan] start', e?.status || '', e?.message);
+    return buttons(e?.userFacing ? e.message : SC.fail, [menuBtn]);
+  }
+}
+
 function printOptions(ig) {
   const rows = [
     { id: 'pt:files', title: ig ? 'Print photos' : 'Print files or photos', description: ig ? 'Photos printed as they are' : 'PDF, Word file or photos, printed as they are' },
@@ -1467,6 +1517,7 @@ function printOptions(ig) {
     { id: 'pt:ppcopy', title: 'Passport copy', description: 'Photo page and address page, real size' },
     { id: 'pt:collage', title: 'Photo collage', description: '2 to 18 photos, up to 9 on a sheet' },
     ...(ig ? [] : [{ id: 'pt:locked', title: 'Locked PDF (password)', description: 'e-Aadhaar and other PDFs with a password' }]),
+    ...(ig ? [] : [{ id: 'scan', title: 'Scan at the shop', description: 'The shop scans your papers, you get a PDF' }]),
     { id: 'menu', title: S.en.menuBtn },
   ];
   return listMenu(T.menu, 'Print options', rows, 'Print options');
@@ -1832,8 +1883,19 @@ function printUpdateMsg({ title, body, rate, help }) {
   ]);
 }
 
-export async function printUpdateOnWhatsApp(phone, msg, send = sendMessage, upload = uploadMedia) {
+export async function printUpdateOnWhatsApp(phone, msg, send = sendMessage, upload = uploadMedia, fetchImpl = fetch) {
   const { title, body } = msg;
+  if (msg.scanFile) {
+    // A scan was paid: the file itself, with the message as its caption. If it can't go, the text below does.
+    try {
+      const doc = await scanFile(msg.scanFile.code, msg.scanFile.key, fetchImpl);
+      if (doc.type === 'document') {
+        doc.document.caption = `*${title}*\n${body}`.slice(0, 1024);
+        await send(phone, doc);
+        return { sent: 1, document: true };
+      }
+    } catch (e) { console.warn('[wa-scan] file not sent, sending text', e?.message); }
+  }
   if (msg.image) {
     // The receipt picture with a short caption and the usual buttons, as one message. If WhatsApp won't take
     // the picture, the text receipt below goes instead (never both).

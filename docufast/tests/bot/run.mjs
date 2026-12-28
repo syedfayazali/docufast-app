@@ -9,7 +9,7 @@ const nearbySeen = []; const nearbyUrls = () => nearbySeen.slice();
 let links = {};
 const shops = [
   { name: 'Far Shop', slug: 'far', canPrint: true, prices: { bw: 200, color: 1000 }, can: { color: true, duplex: true }, lat: 16.8, lng: 78.0, counter: { max: 20000 }, area: 'New Town' },
-  { name: 'Near Shop', slug: 'near', canPrint: true, prices: { bw: 300, color: 1000 }, can: { color: true, duplex: true }, lat: 16.74, lng: 77.99, counter: null },
+  { name: 'Near Shop', slug: 'near', canPrint: true, prices: { bw: 300, color: 1000, scan: 300 }, can: { color: true, duplex: true }, lat: 16.74, lng: 77.99, counter: null },
 ];
 globalThis.fetch = async (url, init = {}) => {
   url = String(url); const body = init.body ? JSON.parse(init.body) : null; calls.push([url, body]);
@@ -31,7 +31,9 @@ globalThis.fetch = async (url, init = {}) => {
       return ok(o);
     }
     if (body.action === 'rate') return body.code === 'DONE22' ? ok({ error: 'You have already rated this order.' }, 400) : ok({ ok: true });
-    if (body.action === 'list') return ok({ orders: [{ code: 'PRT777', ref: body.refs[0], status: 'pending_payment', pages: 2, amount: 400, createdAt: new Date().toISOString(), payUrl: 'https://print.test/pay777' }] });
+    if (body.action === 'list') return ok({ orders: [{ code: 'PRT777', ref: body.refs[0], status: 'pending_payment', pages: 2, amount: 400, createdAt: new Date().toISOString(), payUrl: 'https://print.test/pay777' }],
+      scans: [{ kind: 'scan', code: 'SQ7K2F', status: 'scan_choose', pages: 4, createdAt: new Date().toISOString() }] });
+    if (body.action === 'scan') return body.shopSlug === 'near' ? ok({ code: 'SQ7K2F', price: 300, shop: 'Near Shop', watchUrl: `https://print.test/?shop=near&scan=SQ7K2F#ref=${body.appRef}` }) : ok({ error: 'Shop not found.' }, 404);
   }
   if (url.includes('graph.facebook.com') && url.endsWith('/flows')) return ok({ id: 'FLOW1', success: true });
   if (url.includes('graph.facebook.com')) return ok({ url: 'https://media.test/x', mime_type: 'application/pdf' });
@@ -676,6 +678,31 @@ await tr.deliverTranslation(db, { source: 'instagram', form_data: { instagram: '
   r = await say0('919000000889', tapA('start:s1'));
   r = await say0('919000000889', tx('Ravi Kumar'));
   assert.match(bodyOf2(r.at(-1)), /photos or PDFs/); ok('PAN (nothing posted): no address question');
+}
+
+// ---- Scan at the shop from WhatsApp ----
+{
+  const SW = '918374900222';
+  let r = await say0(SW, pick('print_help'));
+  assert.ok(ids(r[0]).includes('scan')); ok('print options offer Scan at the shop');
+  r = await say0(SW, pick('scan'));
+  assert.match(bodyOf(r[0]), /Which city/); assert.ok(ids(r[0]).includes('scity:mahabubnagar')); ok('scan: asks the city first');
+  r = await say0(SW, tap('scity:mahabubnagar'));
+  assert.deepEqual(ids(r[0]), ['sshop:near']); ok('scan: only shops with a scan price');
+  r = await say0(SW, pick('sshop:near'));
+  assert.match(bodyOf(r[0]), /deleted within 24 hours/); assert.deepEqual(ids(r[0]), ['sgo:near', 'menu']); ok('scan: privacy note before starting');
+  r = await say0(SW, tap('sgo:near'));
+  const sc = calls.filter(([u, b]) => b?.action === 'scan').pop()[1];
+  assert.match(sc.appRef, /^[a-f0-9]{48}$/); assert.equal(sc.shopSlug, 'near');
+  assert.match(bodyOf(r[0]), /Show code \*SQ7K2F\*/); assert.match(bodyOf(r[0]), /scan=SQ7K2F#ref=/); ok('scan: code and live link, linked to the customer');
+  r = await say0(SW, tap('orders'));
+  assert.match(bodyOf(r[0]), /Scan SQ7K2F \(4 pages\): \*Choose and pay\*/); ok('My orders lists the scan');
+  const sent = [];
+  await bot.printUpdateOnWhatsApp(SW, { title: 'Scan sent: Land.pdf', body: '4 pages', scanFile: { code: 'SQ7K2F', key: 'GOODKEY234' } }, async (p, m) => { sent.push(m); });
+  assert.equal(sent[0].type, 'document'); assert.match(sent[0].document.link, /k=GOODKEY234/); assert.match(sent[0].document.caption, /Scan sent/); ok('paid scan: the file comes in the chat');
+  sent.length = 0;
+  await bot.printUpdateOnWhatsApp(SW, { title: 'Scan sent', body: '4 pages', scanFile: { code: 'SQ7K2F', key: 'BADKEY0000' } }, async (p, m) => { sent.push(m); });
+  assert.equal(sent.length, 1); assert.notEqual(sent[0].type, 'document'); assert.match(bodyOf(sent[0]), /Scan sent/); ok('file not available: the text update instead');
 }
 
 console.log(`\nall ${n} checks passed`);

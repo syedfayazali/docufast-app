@@ -42,7 +42,10 @@ export const getShop = (slug) => getJson("/api/nearby/" + encodeURIComponent(slu
 
 // The ref (from my_print_ref) goes in the #hash so it is never sent to a server in the URL.
 // embed: shown inside the app (the print page hides its own header and keeps links in the frame).
-export const printUrl = (slug, ref, { embed = false } = {}) => `${PRINT_BASE}/?shop=${encodeURIComponent(slug)}${embed ? "&embed=1" : ""}${ref ? `#ref=${ref}` : ""}`;
+// scan: open that scan at the shop again (the customer's ref proves it is theirs).
+export const printUrl = (slug, ref, { embed = false, scan = null } = {}) => `${PRINT_BASE}/?shop=${encodeURIComponent(slug)}${embed ? "&embed=1" : ""}${scan && /^S[A-Z0-9]{5}$/.test(scan) ? `&scan=${scan}` : ""}${ref ? `#ref=${ref}` : ""}`;
+/** Where a scan at the shop opens in the app (My prints, the live card, notifications). */
+export const scanPath = (o) => `/print/${encodeURIComponent(o.shopSlug || "")}/order?scan=${encodeURIComponent(o.code)}`;
 // w: 320 | 480 | 800 asks the print system for a smaller copy (cards don't need the full photo).
 export const photoUrl = (u, w) => (u && u.startsWith("/") ? PRINT_BASE + u + (w ? `?w=${w}` : "") : u);
 export const logoUrl = (u) => (u && u.startsWith("/") ? PRINT_BASE + u : u || null);

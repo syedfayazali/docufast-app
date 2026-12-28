@@ -83,6 +83,9 @@ export default handler(['POST', 'GET', 'PATCH', 'DELETE'], async (req, res) => {
     // The rider's selfie (JPEG, base64) with the "Rider assigned" message; the text alone if it can't go.
     const jpg = !msg.image && typeof b.photo === 'string' && b.photo.length < 700000 ? Buffer.from(b.photo, 'base64') : null;
     if (jpg && jpg.length > 200 && jpg[0] === 0xff && jpg[1] === 0xd8 && jpg[2] === 0xff) msg.photo = jpg;
+    // A paid scan: WhatsApp sends the file itself (its key lets WhatsApp fetch it from the print site).
+    const sf = b.scanFile || {};
+    if (/^S[A-Z0-9]{5}$/.test(String(sf.code || '')) && /^[A-Z0-9]{10}$/.test(String(sf.key || ''))) msg.scanFile = { code: String(sf.code), key: String(sf.key) };
     if (isIg(wa.phone)) return send(res, 200, await printUpdateOnInstagram(admin, wa.phone, msg));
     return send(res, 200, await printUpdateOnWhatsApp(wa.phone, msg));
   }
