@@ -86,6 +86,8 @@ const hh = (t) => {
   return m ? `${h12}:${String(m).padStart(2, "0")} ${ap}` : `${h12} ${ap}`;
 };
 export const hoursText = (s) => {
+  // The print system works out Open / Break / Busy / Closed / Holiday (shop timing); use its words.
+  if (s.status?.label) return s.status.label;
   if (!s.hours) return "";
   if (s.openNow === false) return `Closed · opens ${hh(s.hours.open)}`;
   return `Open until ${hh(s.hours.close)}`;
@@ -116,4 +118,23 @@ export async function listLivePrints(ref) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || "Could not load live orders");
   return j.live || [];
+}
+
+// One status for a shop tile: can it print now, take an order that prints later, or neither.
+// tone: ok (green) | warn (amber) | off (grey). canOrder: show the Print button.
+export function shopState(s) {
+  const st = s.status || {};
+  if (s.canPrint) return { tone: "ok", text: "Online", canOrder: true, later: null };
+  const name = { busy: "Busy", break: "On a break", closed: "Closed", holiday: "Holiday", last: "Closing" }[st.state];
+  if (s.takesOrders) return { tone: "warn", text: name || "Prints later", canOrder: true, later: st.holdUntil || st.opensAt || null };
+  return { tone: "off", text: name || (s.openNow === false ? "Closed" : "Printer offline"), canOrder: false, later: null };
+}
+// "9:00 AM", "9:00 AM tomorrow"
+export function whenText(iso) {
+  if (!iso) return "";
+  const d = new Date(new Date(iso).getTime() + 30000);
+  const day = (ms) => Math.floor((ms + 19800000) / 86400000);
+  const diff = day(d.getTime()) - day(Date.now());
+  const t = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).toUpperCase();
+  return diff <= 0 ? t : diff === 1 ? `${t} tomorrow` : `${t} ${d.toLocaleDateString("en-IN", { weekday: "long", timeZone: "Asia/Kolkata" })}`;
 }

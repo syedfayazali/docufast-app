@@ -42,7 +42,8 @@ export async function printableShops(from, fetchImpl = fetch) {
   const r = await fetchImpl(`${PRINT_BASE}/api/nearby${nearbyQuery(from)}`);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Could not load shops');
-  const list = (j.shops || []).filter((s) => s.canPrint);
+  // Shops that print now, then shops that are closed or busy but take the order and print it when they open.
+  const list = (j.shops || []).filter((s) => s.canPrint || s.takesOrders);
   list.area = j.area || null;
   return list;
 }

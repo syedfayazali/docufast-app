@@ -5,7 +5,7 @@ import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import EmptyState from "@/components/EmptyState";
 import { ErrorState, SkeletonList, ListRowSkeleton } from "@/components/loaders";
-import { listArea, cachedArea, myLocation, lastLocation, savedCity, saveCity, DEFAULT_CITIES, directionsUrl, perPage, km, hoursText, logoUrl } from "@/lib/printShops";
+import { listArea, cachedArea, myLocation, lastLocation, savedCity, saveCity, DEFAULT_CITIES, directionsUrl, perPage, km, hoursText, logoUrl, shopState, whenText } from "@/lib/printShops";
 import { useAuth } from "@/lib/AuthContext";
 
 const FILTERS = [
@@ -25,8 +25,9 @@ export function Stars({ size = "h-3.5 w-3.5" }) {
 export function ShopRow({ s }) {
   // B1 design: shop tile with the full name (wraps, never cut off) and its status, the prices and
   // hours as small tags, then Print and Directions as two equal buttons in their own row.
+  const st = shopState(s);
   return (
-    <div className={`rounded-2xl border bg-white p-4 shadow-card ${s.featured ? "border-amber-300" : "border-border"} ${s.canPrint ? "" : "opacity-80"}`}>
+    <div className={`rounded-2xl border bg-white p-4 shadow-card ${s.featured ? "border-amber-300" : "border-border"} ${st.canOrder ? "" : "opacity-80"}`}>
       <Link to={`/print/${s.slug}`} state={{ shop: s }} className="flex items-start gap-3">
         {s.logo
           ? <img src={logoUrl(s.logo)} alt="" width="46" height="46" loading="lazy" className="h-[46px] w-[46px] shrink-0 rounded-xl border border-border bg-white object-cover" />
@@ -35,8 +36,8 @@ export function ShopRow({ s }) {
           {s.featured && <span className="block text-[10px] font-bold uppercase tracking-wide text-amber-700" title="This shop paid to be shown here. The list below is in the normal order.">Featured · Ad</span>}
           <span className="block break-words font-heading text-[15px] font-extrabold leading-snug text-navy">{s.name}</span>
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-muted-foreground">
-            <span className={`inline-flex items-center gap-1 font-semibold ${s.canPrint ? "text-emerald-700" : "text-slate-500"}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${s.canPrint ? "bg-emerald-500" : "bg-slate-400"}`} />{s.canPrint ? "Online" : s.openNow === false ? "Closed" : "Printer offline"}
+            <span className={`inline-flex items-center gap-1 font-semibold ${{ ok: "text-emerald-700", warn: "text-amber-700", off: "text-slate-500" }[st.tone]}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${{ ok: "bg-emerald-500", warn: "bg-amber-500", off: "bg-slate-400" }[st.tone]}`} />{st.text}
             </span>
             {s.km != null && <span>{km(s.km)}</span>}
             {s.reviews > 0 && <span className="inline-flex items-center gap-0.5"><Stars size="h-3 w-3" />{s.rating}</span>}
@@ -48,11 +49,11 @@ export function ShopRow({ s }) {
         <span className="rounded-full bg-secondary px-2.5 py-1">B/W <b className="text-navy dark:text-white">{perPage(s.prices.bw)}</b> a page</span>
         {s.can?.color !== false && <span className="rounded-full bg-secondary px-2.5 py-1">Colour <b className="text-navy dark:text-white">{perPage(s.prices.color)}</b> a page</span>}
         {limitsOf(s).map((l) => <span key={l} className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-600">{l}</span>)}
-        {s.hours && <span className="rounded-full bg-secondary px-2.5 py-1">{hoursText(s)}</span>}
+        {hoursText(s) && <span className={`rounded-full px-2.5 py-1 ${st.tone === "ok" ? "bg-secondary" : "bg-amber-50 text-amber-900"}`}>{hoursText(s)}</span>}
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        {s.canPrint
-          ? <Link to={`/print/${s.slug}/order`} className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-navy text-[13.5px] font-bold text-white"><Printer className="h-4 w-4" />Print</Link>
+        {st.canOrder
+          ? <Link to={`/print/${s.slug}/order`} className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-navy text-[13.5px] font-bold text-white"><Printer className="h-4 w-4" />{st.later ? `Print · ready ${whenText(st.later)}` : "Print"}</Link>
           : <span className="flex h-11 items-center justify-center rounded-xl bg-slate-100 text-[12.5px] font-semibold text-slate-500">Not taking orders</span>}
         <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-white text-[13.5px] font-semibold text-navy dark:bg-card dark:text-white"><Navigation className="h-4 w-4" />Directions</a>
       </div>

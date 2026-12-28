@@ -4,7 +4,7 @@ import { BadgeCheck, MapPin, Navigation, Phone, Printer, Star, Truck } from "luc
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { ErrorState, DetailSkeleton } from "@/components/loaders";
-import { getShop, cachedShop, directionsUrl, perPage, hoursText, photoUrl, logoUrl } from "@/lib/printShops";
+import { getShop, cachedShop, directionsUrl, perPage, hoursText, photoUrl, logoUrl, shopState, whenText } from "@/lib/printShops";
 
 const day = (d) => {
   const n = Math.round((Date.now() - new Date(d)) / 86400000);
@@ -26,6 +26,7 @@ export default function PrintShop() {
 
   const total = (s.breakdown || []).reduce((a, b) => a + b.count, 0) || 1;
   const noColor = s.can?.color === false, noDuplex = s.can?.duplex === false;
+  const st = shopState(s);
   const priceRows = [
     ["Black & white", s.prices.bw],
     ["Colour", noColor ? null : s.prices.color],
@@ -54,16 +55,17 @@ export default function PrintShop() {
               <h1 className="mt-0.5 break-words font-heading text-xl font-extrabold leading-tight text-navy">{s.name}</h1>
             </div>
           </div>
-          <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{[s.address || s.area, s.city].filter(Boolean).join(", ")}{s.hours ? ` · ${hoursText(s)}` : ""}</p>
+          <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{[s.address || s.area, s.city].filter(Boolean).join(", ")}{hoursText(s) ? ` · ${hoursText(s)}` : ""}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.canPrint ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${s.canPrint ? "bg-emerald-500" : "bg-slate-400"}`} />{s.canPrint ? "Online now" : s.openNow === false ? "Closed" : "Printer offline"}
+            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${{ ok: "bg-emerald-50 text-emerald-700", warn: "bg-amber-50 text-amber-800", off: "bg-slate-100 text-slate-600" }[st.tone]}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${{ ok: "bg-emerald-500", warn: "bg-amber-500", off: "bg-slate-400" }[st.tone]}`} />{st.tone === "ok" ? "Online now" : st.text}
             </span>
             {s.verified && <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800"><BadgeCheck className="h-3.5 w-3.5" />Verified by DocuFast</span>}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <Link to={s.canPrint ? `/print/${s.slug}/order` : "#"} aria-disabled={!s.canPrint} onClick={(e) => { if (!s.canPrint) e.preventDefault(); }}
-              className={`col-span-2 flex h-12 items-center justify-center gap-1.5 rounded-xl text-[15px] font-bold ${s.canPrint ? "bg-gold text-navy" : "pointer-events-none bg-secondary text-muted-foreground"}`}><Printer className="h-4 w-4" />{s.canPrint ? "Print here" : "Not taking orders now"}</Link>
+            <Link to={st.canOrder ? `/print/${s.slug}/order` : "#"} aria-disabled={!st.canOrder} onClick={(e) => { if (!st.canOrder) e.preventDefault(); }}
+              className={`col-span-2 flex h-12 items-center justify-center gap-1.5 rounded-xl text-[15px] font-bold ${st.canOrder ? "bg-gold text-navy" : "pointer-events-none bg-secondary text-muted-foreground"}`}><Printer className="h-4 w-4" />{!st.canOrder ? "Not taking orders now" : st.later ? `Order now · prints ${whenText(st.later)}` : "Print here"}</Link>
+            {st.later && <p className="col-span-2 -mt-1 text-center text-[11.5px] text-amber-800">{hoursText(s)}. Send your files now; they print by themselves when the shop is back.</p>}
             <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className={`flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy dark:text-white ${s.phone ? "" : "col-span-2"}`}><Navigation className="h-4 w-4" />Directions</a>
             {s.phone && <a href={`tel:${s.phone}`} className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy dark:text-white"><Phone className="h-4 w-4" />Call shop</a>}
           </div>

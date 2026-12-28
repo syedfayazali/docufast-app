@@ -33,7 +33,7 @@ export default function PrintShare() {
   const last = lastShop();
   const { usual, rest } = useMemo(() => {
     const all = shops || [];
-    const u = all.find((s) => s.slug === last && s.canPrint) || null;
+    const u = all.find((s) => s.slug === last && (s.canPrint || s.takesOrders)) || null;
     return { usual: u, rest: all.filter((s) => s !== u) };
   }, [shops, last]);
 
@@ -58,18 +58,18 @@ export default function PrintShare() {
   const photos = (files || []).length - pdfs;
   const summary = [photos && `${photos} photo${photos > 1 ? "s" : ""}`, pdfs && `${pdfs} document${pdfs > 1 ? "s" : ""}`].filter(Boolean).join(", ");
 
-  const Row = ({ s, star }) => (
-    <button onClick={() => s.canPrint && pick(s)} disabled={!s.canPrint}
-      className={`flex w-full items-center gap-3 rounded-2xl border bg-white p-3.5 text-left shadow-card ${star ? "border-gold" : "border-border"} ${s.canPrint ? "" : "opacity-60"}`}>
+  const Row = ({ s, star, ok = !!(s.canPrint || s.takesOrders) }) => (
+    <button onClick={() => ok && pick(s)} disabled={!ok}
+      className={`flex w-full items-center gap-3 rounded-2xl border bg-white p-3.5 text-left shadow-card ${star ? "border-gold" : "border-border"} ${ok ? "" : "opacity-60"}`}>
       <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy/5 text-navy">{star ? <Star className="h-5 w-5 text-gold" /> : <Printer className="h-5 w-5" />}</div>
       <div className="min-w-0 flex-1">
         {s.featured && <p className="text-[10.5px] font-bold uppercase tracking-wide text-amber-700">Featured · Ad</p>}
         <p className="truncate font-heading text-[15px] font-bold text-foreground">{s.name}</p>
-        <p className={`text-xs ${s.canPrint ? "text-emerald-700" : "text-muted-foreground"}`}>
-          {s.canPrint ? "Can print now" : s.openNow ? "Printer offline" : "Closed"}{s.km != null ? ` · ${km(s.km)}` : ""}
+        <p className={`text-xs ${s.canPrint ? "text-emerald-700" : ok ? "text-amber-700" : "text-muted-foreground"}`}>
+          {s.canPrint ? "Can print now" : ok ? (s.status?.label || "Prints later") : s.status?.label || (s.openNow ? "Printer offline" : "Closed")}{s.km != null ? ` · ${km(s.km)}` : ""}
         </p>
       </div>
-      {s.canPrint && <span className="rounded-xl bg-navy px-3 py-2 text-xs font-semibold text-white">Print here</span>}
+      {ok && <span className="rounded-xl bg-navy px-3 py-2 text-xs font-semibold text-white">Print here</span>}
     </button>
   );
 

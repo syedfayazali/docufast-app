@@ -191,7 +191,7 @@ const N = {
   badAddr: 'Please type the full address with a landmark (at least 8 letters).',
   noDoor: (why) => `${why}\n\nYou can pay online and collect at the shop instead.`,
   locWhere: 'Thanks for the location. To print, first send the file you want printed. Tap *Menu* for our services.',
-  counterPlaced: (o, shop, c, auto) => `🧾 *Print order ${o.code}*\n\n📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}${c.picked ? ` (${c.picked})` : ''}`}${c.lines ? `\n${c.lines}` : ` × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}`}${c.finishing?.spiral ? '\n📘 Spiral binding' : ''}${c.finishing?.laminate ? '\n✨ Lamination' : ''}\n🏪 Collect at: *${shop}*\n💰 Pay at the counter: *${perPage(o.amount)}*\n\n${auto ? 'Your file has gone to the shop\'s printer.' : 'Your file prints when you reach the shop.'} Show the code *${o.code}* at the counter. Your file is deleted after printing.`,
+  counterPlaced: (o, shop, c, auto) => `🧾 *Print order ${o.code}*\n\n📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}${c.picked ? ` (${c.picked})` : ''}`}${c.lines ? `\n${c.lines}` : ` × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}`}${c.finishing?.spiral ? '\n📘 Spiral binding' : ''}${c.finishing?.laminate ? '\n✨ Lamination' : ''}\n🏪 Collect at: *${shop}*\n💰 Pay at the counter: *${perPage(o.amount)}*\n\n${auto ? 'Your file has gone to the shop\'s printer.' : 'Your file prints when you reach the shop.'} Show the code *${o.code}* at the counter. Your file is deleted after printing.${o.readyNote ? `\n\n⏰ ${o.readyNote}` : ''}`,
   counterNo: (why) => `${why}\nPlease pay online with the button below.`,
   doorPlaced: (addr, fee) => `\n🚚 Home delivery to: ${addr} (delivery ${fee} included). A DocuFast delivery executive brings it after printing; we message you on the way.`,
 };
@@ -985,7 +985,7 @@ const P = {
   unlocked: '✅ Unlocked. How many copies do you want printed?',
   tooManyTries: 'Sorry, the password didn\'t work 3 times. Please check the password and send the PDF again, or open it on your phone, save it as a new PDF and send that. Or tap *Talk to our team*.',
   paper: (from) => `Which paper?\n\n• *Normal paper*\n• *Glossy photo paper*${from ? ` (from ${from} per page)` : ''}: shiny photo finish`,
-  placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n${c.label ? `🖼️ ${c.label}\n` : ''}📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}${c.picked ? ` (${c.picked})` : ''}`}${c.lines ? `\n${c.lines}` : ` × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}`}${c.finishing?.spiral ? '\n📘 Spiral binding' : ''}${c.finishing?.laminate ? '\n✨ Lamination' : ''}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.`,
+  placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n${c.label ? `🖼️ ${c.label}\n` : ''}📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}${c.picked ? ` (${c.picked})` : ''}`}${c.lines ? `\n${c.lines}` : ` × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}`}${c.finishing?.spiral ? '\n📘 Spiral binding' : ''}${c.finishing?.laminate ? '\n✨ Lamination' : ''}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.${o.readyNote ? `\n\n⏰ ${o.readyNote}` : ''}`,
   pay: (amt) => `Pay ${amt}`,
 };
 const MAX_COPIES = 100;
@@ -1122,7 +1122,9 @@ async function askShop(s, send) {
   const rows = pick.map((sh) => {
     const p = sh.prices || {};
     const price = wantGlossy ? p.glossy : isColor ? p.color : p.bw;
-    return { id: `pshop:${sh.slug}`, title: sh.name, description: [`${wantGlossy ? 'Glossy' : isColor ? 'Colour' : 'B&W'} ${perPage(price)}/page`, Number.isFinite(sh.km) ? `${sh.km} km` : '', sh.area || sh.city || ''].filter(Boolean).join(' · ') };
+    // A shop that is closed, on a break or busy but still takes orders says so: "Busy till 4:30 PM".
+    const later = !sh.canPrint && sh.status?.short ? `${sh.status.short}${sh.status.opensAt ? ' till ' + new Date(new Date(sh.status.opensAt).getTime() + 30000).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).toUpperCase() : ''}` : '';
+    return { id: `pshop:${sh.slug}`, title: sh.name, description: [later, `${wantGlossy ? 'Glossy' : isColor ? 'Colour' : 'B&W'} ${perPage(price)}/page`, Number.isFinite(sh.km) ? `${sh.km} km` : '', sh.area || sh.city || ''].filter(Boolean).join(' · ').slice(0, 72) };
   });
   s.state = 'print_shop';
   pr.shops = Object.fromEntries(pick.map((sh) => [sh.slug, sh.name]));
@@ -1482,8 +1484,8 @@ async function scanAtShop(admin, s, reply) {
       const cities = (await shopCities()).slice(0, 2);
       return buttons(SC.where, [...cities.map((c) => ({ id: `scity:${c.id}`, title: c.name.slice(0, 20) })), menuBtn]);
     }
-    let shops = [];
-    try { shops = (await printableShops({ city })).filter((sh) => Number(sh.prices?.scan) > 0); } catch (e) { console.error('[wa-scan] shops', e?.message); }
+    let shops = [];   // shops that scan, and are open now (scanning needs someone at the counter)
+    try { shops = (await printableShops({ city })).filter((sh) => Number(sh.prices?.scan) > 0 && !['closed', 'holiday', 'break'].includes(sh.status?.state)); } catch (e) { console.error('[wa-scan] shops', e?.message); }
     if (!shops.length) return buttons(SC.none, [{ id: 'print_help', title: 'Print a document' }, menuBtn]);
     const name = city.replace(/^./, (c) => c.toUpperCase());
     return listMenu(SC.pick(name), 'Pick a shop', shops.slice(0, 9).map((sh) => ({
