@@ -8,6 +8,8 @@ import BottomNav from "@/components/BottomNav";
 import LiveOrderCard from "@/components/LiveOrderCard";
 import BannerCarousel from "@/components/BannerCarousel";
 import HomeOrderCard from "@/components/HomeOrderCard";
+import OpportunityCard from "@/components/OpportunityCard";
+import { listOpen, getPrefs, matchOf } from "@/lib/opportunities";
 import AppTour from "@/components/AppTour";
 import { backend } from "@/api/backend";
 import { categoryList, categoryMeta, loadCategories, sortServices } from "@/lib/catalog";
@@ -58,6 +60,18 @@ export default function Home() {
   const first = (user?.full_name || "").trim().split(/\s+/)[0];
   const [returning, setReturning] = useState(false);
   const [hasOpen, setHasOpen] = useState(false);
+  // "New for you": open jobs, scholarships, exams and schemes, the ones that fit first.
+  const [opps, setOpps] = useState([]);
+  React.useEffect(() => {
+    let live = true;
+    Promise.all([listOpen(), user ? getPrefs(user.id).catch(() => null) : null]).then(([rows, prefs]) => {
+      if (!live) return;
+      const list = rows.map((o) => ({ o, m: matchOf(o, prefs) })).filter((x) => x.m.fits !== false);
+      list.sort((a, b) => (b.m.fits === true) - (a.m.fits === true) || new Date(b.o.published_at || 0) - new Date(a.o.published_at || 0));
+      setOpps(list.slice(0, 6));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [user]);
   // Quick chips: the most-ordered kinds of service (falls back to the first services if a name is missing).
   const CHIPS = [["Passport", "Passport"], ["PAN card", "PAN"], ["Income certificate", "Income Certificate"], ["Aadhaar PVC", "Aadhaar PVC"]];
   const price = (s) => (Number(s.service_charge) || 0) + (Number(s.other_charges) || 0);
@@ -141,6 +155,18 @@ export default function Home() {
         {/* Returning customer: their open order comes first; otherwise the promotions */}
         {user && <HomeOrderCard user={user} onLoaded={(rows) => { setReturning(rows.length > 0); setHasOpen(rows.some((a) => ["Submitted", "Under Review", "Action Required", "Approved"].includes(a.status))); }} />}
         {!hasOpen && <BannerCarousel />}
+
+        {opps.length > 0 && (
+          <section aria-label="New for you" className="mt-5">
+            <div className="flex items-baseline justify-between px-1">
+              <h2 className="font-heading text-[15px] font-extrabold text-navy">{t("New for you")}</h2>
+              <Link to="/updates" className="text-[13px] font-extrabold text-[#9A5B00]">{t("See all")}</Link>
+            </div>
+            <div className="no-scrollbar -mx-4 mt-2.5 flex gap-2.5 overflow-x-auto px-4 pb-1">
+              {opps.map(({ o, m }) => <OpportunityCard key={o.id} o={o} match={m} compact userName={user?.full_name} />)}
+            </div>
+          </section>
+        )}
 
         <h2 className="mt-5 px-1 font-heading text-[15px] font-extrabold text-navy">{t("What would you like to do?")}</h2>
         <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -246,6 +246,7 @@ function mainMenu(lang, ig = false) {
   const cats = catList();
   const tail = [
     { id: 'orders', title: L.myOrders, description: L.myOrdersD },
+    ...(ig ? [] : [{ id: 'updates', title: 'Jobs & scholarships', description: 'New jobs, exams and scholarships' }]),
     N.contactRow,
     ...(ig ? [IG.linkRow] : []),
     ...(TELUGU() && !ig ? [{ id: 'lang', title: L.lang, description: L.langD }] : []),
@@ -682,6 +683,10 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
     return send(buttons(ok ? N.feedbackThanks : N.feedbackFail, [{ id: 'menu', title: L.menuBtn }, ...(ok ? [] : [{ id: 'contact', title: 'Talk to us' }])]));
   }
   if (reply === 'orders') { for (const m of await myOrders(admin, wa, lang)) await send(m); return; }
+  // Jobs, scholarships, exams and schemes: the same live list as Updates in the app.
+  if (reply === 'updates' || (!TEXT_STATES.includes(s.state) && /^(jobs?|updates?|scholarships?|exams?|schemes?|notifications?)$/i.test(body || ''))) {
+    return send(await openUpdates(admin, lang));
+  }
   if (reply?.startsWith('pay:')) return send(await payAgain(admin, wa, reply));
   if (reply?.startsWith('rate:') || reply?.startsWith('rated:')) return send(await rateOrder(admin, s.phone, reply));
   if (reply === 'contact') {
@@ -1892,3 +1897,17 @@ export function receiptText(app, pay, lang = 'en') {
 export const paymentOnInstagram = (admin, app, pay) => updateInstagramCustomer(admin, igKey(app.form_data?.instagram),
   text(receiptText(app, pay)),
   { viaWhatsApp: (phone) => sendMessage(phone, text(receiptText(app, pay))).then(() => ({ sent: 1 })) });
+
+
+// ---------- Updates (jobs, scholarships, exams, schemes) ----------
+const OPP_KIND = { job: 'Job', scholarship: 'Scholarship', exam: 'Exam', scheme: 'Scheme' };
+async function openUpdates(admin, lang) {
+  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const { data } = await admin.from('opportunities').select('id,kind,title,region,last_date')
+    .eq('status', 'published').gte('last_date', today).order('last_date').limit(6);
+  const L = S[lang] || S.en;
+  if (!data?.length) return buttons('No open jobs, scholarships or exams right now. We post new ones as soon as they open, in the DocuFast app under *Updates*.', [{ id: 'menu', title: L.menuBtn }]);
+  const day = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const lines = data.map((o) => `*${o.title}*\n${OPP_KIND[o.kind] || 'Update'}${o.region ? ' · ' + o.region : ''} · last date ${day(o.last_date)}\nhttps://app.docufastindia.com/updates/${o.id}`);
+  return buttons(`Open now 👇\n\n${lines.join('\n\n')}\n\nTap a link to see who can apply, the documents you need, and to apply with DocuFast. DocuFast is not the recruiting body; always check the official notice.`.slice(0, 1024), [{ id: 'menu', title: L.menuBtn }]);
+}

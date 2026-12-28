@@ -19,6 +19,7 @@ const TABLES = {
   Enquiry: 'enquiries',
   UserDocument: 'user_documents',
   PushCampaign: 'push_campaigns',
+  Opportunity: 'opportunities',
   Banner: 'banners',
   Application: 'applications',
   Payment: 'payments',

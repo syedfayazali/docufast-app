@@ -10,6 +10,7 @@ import { waConfigured } from './_lib/whatsapp.js';
 import { sendStatusUpdate, statusUpdateOnInstagram } from './_lib/wa-bot.js';
 import { igConfigured, sendInstagram } from './_lib/instagram.js';
 import { deliverTranslation } from './_lib/wa-translation.js';
+import { fits, todayIST, fmtDay } from './_lib/opportunities.js';
 
 export default handler(['POST'], async (req, res) => {
   const admin = adminClient();
@@ -20,6 +21,7 @@ export default handler(['POST'], async (req, res) => {
   const { data: prof } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
   if (prof?.role !== 'admin') throw new HttpError(403, 'Not allowed');
   if (type === 'broadcast') return send(res, 200, await broadcast(admin, user, await body));
+  if (type === 'opportunity') return send(res, 200, await notifyOpportunity(admin, user, id));
   if (!id || !['status', 'update', 'translation'].includes(type)) throw new HttpError(400, 'Invalid request');
 
   if (type === 'status') {
@@ -92,5 +94,34 @@ async function broadcast(admin, me, b) {
     }
   }
   await admin.from('push_campaigns').insert({ title, body: text, url, audience, user_id: audience === 'user' ? ids[0] : null, users: ids.length, sent_app: app, sent_web: web, created_by: me.id });
+  return { users: ids.length, reached, sentApp: app, sentWeb: web };
+}
+
+// ---------- a new job / scholarship / exam / scheme: only to customers it fits, once ----------
+async function notifyOpportunity(admin, me, id) {
+  if (!/^[0-9a-f-]{36}$/.test(String(id || ''))) throw new HttpError(400, 'Invalid request');
+  const { data: o } = await admin.from('opportunities').select('*').eq('id', id).maybeSingle();
+  if (!o || o.status !== 'published' || o.last_date < todayIST()) throw new HttpError(400, 'Only a live update can be sent.');
+  // Claim it first, so two taps can't send twice.
+  const { data: claimed } = await admin.from('opportunities').update({ notified_at: new Date().toISOString() }).eq('id', id).is('notified_at', null).select('id');
+  if (!claimed?.length) throw new HttpError(409, 'Customers were already told about this update.');
+
+  const { data: prefs } = await admin.from('user_prefs').select('*');
+  const ids = (prefs || []).filter((p) => fits(o, p)).map((p) => p.user_id);
+  const kind = { job: 'New job', scholarship: 'New scholarship', exam: 'New exam', scheme: 'New scheme' }[o.kind] || 'New update';
+  const title = `${kind} for you`.slice(0, 80);
+  const text = `${o.title} · last date ${fmtDay(o.last_date)}. Tap to see if you can apply.`.slice(0, 200);
+  const url = `/updates/${o.id}`;
+  const payload = { title, body: text, url, tag: `df-opp-${o.id}` };
+  let app = 0; let web = 0; let reached = 0;
+  for (let i = 0; i < ids.length; i += 6) {
+    const results = await Promise.all(ids.slice(i, i + 6).map((uid) => pushToUser(admin, uid, payload).catch(() => ({ sent: 0 }))));
+    for (const r of results) {
+      if (r.sent > 0) reached += 1;
+      if (r.via === 'app') app += r.sent; else web += r.sent || 0;
+    }
+  }
+  await admin.from('opportunities').update({ notified_users: reached }).eq('id', id);
+  await admin.from('push_campaigns').insert({ title, body: text, url, audience: 'match', users: ids.length, sent_app: app, sent_web: web, created_by: me.id });
   return { users: ids.length, reached, sentApp: app, sentWeb: web };
 }

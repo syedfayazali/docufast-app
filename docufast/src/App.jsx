@@ -55,6 +55,10 @@ const Contact = page(() => import('@/pages/legal/Contact'));
 const DeleteAccount = page(() => import('@/pages/legal/DeleteAccount'));
 const Orders = page(() => import('@/pages/Orders'));
 const MyDocuments = page(() => import('@/pages/MyDocuments'));
+const Updates = page(() => import('@/pages/Updates'));
+const UpdateDetail = page(() => import('@/pages/UpdateDetail'));
+const UpdatesForYou = page(() => import('@/pages/UpdatesForYou'));
+const AdminUpdates = page(() => import('@/pages/admin/AdminUpdates'));
 const AdminNotifications = page(() => import('@/pages/admin/AdminNotifications'));
 const ApplicationDetail = page(() => import('@/pages/ApplicationDetail'));
 const Apply = page(() => import('@/pages/Apply'));
@@ -139,6 +143,8 @@ const AuthenticatedApp = () => {
       <Route path="/contact" element={<Contact />} />
       <Route path="/delete-account" element={<DeleteAccount />} />
       <Route path="/verify/:code" element={<VerifyTranslation />} />
+      <Route path="/updates" element={<Updates />} />
+      <Route path="/updates/:id" element={<UpdateDetail />} />
 
       {/* Auth */}
       <Route path="/login" element={<Login />} />
@@ -152,6 +158,7 @@ const AuthenticatedApp = () => {
         <Route path="/dashboard" element={<Navigate to="/home" replace />} />
         <Route path="/orders" element={<Orders />} />
         <Route path="/documents" element={<MyDocuments />} />
+        <Route path="/updates/for-you" element={<UpdatesForYou />} />
         <Route path="/applications" element={<Navigate to="/orders?type=application" replace />} />
         <Route path="/applications/:id" element={<ApplicationDetail />} />
         <Route path="/apply/:serviceId" element={<Apply />} />
@@ -175,6 +182,7 @@ const AuthenticatedApp = () => {
           <Route path="/admin-users" element={<AdminUsers />} />
           <Route path="/admin-enquiries" element={<AdminEnquiries />} />
           <Route path="/admin-notifications" element={<AdminNotifications />} />
+          <Route path="/admin-updates" element={<AdminUpdates />} />
           <Route path="/admin-payments" element={<AdminPayments />} />
           <Route path="/admin-appointments" element={<AdminAppointments />} />
           <Route path="/admin-orders" element={<AdminOrders />} />

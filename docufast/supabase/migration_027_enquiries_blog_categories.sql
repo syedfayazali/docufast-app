@@ -56,3 +56,7 @@ delete from public.user_documents where source = 'application';
 -- 031 (applied 28 Dec 2026, "harden_my_documents_privacy"): staff can read a customer's my-documents file only
 -- when it is attached to one of that customer's applications; staff can't delete my-documents files; the My
 -- Documents list is owner-only; max 100 saved documents per account; trigger-only function not callable via API.
+
+-- 032 (28 Dec 2026): Updates — opportunities (jobs, scholarships, exams, schemes) + user_prefs,
+-- push_campaigns.audience allows 'match'. Applied in Supabase as opportunities_and_user_prefs
+-- and push_campaigns_match_audience.
