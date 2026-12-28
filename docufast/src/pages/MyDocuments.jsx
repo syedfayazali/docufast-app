@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileText, Image as ImageIcon, Plus, Eye, Download, Share2, Printer, Trash2, Search, X, Check, FolderOpen, ShieldCheck, Pencil, Camera } from "lucide-react";
+import { FileText, Image as ImageIcon, Plus, Eye, Download, Share2, Printer, Trash2, Search, X, Check, FolderOpen, Pencil, Camera } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { SkeletonList, DocSpinner } from "@/components/loaders";
@@ -70,17 +70,9 @@ export default function MyDocuments() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header title={t("My Documents")} />
+      <Header title={t("My Documents")} subtitle={t("Private to you · use them in any service")} />
       <main className="mx-auto max-w-3xl px-4 pb-40 pt-4">
-        <div className="flex items-center gap-3 rounded-2xl bg-navy p-4 text-white shadow-card">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10"><ShieldCheck className="h-6 w-6 text-gold" /></span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold">Your papers, ready when you need them</p>
-            <p className="text-xs text-white/75">Save your Aadhaar, PAN, photos and more once; use them in any application. Documents DocuFast issues to you appear here too.</p>
-          </div>
-        </div>
-
-        <div className="mt-4 flex items-center gap-2">
+        <div className="flex items-center gap-2">
           <button type="button" onClick={() => setAdding(true)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-gold px-4 text-sm font-bold text-navy shadow-card">
             <Plus className="h-4 w-4" /> Add document
           </button>

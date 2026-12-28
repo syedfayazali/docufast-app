@@ -2,31 +2,28 @@ import { catLabel } from "@/lib/labels";
 import { t } from "@/lib/i18n";
 import React, { useState } from "react";
 import { useParams } from "react-router-dom";
-import { MessageCircle, Search, LayoutGrid } from "lucide-react";
+import { MessageCircle, LayoutGrid } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
-import Footer from "@/components/Footer";
 import ServiceCard from "@/components/ServiceCard";
 import EmptyState from "@/components/EmptyState";
 import { Link } from "react-router-dom";
 import { backend } from "@/api/backend";
-import { CATEGORIES, categoryNames, categoryMeta, loadCategories, sortServices } from "@/lib/catalog";
+import { categoryNames, categoryMeta, loadCategories, sortServices } from "@/lib/catalog";
 import { SkeletonList, ServiceCardSkeleton, SearchNotFound } from "@/components/loaders";
 
-const defaultFilters = ["All", ...CATEGORIES.map((c) => c.name)];
 
 export default function Services() {
   const { category: paramCategory } = useParams();
   const [active, setActive] = useState(paramCategory ? decodeURIComponent(paramCategory) : "All");
   const [query, setQuery] = useState("");
   const [services, setServices] = useState(null);
-  const [filters, setFilters] = useState(defaultFilters);
 
   React.useEffect(() => {
     backend.entities.Service.list("display_order", 500)
       .then((rows) => setServices(sortServices(rows.filter((s) => s.active !== false))))
       .catch(() => setServices([]));
-    loadCategories(backend).then((list) => setFilters(["All", ...list.map((c) => c.name)]));
+    loadCategories(backend).then(() => setServices((rows) => (rows ? [...rows] : rows)));
   }, []);
 
   const filtered = (services || []).filter((s) => {
@@ -36,35 +33,30 @@ export default function Services() {
     return matchCat && matchQuery;
   });
 
+  const inCategory = active !== "All" && !query;
+  const catCount = (services || []).filter((s) => s.category === active).length;
+  const pick = (cat) => { setActive(cat); window.scrollTo(0, 0); };
+
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header title={active === "All" ? t("Start a service") : catLabel(active)} />
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
-        <div className="flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2.5 shadow-card">
-          <Search className="h-5 w-5 text-muted-foreground" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("Search services")}
-            className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-          />
-        </div>
+      <Header
+        back={inCategory && !paramCategory ? () => setActive("All") : true}
+        title={active === "All" ? t("Start a service") : catLabel(active)}
+        subtitle={inCategory ? [services ? t("{n} services", { n: catCount }) : null, categoryMeta(active).blurb].filter(Boolean).join(" · ") : undefined}
+        showSearch={!inCategory}
+        onSearch={setQuery}
+        searchValue={query}
+        searchPlaceholder={services ? t("Search {n} services", { n: services.length }) : t("Search services")}
+      />
+      <main className="mx-auto max-w-5xl px-4 pb-28 pt-4">
+        {active === "All" && !query && <h2 className="px-1 pb-2.5 text-[11.5px] font-bold uppercase tracking-wider text-muted-foreground">{t("Choose a category")}</h2>}
+        {inCategory && (
+          <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2.5 text-[12px] leading-relaxed text-amber-900">
+            {t("Any official fee is paid by you to the department. You pay DocuFast only our charge.")}
+          </p>
+        )}
 
-        <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1">
-          {filters.filter((f) => f === "All" || !services || services.some((s) => s.category === f)).map((f) => (
-            <button
-              key={f}
-              onClick={() => setActive(f)}
-              className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                active === f ? "bg-navy text-white" : "border border-border bg-white text-muted-foreground"
-              }`}
-            >
-              {catLabel(f)}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-5 space-y-3">
+        <div className="space-y-2.5">
           {services === null ? (
             <SkeletonList count={4} as={ServiceCardSkeleton} />
           ) : filtered.length === 0 ? (
@@ -88,7 +80,7 @@ export default function Services() {
                   const { icon: Icon, color } = categoryMeta(cat);
                   const from = Math.min(...rows.map((r) => (Number(r.service_charge) || 0) + (Number(r.other_charges) || 0)));
                   return (
-                    <button key={cat} type="button" onClick={() => setActive(cat)} className="flex min-h-[104px] flex-col gap-2 rounded-2xl border border-border bg-white p-3.5 text-left shadow-card hover:border-gold/60">
+                    <button key={cat} type="button" onClick={() => pick(cat)} className="flex min-h-[104px] flex-col gap-2 rounded-2xl border border-border bg-white p-3.5 text-left shadow-card hover:border-gold/60">
                       <span className={`flex h-[38px] w-[38px] items-center justify-center rounded-[11px] ${color}`}><Icon className="h-5 w-5" /></span>
                       <span>
                         <span className="block text-[13.5px] font-extrabold leading-tight text-navy">{catLabel(cat)}</span>
@@ -107,11 +99,10 @@ export default function Services() {
           )}
         </div>
 
-        <p className="mt-5 text-center text-[11px] text-muted-foreground">
+        <p className="mt-5 px-2 text-center text-[11px] text-muted-foreground">
           {t("* Prices shown are our service charge only. Any official fee is set by the department, is paid by you directly to it, and may change. Each service page links to the official website.")}
         </p>
       </main>
-      <Footer />
       <BottomNav />
     </div>
   );

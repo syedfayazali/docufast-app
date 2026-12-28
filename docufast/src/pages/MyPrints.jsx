@@ -25,9 +25,29 @@ const DELIVERY = {
 const inr = (p) => `₹${(p / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const when = (d) => new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
-export function PrintCard({ o, badge = null }) {
+export function PrintCard({ o, badge = null, compact = false }) {
   const navigate = useNavigate();
             const [label, cls] = o.delivery && DELIVERY[o.delivery] ? [DELIVERY[o.delivery], o.delivery === "delivered" ? "bg-emerald-50 text-emerald-700" : "bg-sky-50 text-sky-800"] : STATUS[o.status] || STATUS.printing;
+  if (compact) {
+    // One line in My orders (B1 design); the full card is on the tracking page.
+    const pages = o.files.reduce((n, f) => n + (Number(f.pages) || 0) * (Number(f.copies) || 1), 0);
+    const colour = o.files.some((f) => f.color);
+    return (
+      <Link to={`/print/track/${encodeURIComponent(o.code)}`} className="block rounded-2xl border border-border bg-white px-3.5 py-3 shadow-card">
+        <span className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-800"><Printer className="h-5 w-5" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-heading text-[14.5px] font-extrabold text-navy">Print · {pages} page{pages === 1 ? "" : "s"} {colour ? "Colour" : "B/W"}</span>
+            <span className="block truncate text-[11.5px] text-muted-foreground">{o.files.map((f) => f.code).join(", ")} · {when(o.createdAt)} · {inr(o.amount)}</span>
+          </span>
+          <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${cls}`}>{label}</span>
+        </span>
+        {o.status === "printed" && !o.delivery && (
+          <span className="mt-2 block rounded-lg bg-emerald-50 px-3 py-1.5 text-[11.5px] text-emerald-900">Show code{o.files.length > 1 ? "s" : ""} <b>{o.files.map((f) => f.code).join(", ")}</b> at the counter to collect.</span>
+        )}
+      </Link>
+    );
+  }
   return (
               <Link to={`/print/track/${encodeURIComponent(o.code)}`} className="block rounded-2xl border border-border bg-white p-4 shadow-card">
                 <div className="flex items-start justify-between gap-2">

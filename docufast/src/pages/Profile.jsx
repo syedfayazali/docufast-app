@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { t, tf } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { Link, useNavigate } from "react-router-dom";
-import { FolderOpen, Pencil, FileText, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar, MessageSquareText, Compass } from "lucide-react";
+import { FolderOpen, Pencil, ShoppingBag, User, MapPin, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar, MessageSquareText, Compass } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import MembershipCard from "@/components/MembershipCard";
@@ -30,15 +30,14 @@ import { DocSpinner } from "@/components/loaders";
 import { dfAlert } from "@/lib/dialog";
 
 const menu = [
-  { label: "My Orders", icon: FileText, to: "/orders" },
+  { label: "My orders", icon: ShoppingBag, to: "/orders" },
   { label: "My Documents", icon: FolderOpen, to: "/documents" },
-  { label: "My Appointments", icon: Calendar, to: "/my-appointments" },
-  { label: "Payment History", icon: CreditCard, to: "/payments" },
+  { label: "My bookings", icon: Calendar, to: "/my-appointments" },
+  { label: "Payment history", icon: CreditCard, to: "/payments" },
   { label: "Notifications", icon: Bell, to: "/notifications" },
-  { label: "Help & Support", icon: Headphones, to: "/help" },
+  { label: "Help & support", icon: Headphones, to: "/help" },
   { label: "Send feedback", icon: MessageSquareText, to: "/feedback" },
   { label: "App tour", icon: Compass, to: "/home?tour=1" },
-  { label: "About DocuFast India", icon: Shield, to: "/about" },
 ];
 
 export default function Profile() {
@@ -119,9 +118,32 @@ export default function Profile() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header />
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
-        <div className="flex items-center gap-4 rounded-2xl bg-navy p-5 text-white">
+      <Header back title={t("Profile")} />
+      <main className="mx-auto max-w-3xl px-4 pb-28 pt-0">
+        <div className="[&>div:first-child]:mt-3">
+          <MembershipCard user={user} onEditName={() => setNameOpen(true)} />
+        </div>
+        {photoError && (
+          <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{photoError}</p>
+        )}
+
+
+        <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-white shadow-card">
+          {items.map(({ label, icon: Icon, to }) => (
+            <button key={label} onClick={() => navigate(to)} className="flex w-full items-center gap-3 border-b border-border px-4 py-3.5 text-left">
+              <Icon className="h-5 w-5 text-navy" />
+              <span className="flex-1 text-[14px] font-bold text-navy">{t(label)}</span>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+          ))}
+          <details className="group border-b border-border">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5">
+              <User className="h-5 w-5 text-navy" />
+              <span className="flex-1 text-[14px] font-bold text-navy">{t("Account details")}</span>
+              <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-90" />
+            </summary>
+            <div className="px-4 pb-4">
+        <div className="flex items-center gap-4 rounded-xl bg-navy p-4 text-white">
           <div className="relative shrink-0">
             <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-gold text-navy">
               {user?.avatar_url && !photoFailed ? (
@@ -149,14 +171,6 @@ export default function Profile() {
             <p className="mt-1 text-[11px] text-gold">Verified Customer</p>
           </div>
         </div>
-        {photoError && (
-          <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{photoError}</p>
-        )}
-
-        <PushToggle className="mt-4" />
-
-        <div className="mt-4 rounded-2xl border border-border bg-white p-4 shadow-card">
-          <h2 className="px-1 font-heading text-sm font-bold text-navy">{t("Account Information")}</h2>
           <dl className="mt-3 divide-y divide-border text-sm">
             <div className="flex items-center justify-between py-2.5">
               <dt className="text-muted-foreground">Name</dt>
@@ -196,46 +210,36 @@ export default function Profile() {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+            </div>
+          </details>
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5">
+              <MapPin className="h-5 w-5 text-navy" />
+              <span className="flex-1 text-[14px] font-bold text-navy">{t("Saved addresses")}</span>
+              <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-90" />
+            </summary>
+            <div className="px-4 pb-4">
+              <p className="mb-3 text-[11px] text-muted-foreground">{t("Saved once, used on every request — no need to type it again.")}</p>
+              <AddressPicker selectable={false} />
+            </div>
+          </details>
         </div>
 
-        <div className="mt-4 rounded-2xl border border-border bg-white p-4 shadow-card">
-          <h2 className="px-1 font-heading text-sm font-bold text-navy">{t("Saved Addresses")}</h2>
-          <p className="mb-3 px-1 text-[11px] text-muted-foreground">
-            {t("Saved once, used on every request — no need to type it again.")}
-          </p>
-          <AddressPicker selectable={false} />
-        </div>
-
-        <MembershipCard user={user} onEditName={() => setNameOpen(true)} />
+        {TELUGU_ENABLED && (
+          <div className="mt-3 rounded-2xl border border-border bg-white px-4 py-3 shadow-card">
+            <LanguageSwitch />
+          </div>
+        )}
+        <PushToggle className="mt-3" />
 
         <AvatarCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={saveCropped} />
         <NameDialog open={nameOpen} initial={user?.full_name} onCancel={() => setNameOpen(false)} onSave={saveName} />
 
-        {TELUGU_ENABLED && (
-          <div className="mt-4 rounded-2xl border border-border bg-white px-4 py-3 shadow-card">
-            <LanguageSwitch />
-          </div>
-        )}
-
-        <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-white shadow-card">
-          {items.map(({ label, icon: Icon, to }, i) => (
-            <button
-              key={label}
-              onClick={() => navigate(to)}
-              className={`flex w-full items-center gap-3 px-4 py-3.5 text-left ${i !== items.length - 1 ? "border-b border-border" : ""}`}
-            >
-              <Icon className="h-5 w-5 text-navy" />
-              <span className="flex-1 text-sm font-medium text-foreground">{t(label)}</span>
-              <ChevronRight className="h-4 w-4 text-muted-foreground" />
-            </button>
-          ))}
-        </div>
-
         <button
           onClick={handleLogout}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 py-3.5 text-sm font-semibold text-red-600"
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-white py-3.5 text-[14px] font-bold text-red-700 shadow-card"
         >
-          <LogOut className="h-4 w-4" /> {t("Logout")}
+          <LogOut className="h-4 w-4" /> {t("Log out")}
         </button>
         {/* The legal links that used to sit at the bottom of Home */}
         <nav aria-label="Legal" className="mt-4 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">

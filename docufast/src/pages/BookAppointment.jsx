@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
-import { Calendar, Clock, MapPin, Phone, Building2, CheckCircle2, ChevronLeft } from "lucide-react";
+import { Phone, Building2, CheckCircle2 } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { backend } from "@/api/backend";
@@ -126,8 +126,8 @@ export default function BookAppointment() {
   if (done) {
     return (
       <div className="min-h-screen bg-secondary/40">
-        <Header />
-        <main className="mx-auto max-w-md px-4 pb-24 pt-8 text-center">
+        <Header back="/home" title={existing ? "Visit moved" : "Visit booked"} />
+        <main className="mx-auto max-w-md px-4 pb-24 pt-4 text-center">
           <div className="rounded-2xl border border-border bg-white p-6 shadow-card">
             <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />
             <h1 className="mt-3 font-heading text-lg font-bold text-foreground">{existing ? "Appointment rescheduled" : "Appointment booked"}</h1>
@@ -163,13 +163,9 @@ export default function BookAppointment() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header />
-      <main className="mx-auto max-w-lg px-4 pb-28 pt-4">
-        <button onClick={() => nav(-1)} className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-          <ChevronLeft className="h-4 w-4" /> Back
-        </button>
-        <h1 className="font-heading text-xl font-bold text-foreground">{existing ? "Reschedule appointment" : "Book an appointment"}</h1>
-        {existing && <p className="mt-1 text-xs text-muted-foreground">Currently {fmtFull(existing.slot_start)}</p>}
+      <Header back title={existing ? "Move your visit" : "Book a visit"}
+        subtitle={existing ? `Now ${fmtFull(existing.slot_start)}` : (settings?.location ? `DocuFast office, ${settings.location.split(",").slice(0, 2).join(",")}` : "DocuFast office, B.K. Reddy Colony")} />
+      <main className="mx-auto max-w-lg px-4 pb-44 pt-4">
 
         {loading ? (
           <InlineLoader />
@@ -179,44 +175,41 @@ export default function BookAppointment() {
           </div>
         ) : (
           <>
-            {settings.location && (
-              <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{settings.location}</p>
-            )}
-            {settings.note && <p className="mt-1 text-xs text-muted-foreground">{settings.note}</p>}
+            {settings.note && <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-[12px] text-amber-900">{settings.note}</p>}
 
             {!existing && (
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                {[["Office visit", Building2], ["Phone callback", Phone]].map(([k, Icon]) => (
-                  <button key={k} onClick={() => setKind(k)} className={cn("flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold", kind === k ? "border-gold bg-gold/10 text-foreground" : "border-border bg-white text-muted-foreground")}>
-                    <Icon className="h-4 w-4" /> {k}
+              <div className="grid grid-cols-2 gap-2.5">
+                {[["Office visit", Building2, "Office visit"], ["Phone callback", Phone, "Call back"]].map(([k, Icon, label]) => (
+                  <button key={k} onClick={() => setKind(k)} aria-pressed={kind === k} className={cn("flex h-[46px] items-center justify-center gap-2 rounded-[14px] border text-[13.5px] font-bold", kind === k ? "border-navy bg-navy text-white" : "border-border bg-white text-navy")}>
+                    <Icon className="h-[18px] w-[18px]" /> {label}
                   </button>
                 ))}
               </div>
             )}
 
-            <h2 className="mt-5 flex items-center gap-1.5 text-sm font-bold text-foreground"><Calendar className="h-4 w-4" /> Choose a date</h2>
-            <div className="mt-2 flex gap-2 overflow-x-auto pb-2">
+            <h2 className="mt-5 text-[14.5px] font-extrabold text-navy">Pick a day</h2>
+            <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-2">
               {days.map((d) => {
                 const open = slotsForDay(d, settings, counts).some((x) => x.available);
                 return (
                   <button key={d} disabled={!open} onClick={() => { setDay(d); setSlot(null); }}
-                    className={cn("flex w-16 shrink-0 flex-col items-center rounded-xl border px-2 py-2 text-center", d === day ? "border-gold bg-gold/10" : "border-border bg-white", !open && "opacity-40")}>
-                    <span className="text-[10px] font-semibold uppercase text-muted-foreground">{DAY_NAMES[dow(d)]}</span>
-                    <span className="font-heading text-lg font-bold text-foreground">{Number(d.slice(8))}</span>
-                    <span className="text-[10px] text-muted-foreground">{open ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" }) : "Full"}</span>
+                    className={cn("flex w-[66px] shrink-0 flex-col items-center rounded-[14px] border px-2 py-2 text-center", d === day ? "border-gold bg-gold text-navy" : "border-border bg-white text-navy", !open && "opacity-40")}>
+                    <span className="text-[11px] font-semibold">{DAY_NAMES[dow(d)]}</span>
+                    <span className="font-heading text-[19px] font-extrabold leading-tight">{Number(d.slice(8))}</span>
+                    <span className="text-[10px] opacity-70">{open ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" }) : "Full"}</span>
                   </button>
                 );
               })}
             </div>
 
-            <h2 className="mt-4 flex items-center gap-1.5 text-sm font-bold text-foreground"><Clock className="h-4 w-4" /> Choose a time</h2>
+            <h2 className="mt-4 text-[14.5px] font-extrabold text-navy">Pick a time</h2>
             {slots.length === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">We are closed on this day.</p>
             ) : (
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {slots.map((s) => (
                   <button key={s.at.getTime()} disabled={!s.available} onClick={() => setSlot(s)}
-                    className={cn("rounded-xl border px-2 py-2.5 text-sm font-semibold", slot?.at.getTime() === s.at.getTime() ? "border-gold bg-gold text-navy" : "border-border bg-white text-foreground", !s.available && "cursor-not-allowed opacity-40 line-through")}>
+                    className={cn("h-[46px] rounded-[14px] border px-2 text-[14px] font-bold", slot?.at.getTime() === s.at.getTime() ? "border-navy bg-navy text-white" : "border-border bg-white text-navy", !s.available && "cursor-not-allowed opacity-40 line-through")}>
                     {s.label}
                   </button>
                 ))}
@@ -263,11 +256,13 @@ export default function BookAppointment() {
 
             {error && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-            <button onClick={submit} disabled={saving || !slot} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-navy px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
-              {saving && <DocSpinner className="h-4 w-4" />}
-              {slot ? `${existing ? "Move to" : "Book"} ${fmtDay(slot.at)}, ${slot.label}` : "Choose a time"}
-            </button>
-            <p className="mt-2 text-center text-[11px] text-muted-foreground">
+            <div className="fixed inset-x-0 bottom-[calc(86px+env(safe-area-inset-bottom))] z-20 px-4">
+              <button onClick={submit} disabled={saving || !slot} className="mx-auto flex h-[52px] w-full max-w-lg items-center justify-center gap-2 rounded-[14px] bg-navy text-[15px] font-bold text-white shadow-navy disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none">
+                {saving && <DocSpinner className="h-4 w-4" />}
+                {slot ? `${existing ? "Move to" : "Book"} ${fmtDay(slot.at)}, ${slot.label}` : "Pick a time"}
+              </button>
+            </div>
+            <p className="mt-3 text-center text-[11px] text-muted-foreground">
               You can cancel or reschedule up to {settings.cancel_before_hours} hour(s) before. Times are India time.
             </p>
           </>

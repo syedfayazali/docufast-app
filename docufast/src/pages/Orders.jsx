@@ -35,22 +35,20 @@ const nextStep = (status) => ({
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—");
 
 function ApplicationCard({ a }) {
+  const needs = a.status === "Draft" || a.status === "Action Required";
   return (
-    <div className="rounded-2xl border border-border bg-white p-4 shadow-card">
-      <Link to={`/applications/${a.id}`} className="block">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <TypeBadge type="application" />
-            <p className="font-mono text-xs font-semibold text-navy">{a.reference || a.id}</p>
-          </div>
-          <StatusBadge status={a.status} />
-        </div>
-        <h3 className="mt-2 font-heading text-sm font-semibold text-foreground">{a.service_name}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">{a.status === "Draft" ? "Started" : "Submitted"} {fmtDate(a.created_date)} · ₹{a.total || 0}</p>
-        <p className="mt-2 text-[11px] font-medium text-gold">Next: {nextStep(a.status)}</p>
+    <div className="rounded-2xl border border-border bg-white px-3.5 py-3 shadow-card">
+      <Link to={`/applications/${a.id}`} className="flex items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-navy"><FileText className="h-5 w-5" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-heading text-[14.5px] font-extrabold text-navy">{a.service_name}</span>
+          <span className="block truncate text-[11.5px] text-muted-foreground">{a.reference || a.id} · {fmtDate(a.created_date)} · ₹{a.total || 0}</span>
+        </span>
+        <StatusBadge status={a.status} />
       </Link>
+      {needs && <p className="mt-2 pl-[52px] text-[11.5px] font-semibold text-[#9A5B00]">Next: {nextStep(a.status)}</p>}
       {a.status === "Draft" && (
-        <Link to={`/pay?app=${a.id}`} className="mt-3 block rounded-xl bg-gold py-2.5 text-center text-xs font-bold text-navy">Complete payment · ₹{a.total || 0}</Link>
+        <Link to={`/pay?app=${a.id}`} className="mt-2 block rounded-xl bg-gold py-2.5 text-center text-xs font-bold text-navy">Complete payment · ₹{a.total || 0}</Link>
       )}
     </div>
   );
@@ -118,28 +116,28 @@ export default function Orders() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header title="My Orders" />
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
-        <div className="grid grid-cols-4 gap-1 rounded-2xl border border-border bg-white p-1 shadow-card">
+      <Header title="My orders" />
+      <main className="mx-auto max-w-5xl px-4 pb-28 pt-4">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1" role="tablist">
           {TABS.map((k) => {
-            const Icon = k === "all" ? ShoppingBag : TYPES[k].icon;
             const on = type === k;
+            const label = { all: "All", application: "Services", print: "Prints", shipment: "Parcels" }[k];
             return (
-              <button key={k} onClick={() => setParams(k === "all" ? {} : { type: k }, { replace: true })}
-                className={`flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors ${on ? "bg-navy text-white" : "text-muted-foreground"}`}>
-                <Icon className="h-4 w-4" />
-                <span>{k === "all" ? "All" : TYPES[k].plural}</span>
-                <span className={`text-[10px] ${on ? "text-white/70" : "text-muted-foreground/80"}`}>{pending[k] ? "·" : count[k]}</span>
+              <button key={k} role="tab" aria-selected={on} onClick={() => setParams(k === "all" ? {} : { type: k }, { replace: true })}
+                className={`h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-[13px] font-bold transition-colors ${on ? "bg-navy text-white" : "border border-border bg-white text-navy"}`}>
+                {label}{!pending[k] && count[k] > 0 && <span className={`ml-1.5 text-[11px] ${on ? "text-white/70" : "text-muted-foreground"}`}>{count[k]}</span>}
               </button>
             );
           })}
         </div>
 
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2.5 shadow-card">
-          <Search className="h-5 w-5 text-muted-foreground" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by ID, code, service or name"
-            className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-        </div>
+        {count.all > 5 && (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2.5 shadow-card">
+            <Search className="h-5 w-5 text-muted-foreground" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by ID, code, service or name"
+              className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+          </div>
+        )}
 
         {type === "application" && (
           <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
@@ -150,7 +148,7 @@ export default function Orders() {
           </div>
         )}
 
-        <div className="mt-4 space-y-3">
+        <div className="mt-3 space-y-2.5">
           {loading ? <SkeletonList count={3} />
             : items.length === 0 && !more ? (
               <EmptyState icon={type === "all" ? ShoppingBag : TYPES[type].icon}
@@ -159,17 +157,12 @@ export default function Orders() {
                 action={<Link to={type === "print" ? "/print" : type === "shipment" ? "/send" : "/services"} className="rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white">{type === "print" ? "Print near you" : type === "shipment" ? "Send a parcel" : "Browse services"}</Link>} />
             ) : items.map((i) => (
               i.type === "application" ? <ApplicationCard key={i.key} a={i.a} />
-                : i.type === "print" ? <PrintCard key={i.key} o={i.o} badge={<TypeBadge type="print" />} />
-                  : <ShipmentCard key={i.key} s={i.s} badge={<TypeBadge type="shipment" />} />
+                : i.type === "print" ? <PrintCard key={i.key} o={i.o} compact />
+                  : <ShipmentCard key={i.key} s={i.s} compact />
             ))}
           {more && <SkeletonList count={1} />}
         </div>
 
-        <div className="mt-5 grid grid-cols-3 gap-2 text-center text-[11px] font-semibold">
-          <Link to="/services" className="rounded-xl border border-border bg-white py-2.5 text-navy">Request a service</Link>
-          <Link to="/print" className="rounded-xl border border-border bg-white py-2.5 text-navy">Print near you</Link>
-          <Link to="/send" className="rounded-xl border border-border bg-white py-2.5 text-navy">Send a parcel</Link>
-        </div>
       </main>
       <BottomNav />
     </div>

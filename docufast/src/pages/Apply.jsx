@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, Upload, FileText } from "lucide-react";
+import { Check, Upload, FileText, MapPin } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { backend } from "@/api/backend";
@@ -10,7 +10,7 @@ import { listMyDocuments } from "@/lib/myDocuments";
 import useBackClose from "@/lib/useBackClose";
 import { ButtonLoader, SavingOverlay } from "@/components/loaders";
 
-const steps = ["Details", "Documents", "Review & Pay"];
+const steps = ["Details", "Documents", "Review"];
 
 // Applicant details remembered from the customer's previous application, so the
 // form only has to be filled in once.
@@ -54,7 +54,7 @@ export default function Apply() {
   React.useEffect(() => { if (user) listMyDocuments().then(setMyDocs).catch(() => setMyDocs([])); }, [user]);
   const pickSaved = (label, doc) => {
     setDocError("");
-    setDocs((d) => ({ ...d, [label]: `${doc.title} (from My Documents)` }));
+    setDocs((d) => ({ ...d, [label]: `${doc.title} · from My Documents` }));
     setFiles((f) => ({ ...f, [label]: { saved: doc } }));
     setChoosingFor(null);
   };
@@ -120,7 +120,7 @@ export default function Apply() {
       setDocError(file.type === "application/pdf" ? "This PDF is larger than 5 MB. Please send a smaller PDF, or photos of the pages." : "This photo is too large. Please take it again or send a smaller one.");
       return;
     }
-    setDocs((d) => ({ ...d, [label]: file.name }));
+    setDocs((d) => ({ ...d, [label]: `${file.name} · uploaded` }));
     setFiles((f) => ({ ...f, [label]: file }));
   };
   const removeFile = (label) => {
@@ -149,6 +149,7 @@ export default function Apply() {
     }
     setDocError("");
     setStep((s) => Math.min(s + 1, steps.length));
+    window.scrollTo(0, 0);
   };
 
   // Creates the application as an unpaid draft, then sends the customer straight to payment.
@@ -237,63 +238,45 @@ export default function Apply() {
   return (
     <div className="min-h-screen bg-secondary/40">
       <SavingOverlay open={submitting} message="Sending to DocuFast…" note="Uploading your documents. Keep this page open." />
-      <Header />
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
-        <button onClick={() => navigate(-1)} className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> Back
-        </button>
-
-        {/* Stepper */}
-        <div className="flex items-center justify-between rounded-2xl border border-border bg-white p-4 shadow-card">
+      <Header back={step > 1 ? () => { setStep((x) => x - 1); window.scrollTo(0, 0); } : true} title={service?.name || "Start a service"} />
+      <main className="mx-auto max-w-3xl px-4 pb-48 pt-4">
+        {/* Stepper: Details — Documents — Review */}
+        <ol className="flex items-center gap-2 px-0.5" aria-label="Steps">
           {steps.map((s, i) => {
             const idx = i + 1;
             const done = idx < step;
             const current = idx === step;
             return (
               <React.Fragment key={s}>
-                <div className="flex flex-col items-center gap-1">
-                  <div className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${
-                    done ? "bg-emerald-500 text-white" : current ? "bg-gold text-navy" : "bg-secondary text-muted-foreground"
-                  }`}>
-                    {done ? <Check className="h-4 w-4" /> : idx}
-                  </div>
-                  <span className={`text-[10px] font-medium ${current ? "text-navy" : "text-muted-foreground"}`}>{s}</span>
-                </div>
-                {i < steps.length - 1 && <div className={`h-0.5 flex-1 ${done ? "bg-emerald-500" : "bg-border"}`} />}
+                <li className="flex shrink-0 items-center gap-1.5" aria-current={current ? "step" : undefined}>
+                  <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${done ? "bg-emerald-600 text-white" : current ? "bg-gold text-navy" : "bg-slate-200 text-slate-500"}`}>
+                    {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : idx}
+                  </span>
+                  <span className={`text-[12px] font-semibold ${current ? "text-navy" : "text-muted-foreground"}`}>{s}</span>
+                </li>
+                {i < steps.length - 1 && <li aria-hidden="true" className={`h-0.5 flex-1 rounded ${done ? "bg-emerald-600" : "bg-slate-200"}`} />}
               </React.Fragment>
             );
           })}
-        </div>
+        </ol>
 
-        <div className="mt-4 rounded-2xl border border-border bg-white p-5 shadow-card">
-          {service && (
-            <div className="mb-4 flex items-center gap-2 rounded-xl bg-navy/5 px-3 py-2.5">
-              <FileText className="h-4 w-4 text-navy" />
-              <span className="text-sm font-semibold text-navy">{service.name}</span>
-            </div>
-          )}
-
-          {/* Step 1: Applicant details + address */}
+          {/* Step 1: your details */}
           {step === 1 && (
-            <div className="space-y-4">
-              <div className="space-y-3">
-                <h2 className="font-heading text-base font-bold text-navy">Applicant Details</h2>
+            <>
+              <section className="mt-3.5 rounded-2xl border border-border bg-white p-4 shadow-card">
+                <h2 className="mb-3 font-heading text-[16px] font-extrabold text-navy">Your details</h2>
                 {prefilled && form.fullName && form.mobile && !editPersonal ? (
                   <div className="flex items-start justify-between gap-3 rounded-xl bg-secondary/60 p-3">
                     <div className="min-w-0 text-sm">
                       <p className="font-semibold text-navy">{form.fullName}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {[form.mobile, form.email].filter(Boolean).join(" · ")}
-                      </p>
+                      <p className="text-xs text-muted-foreground">{[form.mobile, form.email].filter(Boolean).join(" · ")}</p>
                       <p className="mt-1 text-[11px] text-emerald-700">Saved from your last application</p>
                     </div>
-                    <button onClick={() => setEditPersonal(true)} className="shrink-0 text-xs font-semibold text-navy underline">
-                      Edit
-                    </button>
+                    <button onClick={() => setEditPersonal(true)} className="shrink-0 text-xs font-semibold text-navy underline">Edit</button>
                   </div>
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <Input label="Full Name (as on your documents)" value={form.fullName} onChange={(v) => setField("fullName", v)} error={errors.fullName} required />
+                    <Input label="Full name (as on your documents)" value={form.fullName} onChange={(v) => setField("fullName", v)} error={errors.fullName} required />
                     <Input label="Mobile" type="tel" value={form.mobile} onChange={(v) => setField("mobile", v)} error={errors.mobile} required />
                     <Input label="Email (optional)" type="email" value={form.email} onChange={(v) => setField("email", v)} />
                     {moreDetails || form.parentName || form.dob || form.gender ? (
@@ -303,138 +286,129 @@ export default function Apply() {
                         <Select label="Gender (optional)" value={form.gender} onChange={(v) => setField("gender", v)} options={["", "Male", "Female", "Other"]} />
                       </>
                     ) : (
-                      <button type="button" onClick={() => setMoreDetails(true)} className="self-end pb-3 text-left text-xs font-semibold text-navy underline">
+                      <button type="button" onClick={() => setMoreDetails(true)} className="self-end pb-1 text-left text-xs font-semibold text-navy underline">
                         + Add father's name, date of birth (optional)
                       </button>
                     )}
                   </div>
                 )}
-              </div>
+              </section>
 
               {needsAddress || showAddress ? (
-                <div className="space-y-2">
-                  <h2 className="font-heading text-base font-bold text-navy">{needsAddress ? "Delivery address" : "Your address (optional)"}</h2>
+                <section className="mt-3 space-y-2 rounded-2xl border border-border bg-white p-4 shadow-card">
+                  <h2 className="font-heading text-[16px] font-extrabold text-navy">{needsAddress ? "Delivery address" : "Your address (optional)"}</h2>
                   {needsAddress && <p className="text-xs text-muted-foreground">We post this to you, so we need the address to send it to.</p>}
                   <AddressPicker selectedId={addressId} onSelect={chooseAddress} />
                   {errors.address && <p className="text-[11px] text-red-500">{errors.address}</p>}
-                </div>
+                </section>
               ) : (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-border px-3 py-2.5">
-                  <p className="text-xs text-muted-foreground">No address needed for this service.</p>
-                  <button type="button" onClick={() => setShowAddress(true)} className="shrink-0 text-xs font-semibold text-navy underline">Add one anyway</button>
+                <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-border bg-white px-4 py-3 shadow-card">
+                  <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <p className="flex-1 text-[12.5px] text-muted-foreground">No address needed for this service.</p>
+                  <button type="button" onClick={() => setShowAddress(true)} className="shrink-0 text-[12.5px] font-bold text-navy underline">Add one</button>
                 </div>
               )}
-            </div>
+            </>
           )}
 
-          {/* Step 2: Documents */}
+          {/* Step 2: documents */}
           {step === 2 && (
-            <div>
-              <h2 className="font-heading text-base font-bold text-navy">Upload Documents</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Photos or PDFs. {myDocs?.length ? "Upload new ones, or pick from My Documents." : "Upload a photo or PDF of each one."}</p>
+            <section className="mt-3.5 rounded-2xl border border-border bg-white px-4 pb-1 pt-4 shadow-card">
+              <h2 className="font-heading text-[16px] font-extrabold text-navy">Your documents</h2>
+              <p className="mt-0.5 text-[12.5px] text-muted-foreground">Photos or PDFs. {myDocs?.length ? "Pick from My Documents or upload new ones." : "Upload a photo or PDF of each one."}</p>
               {docError && <p className="mt-2 text-xs font-medium text-red-600">{docError}</p>}
-              <div className="mt-3 space-y-3">
+              <ul className="mt-2 divide-y divide-border">
                 {uploadRows.map((r) => (
-                  <div key={r} className="rounded-xl border border-border p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-foreground">{r}</span>
-                      {shrinking === r ? (
-                        <span className="text-xs font-semibold text-muted-foreground">Preparing photo…</span>
-                      ) : docs[r] ? (
-                        <button onClick={() => removeFile(r)} className="text-xs font-semibold text-red-500">Remove</button>
-                      ) : (
-                        <span className="flex shrink-0 items-center gap-3">
-                          {myDocs?.length > 0 && (
-                            <button type="button" onClick={() => setChoosingFor(r)} className="text-xs font-semibold text-navy underline">My Documents</button>
-                          )}
-                          <label className="cursor-pointer text-xs font-semibold text-gold">
-                            <Upload className="mr-1 inline h-3.5 w-3.5" />Upload
-                            <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="hidden" onChange={(e) => { pickFile(r, e.target.files[0]); e.target.value = ""; }} />
-                          </label>
-                        </span>
-                      )}
+                  <li key={r} className="flex items-center gap-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13.5px] font-bold leading-snug text-navy">{r === OTHER_DOC ? "Other document (optional)" : r}</p>
+                      {docs[r] && <p className="mt-0.5 truncate text-[11px] font-semibold text-emerald-700">{docs[r]}</p>}
                     </div>
-                    {docs[r] && (
-                      <div className="mt-2 flex items-center gap-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-700">
-                        <Check className="h-3.5 w-3.5" /> {docs[r]}
-                      </div>
+                    {shrinking === r ? (
+                      <span className="text-xs font-semibold text-muted-foreground">Preparing photo…</span>
+                    ) : docs[r] ? (
+                      <span className="flex shrink-0 flex-col items-end gap-1">
+                        <span className="flex items-center gap-1 text-[12.5px] font-bold text-emerald-700"><Check className="h-4 w-4" strokeWidth={2.6} />Added</span>
+                        <button onClick={() => removeFile(r)} className="text-[11px] font-semibold text-red-500">Remove</button>
+                      </span>
+                    ) : (
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        {myDocs?.length > 0 && (
+                          <button type="button" onClick={() => setChoosingFor(r)} className="h-10 rounded-xl border border-border bg-white px-3 text-[12.5px] font-bold text-navy">My Docs</button>
+                        )}
+                        <label className="flex h-10 cursor-pointer items-center gap-1 rounded-xl bg-gold px-3 text-[12.5px] font-bold text-navy">
+                          <Upload className="h-3.5 w-3.5" strokeWidth={2.6} />Upload
+                          <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="hidden" onChange={(e) => { pickFile(r, e.target.files[0]); e.target.value = ""; }} />
+                        </label>
+                      </span>
                     )}
-                  </div>
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ul>
+            </section>
           )}
 
-          {/* Step 3: Review & Pay */}
+          {/* Step 3: check and submit */}
           {step === 3 && (
-            <div>
-              <h2 className="font-heading text-base font-bold text-navy">Review &amp; Pay</h2>
-              <div className="mt-3 space-y-1.5 rounded-xl bg-secondary/60 p-3 text-sm">
-                <Row label="Name" value={form.fullName || "—"} />
-                <Row label="Mobile" value={form.mobile || "—"} />
-                {(needsAddress || addressText) && <Row label="Address" value={addressText || "—"} />}
-                <Row label="Documents" value={`${uploadedRequired} of ${requirements.length} required uploaded`} />
-              </div>
-              {uploadedRequired < requirements.length && (
-                <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
-                  Missing: {requirements.filter((r) => !docs[r]).join(", ")}. You can go back to add them — missing documents can delay your application.
-                </p>
-              )}
-              {service && (
-                <div className="mt-3 space-y-1.5 rounded-xl bg-secondary/60 p-3 text-sm">
-                  <Row label="DocuFast Service Charge" value={`₹${service.service_charge || 0}`} />
-                  {(service.other_charges || 0) > 0 && <Row label={service.other_charges_note || "Other Charges"} value={`₹${service.other_charges}`} />}
-                  <div className="flex justify-between border-t border-border pt-1.5 font-semibold">
-                    <span>You pay DocuFast</span>
-                    <span className="text-gold">₹{(service.service_charge || 0) + (service.other_charges || 0)}</span>
-                  </div>
-                  {(service.government_fee || 0) > 0 && (
-                    <p className="pt-1 text-[11px] text-amber-800">Official fee ₹{service.government_fee} is not part of this payment. You pay it directly to the department.</p>
-                  )}
+            <>
+              <section className="mt-3.5 rounded-2xl border border-border bg-white p-4 shadow-card">
+                <h2 className="mb-2 font-heading text-[16px] font-extrabold text-navy">Check and submit</h2>
+                <div className="space-y-2 text-[13.5px]">
+                  <Row label="Name" value={form.fullName || "—"} />
+                  <Row label="Mobile" value={form.mobile || "—"} />
+                  {(needsAddress || addressText) && <Row label="Address" value={addressText || "—"} />}
+                  <Row label="Documents" value={`${uploadedRequired} of ${requirements.length} added`} />
                 </div>
+                {uploadedRequired < requirements.length && (
+                  <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[11.5px] font-medium text-amber-800">
+                    {requirements.length - uploadedRequired} document{requirements.length - uploadedRequired > 1 ? "s" : ""} not added yet. Tap the back button to add {requirements.length - uploadedRequired > 1 ? "them" : "it"}; missing documents can delay your application.
+                  </p>
+                )}
+              </section>
+              {service && (
+                <section className="mt-3 space-y-2 rounded-2xl border border-border bg-white p-4 text-[13.5px] shadow-card">
+                  <Row label="DocuFast charge" value={`₹${service.service_charge || 0}`} />
+                  {(service.other_charges || 0) > 0 && <Row label={service.other_charges_note || "Other charges"} value={`₹${service.other_charges}`} />}
+                  <div className="flex items-center justify-between pt-1 text-[15px] font-extrabold text-navy">
+                    <span>You pay DocuFast</span>
+                    <span className="text-[#9A5B00]">₹{(service.service_charge || 0) + (service.other_charges || 0)}</span>
+                  </div>
+                  <p className="text-[11.5px] text-amber-800">
+                    {(service.government_fee || 0) > 0 ? `Official fee ₹${service.government_fee} is not part of this payment. You pay it directly to the department.` : "Any official fee is paid by you to the department, not to DocuFast."}
+                  </p>
+                </section>
               )}
-              <label className="mt-4 flex cursor-pointer items-start gap-2 rounded-xl bg-secondary/60 p-3 text-left text-xs text-muted-foreground">
-                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" />
+              <label className="mt-3.5 flex cursor-pointer items-start gap-2.5 px-1 text-left text-[12px] leading-relaxed text-muted-foreground">
+                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-navy" />
                 <span>
-                  I confirm the information and documents are correct. I have read and agree to the{" "}
+                  My details and documents are correct. I agree to the{" "}
                   <a href="/terms" target="_blank" rel="noreferrer" className="font-semibold text-navy underline">Terms</a>,{" "}
-                  <a href="/privacy" target="_blank" rel="noreferrer" className="font-semibold text-navy underline">Privacy Policy</a> and{" "}
-                  <a href="/refund-policy" target="_blank" rel="noreferrer" className="font-semibold text-navy underline">Refund Policy</a>, and I understand
-                  DocuFast is an independent private service, not a government office, and cannot guarantee approval.
+                  <a href="/privacy" target="_blank" rel="noreferrer" className="font-semibold text-navy underline">Privacy</a> and{" "}
+                  <a href="/refund-policy" target="_blank" rel="noreferrer" className="font-semibold text-navy underline">Refund</a> policies.
+                  DocuFast is a private service, not a government office, and cannot guarantee approval.
                 </span>
               </label>
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                Your request reaches the DocuFast team as soon as your payment is confirmed.
-              </p>
-            </div>
+            </>
           )}
 
           {step === steps.length && !agreed && !submitting && (
             <p className="mt-3 text-center text-[11px] font-medium text-amber-700">Tick the box above to continue to payment.</p>
           )}
-          {submitError && (
-            <p className="mt-3 text-center text-xs font-medium text-red-600">{submitError}</p>
-          )}
-
-          {/* Nav buttons */}
-          <div className="mt-6 flex gap-3">
-            {step > 1 && (
-              <button onClick={() => setStep((s) => s - 1)} className="flex-1 rounded-xl border border-border py-3 text-sm font-semibold text-foreground">
-                Back
-              </button>
-            )}
-            {step < steps.length ? (
-              <button onClick={next} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy py-3 text-sm font-semibold text-white">
-                Continue <ArrowRight className="h-4 w-4" />
-              </button>
-            ) : (
-              <button onClick={submit} disabled={submitting || !agreed} title={agreed ? "" : "Tick the box above first"} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gold py-3 text-sm font-bold text-navy disabled:opacity-60">
-                {submitting ? <ButtonLoader>Saving…</ButtonLoader> : `Pay ₹${(service?.service_charge || 0) + (service?.other_charges || 0)} & Submit to DocuFast`}
-              </button>
-            )}
-          </div>
-        </div>
+          {submitError && <p className="mt-3 text-center text-xs font-medium text-red-600">{submitError}</p>}
       </main>
+
+      {/* One big button, always above the tab bar */}
+      <div className="fixed inset-x-0 bottom-[calc(86px+env(safe-area-inset-bottom))] z-20 px-4">
+        {step < steps.length ? (
+          <button onClick={next} className="mx-auto flex h-[52px] w-full max-w-3xl items-center justify-center rounded-[14px] bg-navy text-[15px] font-bold text-white shadow-navy">
+            Continue
+          </button>
+        ) : (
+          <button onClick={submit} disabled={submitting || !agreed} title={agreed ? "" : "Tick the box above first"} className="mx-auto flex h-[52px] w-full max-w-3xl items-center justify-center rounded-[14px] bg-gold text-[15px] font-bold text-navy shadow-navy disabled:bg-amber-200 disabled:text-navy/60 disabled:shadow-none">
+            {submitting ? <ButtonLoader>Saving…</ButtonLoader> : `Pay ₹${(service?.service_charge || 0) + (service?.other_charges || 0)} & Submit to DocuFast`}
+          </button>
+        )}
+      </div>
       {choosingFor && (
         <ChooseSaved label={choosingFor} docs={myDocs || []} onPick={(d) => pickSaved(choosingFor, d)} onClose={() => setChoosingFor(null)} />
       )}
@@ -473,18 +447,18 @@ function ChooseSaved({ label, docs, onPick, onClose }) {
 }
 
 function Row({ label, value }) {
-  return <div className="flex justify-between"><span className="text-muted-foreground">{label}</span><span className="font-medium">{value}</span></div>;
+  return <div className="flex justify-between gap-4"><span className="shrink-0 text-muted-foreground">{label}</span><span className="text-right font-bold text-navy">{value}</span></div>;
 }
 
 function Input({ label, value, onChange, type = "text", error, required, full }) {
   return (
     <div className={full ? "sm:col-span-2" : ""}>
-      <label className="mb-1 block text-xs font-semibold text-foreground">{label}{required && <span className="text-gold">*</span>}</label>
+      <label className="mb-1.5 block text-[12px] font-bold text-navy">{label}{required && <span className="text-gold"> *</span>}</label>
       <input
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`w-full rounded-xl border bg-white px-3 py-2.5 text-sm outline-none focus:border-gold ${error ? "border-red-400" : "border-input"}`}
+        className={`h-12 w-full rounded-xl border bg-white px-3.5 text-[15px] outline-none focus:border-gold ${error ? "border-red-400" : "border-input"}`}
       />
       {error && <p className="mt-1 text-[11px] text-red-500">{error}</p>}
     </div>

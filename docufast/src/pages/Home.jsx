@@ -7,6 +7,7 @@ import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import LiveOrderCard from "@/components/LiveOrderCard";
 import BannerCarousel from "@/components/BannerCarousel";
+import HomeOrderCard from "@/components/HomeOrderCard";
 import AppTour from "@/components/AppTour";
 import { backend } from "@/api/backend";
 import { categoryList, categoryMeta, loadCategories, sortServices } from "@/lib/catalog";
@@ -55,6 +56,8 @@ export default function Home() {
 
   const { user } = useAuth();
   const first = (user?.full_name || "").trim().split(/\s+/)[0];
+  const [returning, setReturning] = useState(false);
+  const [hasOpen, setHasOpen] = useState(false);
   // Quick chips: the most-ordered kinds of service (falls back to the first services if a name is missing).
   const CHIPS = [["Passport", "Passport"], ["PAN card", "PAN"], ["Income certificate", "Income Certificate"], ["Aadhaar PVC", "Aadhaar PVC"]];
   const price = (s) => (Number(s.service_charge) || 0) + (Number(s.other_charges) || 0);
@@ -74,7 +77,7 @@ export default function Home() {
         searchPlaceholder={t("Search: passport, PAN, income certificate…")}
         intro={!query.trim() && (
           <>
-            <h1 className="font-heading text-2xl font-extrabold leading-tight">{first ? t("Hi {name}, what do you need today?", { name: first }) : t("What do you need today?")}</h1>
+            <h1 className="font-heading text-2xl font-extrabold leading-tight">{first && returning ? t("Hi {name}, welcome back", { name: first }) : first ? t("Hi {name}, what do you need today?", { name: first }) : t("What do you need today?")}</h1>
             <p className="mt-0.5 text-[13px] text-white/70">{t("Passport, PAN, certificates, printing and more")}</p>
           </>
         )}
@@ -135,8 +138,9 @@ export default function Home() {
           </section>
         ) : (
         <>
-        {/* Promotions: slide one by one (managed in Admin › Banners) */}
-        <BannerCarousel />
+        {/* Returning customer: their open order comes first; otherwise the promotions */}
+        {user && <HomeOrderCard user={user} onLoaded={(rows) => { setReturning(rows.length > 0); setHasOpen(rows.some((a) => ["Submitted", "Under Review", "Action Required", "Approved"].includes(a.status))); }} />}
+        {!hasOpen && <BannerCarousel />}
 
         <h2 className="mt-5 px-1 font-heading text-[15px] font-extrabold text-navy">{t("What would you like to do?")}</h2>
         <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
