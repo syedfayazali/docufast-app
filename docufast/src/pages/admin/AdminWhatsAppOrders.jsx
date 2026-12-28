@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, MessageCircle, ExternalLink, RefreshCw, Printer, FileText } from "lucide-react";
+import { MessageCircle, ExternalLink, RefreshCw, Printer, FileText } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
-import { Tabs, SearchBox, Toolbar, StatGrid, Stat as KStat } from "@/components/admin/ui";
+import { Tabs, SearchBox, Toolbar } from "@/components/admin/ui";
 import EmptyState from "@/components/EmptyState";
 import StatusBadge from "@/components/StatusBadge";
 import { InlineLoader } from "@/components/loaders";

@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Search, Package, Printer } from "lucide-react";
+import { Package, Printer } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
 import StatusBadge from "@/components/StatusBadge";
-import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
 import { addressLines, inr, isNewOrder, when } from "@/lib/orders";
 import { InlineLoader } from "@/components/loaders";

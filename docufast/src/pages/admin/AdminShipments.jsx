@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, Truck } from "lucide-react";
+import { Truck } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
 import { Tabs, SearchBox, Toolbar, StatGrid, Stat as KStat } from "@/components/admin/ui";
 import EmptyState from "@/components/EmptyState";

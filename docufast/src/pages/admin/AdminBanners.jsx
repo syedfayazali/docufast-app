@@ -75,7 +75,7 @@ export default function AdminBanners() {
     if (edit.cta_label && !edit.cta_link?.trim()) return setMsg("Add where the button goes, e.g. /print or /services.");
     if (edit.starts_at && edit.ends_at && new Date(edit.ends_at) <= new Date(edit.starts_at)) return setMsg("The end must be after the start.");
     setBusy(true);
-    const { id, created_date, updated_date, created_by_id, created_by, ...data } = edit;   // eslint-disable-line no-unused-vars
+    const { id, created_date, updated_date, created_by_id, created_by, ...data } = edit;    
     data.title = data.title?.trim() || "";
     try {
       if (id) await backend.entities.Banner.update(id, data);

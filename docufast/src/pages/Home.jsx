@@ -1,5 +1,5 @@
 import { catLabel } from "@/lib/labels";
-import { t, tf } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Search, ShieldCheck, Headphones, ChevronRight, Calendar, Truck, Printer } from "lucide-react";

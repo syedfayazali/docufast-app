@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from "react";
 import AdminLayout from "@/components/AdminLayout";
-import { Tabs, SearchBox, Toolbar, StatGrid, Stat as KStat } from "@/components/admin/ui";
+import { SearchBox, Toolbar } from "@/components/admin/ui";
 import StatusBadge from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
-import { Search, Users, ChevronDown, Mail, Calendar } from "lucide-react";
+import { Users, ChevronDown, Mail, Calendar } from "lucide-react";
 import { backend } from "@/api/backend";
 import { SkeletonList } from "@/components/loaders";
 

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import AdminLayout from "@/components/AdminLayout";
 import { Tabs, SearchBox, Toolbar, StatGrid, Stat as KStat } from "@/components/admin/ui";
 import EmptyState from "@/components/EmptyState";
-import { Search, CreditCard, TrendingUp, ShieldCheck, X, Eye } from "lucide-react";
+import { CreditCard, TrendingUp, ShieldCheck, X, Eye } from "lucide-react";
 import { backend } from "@/api/backend";
 import { Image } from "@/components/ui/image";
 import { pushNotify } from "@/lib/push";

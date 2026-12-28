@@ -48,7 +48,7 @@ export default function AdminOrderDetail() {
     ]);
     setPay(p[0] || null); setUpdates(u); setAppts(ap);
   };
-  useEffect(() => { load().catch(() => setErr("Order not found.")); /* eslint-disable-next-line */ }, [id]);
+  useEffect(() => { load().catch(() => setErr("Order not found."));   }, [id]);
 
   const setStatus = async (status) => {
     try { setApp(await backend.entities.Application.update(id, { status })); pushNotify("status", id); } catch (e) { setErr(e.message); }

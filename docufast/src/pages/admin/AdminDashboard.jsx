@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import AdminLayout, { MORE, useViewAsCustomer } from "@/components/AdminLayout";
 import StatusBadge from "@/components/StatusBadge";
 import {
-  FileText, AlertCircle, Calendar, CreditCard, Sparkles, ChevronRight, Eye, Truck, CheckCircle2, MessageCircle, Inbox, Package,
+  FileText, AlertCircle, Calendar, CreditCard, Sparkles, Eye, Truck, CheckCircle2, Inbox, Package,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { backend } from "@/api/backend";

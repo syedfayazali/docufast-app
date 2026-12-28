@@ -1,5 +1,5 @@
 import { catLabel } from "@/lib/labels";
-import { t, tf } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import React, { useState } from "react";
 import { useParams } from "react-router-dom";
 import { Search, LayoutGrid } from "lucide-react";
