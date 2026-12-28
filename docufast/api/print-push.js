@@ -8,6 +8,7 @@ import { adminClient, handler, readJson, send, HttpError } from './_lib/core.js'
 import { pushToUser } from './_lib/push.js';
 import { printUpdateOnWhatsApp, printUpdateOnInstagram } from './_lib/wa-bot.js';
 import { isIg } from './_lib/instagram.js';
+import { printAdmin } from './_lib/print-admin.js';
 
 const TEAM = process.env.VERCEL_TEAM_SLUG || 'fayazs-projects-3047564a';
 const ISSUER = `https://oidc.vercel.com/${TEAM}`;
@@ -49,7 +50,10 @@ const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, ' ').trim().
 // Chat text keeps its line breaks (the payment receipt is several lines).
 const cleanLines = (s, n) => String(s || '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
 
-export default handler(['POST'], async (req, res) => {
+export default handler(['POST', 'GET', 'PATCH', 'DELETE'], async (req, res) => {
+  // The print network in the app's admin shares this function (the free plan allows 12).
+  if (req.query && req.query.admin) return printAdmin(req, res);
+  if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
   const auth = String(req.headers.authorization || '');
   await verifyVercelToken(auth.startsWith('Bearer ') ? auth.slice(7) : '');
   const b = await readJson(req);

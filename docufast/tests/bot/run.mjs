@@ -36,6 +36,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (url.includes('graph.facebook.com') && url.endsWith('/flows')) return ok({ id: 'FLOW1', success: true });
   if (url.includes('graph.facebook.com')) return ok({ url: 'https://media.test/x', mime_type: 'application/pdf' });
   if (url.includes('media.test')) return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(100), headers: { get: () => 'application/pdf' } };
+  if (url.includes('/api/scans/')) return url.includes('k=GOODKEY234') ? { ok: true, status: 200 } : { ok: false, status: 403 };
   if (url.endsWith('/api/feedback')) return body.message?.length >= 3 ? ok({ ok: true }) : ok({ error: 'Please write a few words.' }, 400);
   throw new Error('unexpected fetch ' + url);
 };
@@ -188,6 +189,12 @@ r = await say(WA, pdf); r = await say(WA, tap('pc:1')); r = await say(WA, tap('p
 r = await say(WA, pick('pshop:near')); r = await say(WA, tap('pf:online')); r = await say(WA, tap('pfin:none'));
 const nr = calls.filter(([u, b]) => b?.action === 'create').pop()[1]; assert.equal(nr.finishing, undefined); ok('"No, just print" sends no finishing');
 delete shops[1].prices.spiral; delete shops[1].prices.laminate;
+
+// a paid scan: the print page pre-types "SCAN <code> <key>"; the bot answers with the PDF
+r = await say(WA, t('scan SAB2CD goodkey234'));
+assert.equal(r[0].type, 'document'); assert.match(r[0].document.link, /\/api\/scans\/SAB2CD\/file\?f=pdf&k=GOODKEY234$/); ok('SCAN code key: PDF sent as a document');
+r = await say(WA, t('SCAN SAB2CD WRONGKEY99'));
+assert.equal(r[0].type, 'text'); assert.match(bodyOf(r[0]), /not valid/); ok('wrong scan key: no file');
 
 // unpaid print in My orders
 r = await say(WA, tap('orders'));

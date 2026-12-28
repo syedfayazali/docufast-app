@@ -683,6 +683,9 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
     return send(buttons(ok ? N.feedbackThanks : N.feedbackFail, [{ id: 'menu', title: L.menuBtn }, ...(ok ? [] : [{ id: 'contact', title: 'Talk to us' }])]));
   }
   if (reply === 'orders') { for (const m of await myOrders(admin, wa, lang)) await send(m); return; }
+  // A paid scan from a shop: the customer sends "SCAN <code> <key>" (pre-typed by the print page) and gets the PDF.
+  const scanAsk = !ig && /^SCAN\s+(S[A-Z0-9]{5})\s+([A-Z0-9]{10})$/i.exec(String(body || '').trim());
+  if (scanAsk) return send(await scanFile(scanAsk[1].toUpperCase(), scanAsk[2].toUpperCase()));
   // Jobs, scholarships, exams and schemes: the same live list as Updates in the app.
   if (reply === 'updates' || (!TEXT_STATES.includes(s.state) && /^(jobs?|updates?|scholarships?|exams?|schemes?|notifications?)$/i.test(body || ''))) {
     return send(await openUpdates(admin, lang));
@@ -1933,4 +1936,14 @@ async function openUpdates(admin, lang) {
   const day = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const lines = data.map((o) => `*${o.title}*\n${OPP_KIND[o.kind] || 'Update'}${o.region ? ' · ' + o.region : ''} · last date ${day(o.last_date)}\nhttps://app.docufastindia.com/updates/${o.id}`);
   return buttons(`Open now 👇\n\n${lines.join('\n\n')}\n\nTap a link to see who can apply, the documents you need, and to apply with DocuFast. DocuFast is not the recruiting body; always check the official notice.`.slice(0, 1024), [{ id: 'menu', title: L.menuBtn }]);
+}
+
+// The customer's paid scan as a WhatsApp document (WhatsApp fetches it from the print site with the scan's key).
+async function scanFile(code, key, fetchImpl = fetch) {
+  const url = `${PRINT_BASE}/api/scans/${code}/file?f=pdf&k=${key}`;
+  try {
+    const r = await fetchImpl(url);
+    if (!r.ok) return text(r.status === 404 ? 'This scan is not ready or has expired. Scans are kept for 24 hours after paying.' : 'This scan link is not valid. Please tap WhatsApp again on the scan page.');
+  } catch { return text('Could not get your scan right now. Please try again in a minute.'); }
+  return { type: 'document', document: { link: url, filename: `Scan ${code}.pdf`, caption: `Your scan ${code} 📄\nKept for you here. Our copy is deleted within 24 hours.` } };
 }

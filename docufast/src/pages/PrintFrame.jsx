@@ -5,6 +5,7 @@ import { PRINT_BASE, cachedShop, getPrintRef, printUrl, statusUrl } from "@/lib/
 import { useAuth } from "@/lib/AuthContext";
 import { clearSharedFiles, getSharedFiles, rememberShop } from "@/lib/sharedFiles";
 import { closePayWindow } from "@/lib/native";
+import { addMyDocument } from "@/lib/myDocuments";
 
 // Ordering and tracking prints inside the app: the print system's customer pages run in a frame
 // under the app's own top bar, so the customer never leaves the app.
@@ -57,6 +58,16 @@ export default function PrintFrame({ mode }) {
           clearSharedFiles();
         }).catch(() => {});
       }
+      // A paid scan from the shop: save the PDF in My Documents (only our own print site's scan files).
+      if (e.data.type === "saveScan" && user && e.source === frameRef.current?.contentWindow) {
+        const reply = (ok) => frameRef.current?.contentWindow?.postMessage({ source: "docufast-app", type: "scanSaved", ok }, PRINT_BASE);
+        let url = null;
+        try { url = new URL(String(e.data.url)); } catch { url = null; }
+        if (!url || url.origin !== PRINT_BASE || !/^\/api\/scans\/S[A-Z0-9]{5}\/file$/.test(url.pathname)) { reply(false); return; }
+        const name = String(e.data.name || "Scan").replace(/[\\/:*?"<>|]/g, " ").trim().slice(0, 80) || "Scan";
+        fetch(url.href).then((r) => (r.ok ? r.blob() : Promise.reject(new Error("file")))).then((b) =>
+          addMyDocument(new File([b], name + ".pdf", { type: "application/pdf" }), name)).then(() => reply(true), () => reply(false));
+      }
       if (e.data.type === "order") {
         closePayWindow();
         try { Object.keys(sessionStorage).filter((k) => k.startsWith("df_my_prints")).forEach((k) => sessionStorage.removeItem(k)); } catch { /* ignore */ }
@@ -64,7 +75,7 @@ export default function PrintFrame({ mode }) {
     };
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
-  }, [sharing]);
+  }, [sharing, user]);
   useEffect(() => { if (mode === "order" && slug) rememberShop(slug); }, [mode, slug]);
 
   const back = () => (window.history.length > 1 ? navigate(-1) : navigate(mode === "track" ? "/orders?type=print" : `/print/${slug}`));

@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/print-admin/:path*",
+      "destination": "/api/print-push?admin=:path*"
+    },
+    {
       "source": "/share-target",
       "destination": "/api/share-target"
     },

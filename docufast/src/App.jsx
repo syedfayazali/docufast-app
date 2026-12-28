@@ -59,6 +59,7 @@ const Updates = page(() => import('@/pages/Updates'));
 const UpdateDetail = page(() => import('@/pages/UpdateDetail'));
 const UpdatesForYou = page(() => import('@/pages/UpdatesForYou'));
 const AdminUpdates = page(() => import('@/pages/admin/AdminUpdates'));
+const AdminPrintNetwork = page(() => import('@/pages/admin/AdminPrintNetwork'));
 const AdminNotifications = page(() => import('@/pages/admin/AdminNotifications'));
 const ApplicationDetail = page(() => import('@/pages/ApplicationDetail'));
 const Apply = page(() => import('@/pages/Apply'));
@@ -183,6 +184,7 @@ const AuthenticatedApp = () => {
           <Route path="/admin-enquiries" element={<AdminEnquiries />} />
           <Route path="/admin-notifications" element={<AdminNotifications />} />
           <Route path="/admin-updates" element={<AdminUpdates />} />
+          <Route path="/admin-print" element={<AdminPrintNetwork />} />
           <Route path="/admin-payments" element={<AdminPayments />} />
           <Route path="/admin-appointments" element={<AdminAppointments />} />
           <Route path="/admin-orders" element={<AdminOrders />} />
