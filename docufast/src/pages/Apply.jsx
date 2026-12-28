@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, Upload, X, FileText } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Upload, FileText } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { backend } from "@/api/backend";
@@ -52,7 +52,7 @@ export default function Apply() {
   const [myDocs, setMyDocs] = useState(null);
   const [choosingFor, setChoosingFor] = useState(null);
   React.useEffect(() => { if (user) listMyDocuments().then(setMyDocs).catch(() => setMyDocs([])); }, [user]);
-  const useSaved = (label, doc) => {
+  const pickSaved = (label, doc) => {
     setDocError("");
     setDocs((d) => ({ ...d, [label]: `${doc.title} (from My Documents)` }));
     setFiles((f) => ({ ...f, [label]: { saved: doc } }));
@@ -440,7 +440,7 @@ export default function Apply() {
         </div>
       </main>
       {choosingFor && (
-        <ChooseSaved label={choosingFor} docs={myDocs || []} onPick={(d) => useSaved(choosingFor, d)} onClose={() => setChoosingFor(null)} />
+        <ChooseSaved label={choosingFor} docs={myDocs || []} onPick={(d) => pickSaved(choosingFor, d)} onClose={() => setChoosingFor(null)} />
       )}
       <BottomNav />
     </div>
