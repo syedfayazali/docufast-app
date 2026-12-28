@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Lock, Eye, Download, Share2, Printer, MoreHorizontal, FileText, Image as ImageIcon, IdCard, CreditCard, Plane, Vote, Car, GraduationCap, Camera, Home, Receipt } from "lucide-react";
 import { backend } from "@/api/backend";
 import { DocSpinner } from "@/components/loaders";
@@ -74,40 +74,130 @@ function useThumb(doc, on) {
 
 const STRIP = 64;      // part of a card that shows when it's behind another
 const CARD = 232;      // full card height
+const GAP = 14;        // space under the card at the top
+const HOLD_MS = 420;   // hold this long to pick a card up
+const ORDER_KEY = "df_doc_order";
+const topOf = (k) => (k === 0 ? 0 : CARD + GAP + (k - 1) * STRIP);
+const buzz = () => { try { navigator.vibrate?.(12); } catch { /* no vibration */ } };
+
+// The order the person arranged, kept on this phone. New documents go on top.
+const readOrder = () => { try { return JSON.parse(localStorage.getItem(ORDER_KEY) || "[]"); } catch { return []; } };
+const saveOrder = (ids) => { try { localStorage.setItem(ORDER_KEY, JSON.stringify(ids)); } catch { /* private mode */ } };
+function arrange(docs) {
+  const saved = readOrder();
+  const known = docs.filter((d) => saved.includes(d.id)).sort((a, b) => saved.indexOf(a.id) - saved.indexOf(b.id));
+  return [...docs.filter((d) => !saved.includes(d.id)), ...known].map((d) => d.id);
+}
+/** Move a document to the front or the back of the wallet (from the More menu). */
+export function moveInWallet(docs, id, where) {
+  const ids = arrange(docs).filter((x) => x !== id);
+  saveOrder(where === "front" ? [id, ...ids] : [...ids, id]);
+}
 
 /**
- * My Documents as a wallet: cards overlap so every name shows; tap one and it slides forward
- * with its picture and buttons. The first card starts open.
+ * My Documents as a wallet: cards overlap so every name shows.
+ * Tap a card: it comes to the top with its picture and buttons (tap the top card to view it).
+ * Hold a card, then drag it up or down: it moves there, and the order is kept.
  */
-export default function DocWallet({ docs, refs, busy, onView, onSave, onShare, onPrint, onMore }) {
-  const [open, setOpen] = useState(docs[0]?.id);
-  useEffect(() => { if (!docs.some((d) => d.id === open)) setOpen(docs[0]?.id); }, [docs, open]);
-  const openIdx = docs.findIndex((d) => d.id === open);
+export default function DocWallet({ docs, refs, busy, onView, onSave, onShare, onPrint, onMore, version = 0 }) {
+  const [order, setOrder] = useState(() => arrange(docs));
+  const [open, setOpen] = useState(null);
+  const [drag, setDrag] = useState(null);          // only while a card is held: { id, dy }
+  const g = useRef(null);                          // the touch in progress, kept out of re-renders
+  const timer = useRef(null);
+  const box = useRef(null);
+  useEffect(() => { setOrder(arrange(docs)); }, [docs, version]);
+
+  const byId = Object.fromEntries(docs.map((d) => [d.id, d]));
+  const ids = order.filter((id) => byId[id]);
+  const top = open && ids.includes(open) ? open : ids[0];
+  const view = [top, ...ids.filter((id) => id !== top)];    // the open card on top, the rest in the saved order
+
+  const target = (d) => {
+    const y = topOf(view.indexOf(d.id)) + d.dy;
+    let best = 0, bd = Infinity;
+    view.forEach((_, k) => { const dd = Math.abs(topOf(k) - y); if (dd < bd) { bd = dd; best = k; } });
+    return best;
+  };
+  const shown = (() => {
+    if (!drag) return view;
+    const rest = view.filter((id) => id !== drag.id);
+    rest.splice(target(drag), 0, drag.id);
+    return rest;
+  })();
+
+  // While a card is held, the page must not scroll under the finger.
+  useEffect(() => {
+    const el = box.current; if (!el) return undefined;
+    const stop = (e) => { if (g.current?.held) e.preventDefault(); };
+    el.addEventListener("touchmove", stop, { passive: false });
+    return () => el.removeEventListener("touchmove", stop);
+  }, []);
+
+  const down = (e, id) => {
+    if (e.button > 0 || e.target.closest("[data-act]")) return;     // the buttons on a card do their own thing
+    g.current = { id, y0: e.clientY, x0: e.clientX, held: false, moved: false, pid: e.pointerId, el: e.currentTarget };
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const t = g.current;
+      if (!t || t.id !== id || t.moved) return;
+      t.held = true; buzz();
+      try { t.el.setPointerCapture(t.pid); } catch { /* fine */ }
+      setDrag({ id, dy: 0 });
+    }, HOLD_MS);
+  };
+  const move = (e) => {
+    const t = g.current; if (!t) return;
+    const dy = e.clientY - t.y0;
+    if (!t.held) { if (Math.hypot(dy, e.clientX - t.x0) > 8) { t.moved = true; clearTimeout(timer.current); } return; }
+    setDrag({ id: t.id, dy });
+  };
+  const up = () => {
+    clearTimeout(timer.current);
+    const t = g.current; g.current = null;
+    if (!t || !t.held) return;
+    g.lastHeld = Date.now();
+    const next = shown;
+    setDrag(null);
+    // The saved order follows what the person sees, with the top card in its new place.
+    setOrder(next); saveOrder(next); setOpen(next[0]);
+  };
+  const tap = (d) => {
+    if (g.lastHeld && Date.now() - g.lastHeld < 400) return;      // the end of a hold is not a tap
+    if (d.id === top) onView(d); else setOpen(d.id);
+  };
 
   return (
     <div className="pb-2">
-      {docs.map((d, i) => {
-        const isOpen = d.id === open;
-        // A card overlaps the one above it, except right after the open card (so that one shows in full).
-        const mt = i === 0 ? 0 : i === openIdx + 1 ? 14 : -(CARD - STRIP);
-        return (
-          <WalletCard key={d.id} doc={d} isOpen={isOpen} z={i} mt={mt} issuedFor={d.source === "issued" ? refs[d.application_id] || "your order" : null}
-            busy={busy} onTap={() => (isOpen ? onView(d) : setOpen(d.id))}
-            onView={() => onView(d)} onSave={() => onSave(d)} onShare={() => onShare(d)} onPrint={() => onPrint(d)} onMore={() => onMore(d)} />
-        );
-      })}
-      {docs.length > 1 && <p className="mt-3 text-center text-[11px] text-muted-foreground">Tap a card to bring it forward · tap the open card to view it</p>}
+      {/* Only the top card shows in full; the last one shows just its name strip like the others. */}
+      <div ref={box} className="relative" style={{ height: ids.length < 2 ? (ids.length ? CARD : 0) : topOf(ids.length - 1) + STRIP, overflowX: "visible", overflowY: "clip" }}>
+        {docs.map((d) => {
+          const k = shown.indexOf(d.id);
+          const held = drag?.id === d.id;
+          const y = held ? topOf(view.indexOf(d.id)) + drag.dy : topOf(k);
+          return (
+            <WalletCard key={d.id} doc={d} isOpen={d.id === top && !drag} held={held} y={y} z={held ? 99 : k + 1}
+              issuedFor={d.source === "issued" ? refs[d.application_id] || "your order" : null}
+              busy={busy} onTap={() => tap(d)}
+              onPointerDown={(e) => down(e, d.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}
+              onView={() => onView(d)} onSave={() => onSave(d)} onShare={() => onShare(d)} onPrint={() => onPrint(d)} onMore={() => onMore(d)} />
+          );
+        })}
+      </div>
+      {docs.length > 1 && <p className="mt-3 text-center text-[11px] text-muted-foreground">Tap a card to bring it up · hold a card and drag to move it</p>}
     </div>
   );
 }
 
-function WalletCard({ doc, isOpen, z, mt, issuedFor, busy, onTap, onView, onSave, onShare, onPrint, onMore }) {
+function WalletCard({ doc, isOpen, held, y, z, issuedFor, busy, onTap, onView, onSave, onShare, onPrint, onMore, ...touch }) {
   const { color, Icon } = kindOf(doc);
   const thumb = useThumb(doc, isOpen);
   return (
-    <article
-      style={{ marginTop: mt, zIndex: z + 1, height: CARD, backgroundColor: color }}
-      className={cn("relative overflow-hidden rounded-[22px] text-white shadow-[0_-6px_18px_rgba(10,46,110,0.18)] transition-[margin] duration-300 ease-out")}
+    <article {...touch}
+      style={{ transform: `translateY(${y}px) scale(${held ? 1.03 : 1})`, zIndex: z, height: CARD, backgroundColor: color, touchAction: "pan-y",
+        transition: held ? "none" : "transform 320ms cubic-bezier(.2,.8,.2,1), box-shadow 200ms",
+        boxShadow: held ? "0 22px 40px rgba(10,46,110,0.35)" : "0 -6px 18px rgba(10,46,110,0.18)" }}
+      className="absolute inset-x-0 top-0 select-none overflow-hidden rounded-[22px] text-white [-webkit-touch-callout:none]"
     >
       <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/10" />
       <span aria-hidden="true" className="pointer-events-none absolute -right-2 top-10 h-24 w-24 rounded-full bg-white/5" />
@@ -128,14 +218,14 @@ function WalletCard({ doc, isOpen, z, mt, issuedFor, busy, onTap, onView, onSave
           </div>
           <div className="relative h-[100px] w-[76px] shrink-0 overflow-hidden rounded-lg bg-white shadow-md">
             {thumb === "locked" ? <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-[10px] font-semibold text-slate-500"><Lock className="h-5 w-5" />Locked PDF</span>
-              : thumb ? <img src={thumb} alt="" className="h-full w-full object-cover object-top" draggable={false} />
+              : thumb ? <img src={thumb} alt="" className="pointer-events-none h-full w-full object-cover object-top" draggable={false} />
               : <span className="flex h-full w-full items-center justify-center text-slate-400">{isOpen ? <DocSpinner className="h-5 w-5" /> : <Icon className="h-6 w-6" />}</span>}
           </div>
         </div>
       </button>
       <div className="absolute inset-x-2 bottom-2 grid h-[50px] grid-cols-5 rounded-2xl bg-white text-navy">
         {[[Eye, "View", onView, "v"], [Download, "Save", onSave, "s"], [Share2, "Share", onShare, "h"], [Printer, "Print", onPrint, "p"], [MoreHorizontal, "More", onMore, "m"]].map(([I, l, fn, k]) => (
-          <button key={l} type="button" onClick={fn} tabIndex={isOpen ? 0 : -1} disabled={busy === `${k}${doc.id}`} className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold disabled:opacity-60">
+          <button key={l} type="button" data-act onClick={fn} tabIndex={isOpen ? 0 : -1} disabled={busy === `${k}${doc.id}`} className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold disabled:opacity-60">
             {busy === `${k}${doc.id}` ? <DocSpinner className="h-4 w-4" /> : <I className="h-4 w-4" />}{l}
           </button>
         ))}

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileText, Image as ImageIcon, Plus, Eye, Download, Share2, Printer, Trash2, Search, X, Check, FolderOpen, Pencil, Camera } from "lucide-react";
+import { FileText, Image as ImageIcon, Plus, Eye, Download, Share2, Printer, Trash2, Search, X, Check, FolderOpen, Pencil, Camera, ArrowUpToLine, ArrowDownToLine } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { SkeletonList, DocSpinner } from "@/components/loaders";
@@ -10,7 +10,7 @@ import { dfConfirm } from "@/lib/dialog";
 import useBackClose from "@/lib/useBackClose";
 import { cn } from "@/lib/utils";
 import DocViewer from "@/components/DocViewer";
-import Wallet from "@/components/DocWallet";
+import Wallet, { moveInWallet } from "@/components/DocWallet";
 import { t } from "@/lib/i18n";
 import {
   DOC_TITLES, addMyDocument, listMyDocuments, printDocuments, removeMyDocument, saveDocument, shareDocuments,
@@ -32,6 +32,7 @@ export default function MyDocuments() {
   const [busy, setBusy] = useState("");
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState(null);
+  const [walletV, setWalletV] = useState(0);   // bumped when the More menu moves a card
 
   const load = () => listMyDocuments().then(setDocs).catch(() => setDocs([]));
   useEffect(() => {
@@ -104,7 +105,7 @@ export default function MyDocuments() {
               onSave={(d) => run(`s${d.id}`, () => saveDocument(d), "Saved")}
               onShare={(d) => run(`h${d.id}`, () => shareDocuments([d]))}
               onPrint={(d) => run(`p${d.id}`, () => printDocuments([d], navigate))}
-              onMore={setMenuFor} />
+              onMore={setMenuFor} version={walletV} />
           ) : shown.map((d) => {
             const Icon = isImage(d) ? ImageIcon : FileText;
             const on = picked.includes(d.id);
@@ -164,6 +165,10 @@ export default function MyDocuments() {
         <Sheet title={menuFor.title} onClose={() => setMenuFor(null)}>
           <div className="space-y-1">
             <button type="button" onClick={() => { const d = menuFor; setMenuFor(null); view(d); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-sm font-semibold text-navy hover:bg-secondary"><Eye className="h-5 w-5" /> Open</button>
+            {docs?.length > 1 && <>
+              <button type="button" onClick={() => { moveInWallet(docs, menuFor.id, "front"); setMenuFor(null); setWalletV((v) => v + 1); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-sm font-semibold text-navy hover:bg-secondary"><ArrowUpToLine className="h-5 w-5" /> Move to the front</button>
+              <button type="button" onClick={() => { moveInWallet(docs, menuFor.id, "back"); setMenuFor(null); setWalletV((v) => v + 1); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-sm font-semibold text-navy hover:bg-secondary"><ArrowDownToLine className="h-5 w-5" /> Move to the back</button>
+            </>}
             {menuFor.source === "upload" && <button type="button" onClick={() => { const d = menuFor; setMenuFor(null); setRenaming(d); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-sm font-semibold text-navy hover:bg-secondary"><Pencil className="h-5 w-5" /> Rename</button>}
             {menuFor.source === "upload" ? <button type="button" onClick={() => { const d = menuFor; setMenuFor(null); remove(d); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-sm font-semibold text-red-600 hover:bg-red-50"><Trash2 className="h-5 w-5" /> Delete</button>
               : <p className="px-2 py-2 text-xs text-muted-foreground">Issued by DocuFast. It stays in your account.</p>}
