@@ -1,20 +1,17 @@
 import { catLabel } from "@/lib/labels";
-import { t } from "@/lib/i18n";
+import { t, tf } from "@/lib/i18n";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Search, ShieldCheck, Headphones, ChevronRight, Calendar, Truck, Printer } from "lucide-react";
+import { ShieldCheck, Headphones, Calendar, Truck, Printer, FilePlus2, MessageCircle } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import LiveOrderCard from "@/components/LiveOrderCard";
 import BannerCarousel from "@/components/BannerCarousel";
-import Footer from "@/components/Footer";
 import AppTour from "@/components/AppTour";
-import ServiceCard from "@/components/ServiceCard";
-import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
-import { categoryList, loadCategories, sortServices } from "@/lib/catalog";
+import { categoryList, categoryMeta, loadCategories, sortServices } from "@/lib/catalog";
 import { useAuth } from "@/lib/AuthContext";
-import { SkeletonList, ServiceCardSkeleton, SearchingLoader, SearchNotFound } from "@/components/loaders";
+import { SearchingLoader, SearchNotFound } from "@/components/loaders";
 
 
 
@@ -56,20 +53,50 @@ export default function Home() {
     : categories.map((c) => (services || []).find((s) => s.category === c.name)).filter(Boolean); // one popular service per category
   const suggestions = ["Passport", "PAN", "Certificate", "GST", "Property"];
 
+  const { user } = useAuth();
+  const first = (user?.full_name || "").trim().split(/\s+/)[0];
+  // Quick chips: the most-ordered kinds of service (falls back to the first services if a name is missing).
+  const CHIPS = [["Passport", "Passport"], ["PAN card", "PAN"], ["Income certificate", "Income Certificate"], ["Aadhaar PVC", "Aadhaar PVC"]];
+  const price = (s) => (Number(s.service_charge) || 0) + (Number(s.other_charges) || 0);
+  const TILES = [
+    { to: "/services", label: "Start a service", sub: services ? `${services.length} services · ${categories.length} categories` : "All our services", icon: FilePlus2, main: true },
+    { to: "/print", label: "Print near you", sub: "Shops around you", icon: Printer, tile: "bg-sky-50 text-sky-700" },
+    { to: "/send", label: "Send a parcel", sub: "Book & track", icon: Truck, tile: "bg-amber-50 text-amber-700" },
+    { to: "/book-appointment", label: "Book a visit", sub: "Office or call back", icon: Calendar, tile: "bg-violet-50 text-violet-700" },
+  ];
+
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header showSearch onSearch={setQuery} searchValue={query} />
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-4">
+      <Header
+        showSearch
+        onSearch={setQuery}
+        searchValue={query}
+        searchPlaceholder={t("Search: passport, PAN, income certificate…")}
+        intro={!query.trim() && (
+          <>
+            <h1 className="font-heading text-2xl font-extrabold leading-tight">{first ? t("Hi {name}, what do you need today?", { name: first }) : t("What do you need today?")}</h1>
+            <p className="mt-0.5 text-[13px] text-white/70">{t("Passport, PAN, certificates, printing and more")}</p>
+          </>
+        )}
+        belowSearch={!query.trim() && (
+          <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">
+            {CHIPS.map(([label, q2]) => (
+              <button key={label} type="button" onClick={() => setQuery(q2)} className="shrink-0 rounded-full bg-white/12 bg-[#163F85] px-3.5 py-2 text-[12.5px] font-semibold text-white">{t(label)}</button>
+            ))}
+          </div>
+        )}
+      />
+      <main className="mx-auto max-w-5xl px-4 pb-32 pt-4">
         {query.trim() ? (
-          /* Search results: shown straight under the search box */
+          /* Search results: name and price straight under the search box */
           <section aria-label="Search results">
             <div className="flex items-center justify-between px-1">
-              <h2 className="font-heading text-base font-bold text-foreground">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 {searching || services === null ? t("Searching…") : t(results.length === 1 ? "1 result for \"{q}\"" : "{n} results for \"{q}\"", { n: results.length, q })}
               </h2>
               <button onClick={() => setQuery("")} className="text-xs font-semibold text-gold">{t("Clear")}</button>
             </div>
-            <div className="mt-3 space-y-3">
+            <div className="mt-2">
               {searching || services === null ? (
                 <SearchingLoader query={query.trim()} />
               ) : results.length === 0 ? (
@@ -84,126 +111,53 @@ export default function Home() {
                   }
                 />
               ) : (
-                results.map((s) => <ServiceCard key={s.id} service={s} />)
+                <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-card">
+                  {results.map((s, i) => {
+                    const { icon: Icon, color } = categoryMeta(s.category);
+                    return (
+                      <Link key={s.id} to={`/service/${s.id}`} className={`flex items-center gap-3 px-3.5 py-3 ${i ? "border-t border-border" : ""}`}>
+                        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${color}`}><Icon className="h-5 w-5" /></span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-bold text-navy">{tf(s, "name")}</span>
+                          <span className="block truncate text-[11.5px] text-muted-foreground">{catLabel(s.category)}</span>
+                        </span>
+                        <span className="text-sm font-extrabold text-[#9A5B00]">₹{price(s).toLocaleString("en-IN")}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
               )}
             </div>
-            <Link to="/services" className="mt-4 block text-center text-xs font-semibold text-gold">{t("Browse all services")}</Link>
+            <a href="https://wa.me/918374968022" target="_blank" rel="noopener" className="mt-3 flex items-center gap-2.5 rounded-2xl bg-emerald-50 px-3.5 py-3 text-[12.5px] text-emerald-900">
+              <MessageCircle className="h-5 w-5 shrink-0" />
+              <span><b>{t("Can't find it?")}</b> {t("Ask us on WhatsApp, we'll tell you the price.")}</span>
+            </a>
           </section>
         ) : (
         <>
         {/* Promotions: slide one by one (managed in Admin › Banners) */}
         <BannerCarousel />
 
-        {/* Trust banner */}
-        <div className="overflow-hidden rounded-2xl bg-navy p-5 text-white">
-          <div className="flex items-center gap-2 text-gold">
-            <ShieldCheck className="h-5 w-5" />
-            <span className="text-sm font-semibold">{t("No Hidden Charges")}</span>
-          </div>
-          <p className="mt-1.5 text-sm text-white/75">
-            {t("You pay only our service charge. Any official fee is shown separately and paid by you directly to the department.")}
-          </p>
-          <p className="mt-2 text-[11px] text-white/60">
-            {t("Independent private document-help service. Not a government website and not connected with any government body.")}
-          </p>
-        </div>
-
-        {/* DocuFast Delivery */}
-        <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-white shadow-card">
-          <div className="flex items-center gap-3 p-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><Truck className="h-5 w-5" /></div>
-            <div className="min-w-0">
-              <p className="font-heading text-sm font-bold text-foreground">{t("DocuFast Delivery")}</p>
-              <p className="text-xs text-muted-foreground">{t("Send documents and parcels anywhere in India. Book and pay online.")}</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 border-t border-border text-sm font-semibold">
-            <Link to="/send" className="py-3 text-center text-navy">{t("Send a parcel")}</Link>
-            <Link to="/shipments" className="border-l border-border py-3 text-center text-gold">{t("Track")}</Link>
-          </div>
-        </div>
-
-        {/* Print near you */}
-        <Link to="/print" className="mt-3 flex items-center gap-3 rounded-2xl border border-border bg-white p-4 shadow-card">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><Printer className="h-5 w-5" /></div>
-          <div className="min-w-0 flex-1">
-            <p className="font-heading text-sm font-bold text-foreground">{t("Print near you")} <span className="ml-1 rounded bg-gold px-1.5 py-0.5 align-middle text-[10px] font-bold text-navy">{t("NEW")}</span></p>
-            <p className="text-xs text-muted-foreground">{t("Partnered shops around you. Upload, pay, collect or get it delivered.")}</p>
-          </div>
-          <ChevronRight className="h-5 w-5 text-muted-foreground" />
-        </Link>
-
-        {/* Categories */}
-        <h2 className="mt-6 px-1 font-heading text-base font-bold text-foreground">{t("Service Categories")}</h2>
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {categories.map(({ name, icon: Icon, color, blurb }, i) => (
-            <button
-              key={name}
-              onClick={() => navigate(`/services/${encodeURIComponent(name)}`)}
-              className={`flex flex-col items-center gap-2 rounded-2xl border border-border bg-white p-4 text-center shadow-card transition-all hover:border-gold/60 ${
-                categories.length % 2 && i === categories.length - 1 ? "col-span-2 sm:col-span-1" : ""}`}
-            >
-              <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${color}`}>
-                <Icon className="h-5 w-5" />
-              </div>
-              <span className="text-xs font-semibold text-foreground">{catLabel(name)}</span>
-              <span className="text-[10px] leading-tight text-muted-foreground">{t(blurb)}</span>
-            </button>
+        <h2 className="mt-5 px-1 font-heading text-[15px] font-extrabold text-navy">{t("What would you like to do?")}</h2>
+        <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {TILES.map(({ to, label, sub, icon: Icon, tile, main }) => (
+            <Link key={to} to={to} className={`flex min-h-[112px] flex-col justify-between rounded-[18px] p-4 shadow-card ${main ? "bg-navy text-white" : "border border-border bg-white text-navy"}`}>
+              <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${main ? "bg-gold/20 text-gold" : tile}`}><Icon className="h-[22px] w-[22px]" /></span>
+              <span>
+                <span className="block text-[15px] font-extrabold leading-tight">{t(label)}</span>
+                <span className={`mt-0.5 block text-[11.5px] ${main ? "text-white/70" : "text-muted-foreground"}`}>{t(sub)}</span>
+              </span>
+            </Link>
           ))}
         </div>
 
-        {/* Search results / featured */}
-        <div className="mt-6 flex items-center justify-between px-1">
-          <h2 className="font-heading text-base font-bold text-foreground">
-            {t("Featured Services")}
-          </h2>
-          <Link to="/services" className="text-xs font-semibold text-gold">{t("View all")}</Link>
-        </div>
-        <div className="mt-3 space-y-3">
-          {services === null ? (
-            <SkeletonList count={3} as={ServiceCardSkeleton} />
-          ) : results.length === 0 ? (
-            <EmptyState icon={Search} title={t("No services yet")} description={t("Services will appear here soon.")} />
-          ) : (
-            results.map((s) => <ServiceCard key={s.id} service={s} />)
-          )}
-        </div>
-
-        {/* Book appointment */}
-        <Link
-          to="/book-appointment"
-          className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-white p-4 shadow-card"
-        >
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gold/10 text-gold">
-            <Calendar className="h-5 w-5" />
-          </div>
-          <div className="flex-1">
-            <h3 className="font-heading text-sm font-semibold text-foreground">{t("Book an Appointment")}</h3>
-            <p className="text-xs text-muted-foreground">{t("Pick a time to visit us or get a call.")}</p>
-          </div>
-          <span className="text-xs font-semibold text-gold">{t("Book Now")}</span>
-          <ChevronRight className="h-5 w-5 text-muted-foreground" />
-        </Link>
-
-        {/* Need help */}
-        <Link
-          to="/help"
-          className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-white p-4 shadow-card"
-        >
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gold/10 text-gold">
-            <Headphones className="h-5 w-5" />
-          </div>
-          <div className="flex-1">
-            <h3 className="font-heading text-sm font-semibold text-foreground">{t("Need Help?")}</h3>
-            <p className="text-xs text-muted-foreground">{t("Talk to DocuFast India support.")}</p>
-          </div>
-          <span className="text-xs font-semibold text-gold">{t("Contact Support")}</span>
-          <ChevronRight className="h-5 w-5 text-muted-foreground" />
-        </Link>
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11.5px] text-muted-foreground">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+          {t("No hidden charges · Independent private service")}
+        </p>
         </>
         )}
       </main>
-      <Footer />
       <LiveOrderCard />
       <AppTour enabled={isAuthenticated} />
       <BottomNav />

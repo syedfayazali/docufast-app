@@ -429,7 +429,7 @@ export default function Apply() {
               </button>
             ) : (
               <button onClick={submit} disabled={submitting || !agreed} title={agreed ? "" : "Tick the box above first"} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gold py-3 text-sm font-bold text-navy disabled:opacity-60">
-                {submitting ? <ButtonLoader>Saving…</ButtonLoader> : `Pay ₹${(service?.service_charge || 0) + (service?.other_charges || 0)} & Submit`}
+                {submitting ? <ButtonLoader>Saving…</ButtonLoader> : `Pay ₹${(service?.service_charge || 0) + (service?.other_charges || 0)} & Submit to DocuFast`}
               </button>
             )}
           </div>

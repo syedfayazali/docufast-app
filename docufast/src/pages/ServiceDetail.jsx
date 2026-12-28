@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { t, tf } from "@/lib/i18n";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Clock, ShieldCheck, FileText, UserCheck, ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, ShieldCheck, UserCheck, ArrowRight, ExternalLink } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
@@ -226,7 +226,7 @@ export default function ServiceDetail() {
             onClick={() => navigate(`/apply/${service.id}`)}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-gold py-3.5 text-sm font-bold text-navy shadow-navy transition-transform active:scale-[0.98]"
           >
-            {t("Submit to DocuFast")} <ArrowRight className="h-4 w-4" />
+            {t("Start")} · ₹{((service.service_charge || 0) + (service.other_charges || 0)).toLocaleString("en-IN")} <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       </main>

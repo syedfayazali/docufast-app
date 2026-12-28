@@ -7,7 +7,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { useAuth } from "@/lib/AuthContext";
 import useNotifDot from "@/lib/useNotifDot";
 
-export default function Header({ title, showSearch = false, onSearch, searchValue }) {
+export default function Header({ title, showSearch = false, onSearch, searchValue, intro, belowSearch, searchPlaceholder }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const dot = useNotifDot(user);
@@ -46,6 +46,7 @@ export default function Header({ title, showSearch = false, onSearch, searchValu
           <h1 className="font-heading text-xl font-bold text-white">{title}</h1>
         </div>
       )}
+      {intro && <div className="mx-auto max-w-5xl px-4 pb-3">{intro}</div>}
       {showSearch && (
         <div className="mx-auto max-w-5xl px-4 pb-4">
           <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 shadow-card">
@@ -53,7 +54,7 @@ export default function Header({ title, showSearch = false, onSearch, searchValu
             <input
               {...(searchValue !== undefined ? { value: searchValue } : {})}
               onChange={(e) => onSearch?.(e.target.value)}
-              placeholder={t("What service do you need?")}
+              placeholder={searchPlaceholder || t("What service do you need?")}
               enterKeyHint="search"
               className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
@@ -63,6 +64,7 @@ export default function Header({ title, showSearch = false, onSearch, searchValu
               </button>
             )}
           </div>
+          {belowSearch}
         </div>
       )}
     </header>

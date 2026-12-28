@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { t, tf } from "@/lib/i18n";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { FolderOpen, Pencil, FileText, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar, MessageSquareText, Compass } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
@@ -237,6 +237,13 @@ export default function Profile() {
         >
           <LogOut className="h-4 w-4" /> {t("Logout")}
         </button>
+        {/* The legal links that used to sit at the bottom of Home */}
+        <nav aria-label="Legal" className="mt-4 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
+          {[["/about", "About"], ["/terms", "Terms"], ["/privacy", "Privacy"], ["/refund-policy", "Refunds"], ["/contact", "Contact"], ["/delete-account", "Delete account"]].map(([to, l]) => (
+            <Link key={to} to={to} className="py-1 hover:text-navy">{t(l)}</Link>
+          ))}
+        </nav>
+        <p className="mt-2 text-center text-[10.5px] leading-relaxed text-muted-foreground">{t("DocuFast India is an independent private service, not a government office.")}</p>
       </main>
       <BottomNav />
     </div>
