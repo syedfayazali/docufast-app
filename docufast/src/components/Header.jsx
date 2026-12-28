@@ -52,7 +52,7 @@ export default function Header({ title, subtitle, back, right, showSearch = fals
           )}
           <div className="min-w-0 flex-1">
             <h1 className="font-heading text-[21px] font-extrabold leading-tight text-white">{title}</h1>
-            {subtitle && <p className="mt-0.5 truncate text-xs text-[#C9D3E8]">{subtitle}</p>}
+            {subtitle && <p className="mt-0.5 text-xs leading-snug text-[#C9D3E8]">{subtitle}</p>}
           </div>
           {right}
         </div>

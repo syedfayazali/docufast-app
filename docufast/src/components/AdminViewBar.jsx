@@ -2,20 +2,22 @@ import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Shield } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
-import { isAdmin, setCustomerView, viewingAsCustomer } from "@/lib/adminMode";
+import { isAdmin, setCustomerView, viewingAsCustomer, bottomNavMounted } from "@/lib/adminMode";
 
 // Shown to an admin who is looking at the customer app: one tap back to the admin area.
+// On pages with the bottom bar, the bar shows this button itself (so it never covers the page).
 export default function AdminViewBar() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [on, setOn] = useState(viewingAsCustomer());
+  const [inNav, setInNav] = useState(bottomNavMounted());
   useEffect(() => {
-    const f = () => setOn(viewingAsCustomer());
+    const f = () => { setOn(viewingAsCustomer()); setInNav(bottomNavMounted()); };
     window.addEventListener("df-admin-view", f);
     return () => window.removeEventListener("df-admin-view", f);
   }, []);
-  if (!isAdmin(user) || !on || pathname.startsWith("/admin") || pathname === "/service-editor") return null;
+  if (!isAdmin(user) || !on || inNav || pathname.startsWith("/admin") || pathname === "/service-editor") return null;
   return (
     <button
       type="button"

@@ -23,37 +23,39 @@ export function Stars({ size = "h-3.5 w-3.5" }) {
 }
 
 export function ShopRow({ s }) {
-  // B1 design: shop tile, name and distance, a Print button, and the page prices on one line.
+  // B1 design: shop tile with the full name (wraps, never cut off) and its status, the prices and
+  // hours as small tags, then Print and Directions as two equal buttons in their own row.
   return (
-    <div className={`rounded-2xl border bg-white p-4 shadow-card ${s.featured ? "border-amber-300" : "border-border"} ${s.canPrint ? "" : "opacity-75"}`}>
-      <div className="flex items-center gap-3">
-        <Link to={`/print/${s.slug}`} state={{ shop: s }} className="flex min-w-0 flex-1 items-center gap-3">
-          {s.logo
-            ? <img src={logoUrl(s.logo)} alt="" width="44" height="44" loading="lazy" className="h-11 w-11 shrink-0 rounded-xl border border-border bg-white object-cover" />
-            : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><Store className="h-5 w-5" /></span>}
-          <span className="min-w-0">
-            {s.featured && <span className="block text-[10px] font-bold uppercase tracking-wide text-amber-700" title="This shop paid to be shown here. The list below is in the normal order.">Featured · Ad</span>}
-            <span className="block truncate font-heading text-[15px] font-extrabold text-navy">{s.name}</span>
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-muted-foreground">
-              <span className={`h-1.5 w-1.5 rounded-full ${s.canPrint ? "bg-emerald-500" : "bg-slate-400"}`} />
-              <span className={s.canPrint ? "font-semibold text-emerald-700" : "font-semibold text-slate-500"}>{s.canPrint ? "Online" : s.openNow === false ? "Closed" : "Printer offline"}</span>
-              {s.km != null && <span>· {km(s.km)}</span>}
-              {s.reviews > 0 && <span className="inline-flex items-center gap-0.5">· <Stars size="h-3 w-3" />{s.rating}</span>}
-              {s.verified && <span className="inline-flex items-center gap-0.5 font-semibold text-sky-800">· <BadgeCheck className="h-3 w-3" />Verified</span>}
+    <div className={`rounded-2xl border bg-white p-4 shadow-card ${s.featured ? "border-amber-300" : "border-border"} ${s.canPrint ? "" : "opacity-80"}`}>
+      <Link to={`/print/${s.slug}`} state={{ shop: s }} className="flex items-start gap-3">
+        {s.logo
+          ? <img src={logoUrl(s.logo)} alt="" width="46" height="46" loading="lazy" className="h-[46px] w-[46px] shrink-0 rounded-xl border border-border bg-white object-cover" />
+          : <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><Store className="h-5 w-5" /></span>}
+        <span className="min-w-0 flex-1">
+          {s.featured && <span className="block text-[10px] font-bold uppercase tracking-wide text-amber-700" title="This shop paid to be shown here. The list below is in the normal order.">Featured · Ad</span>}
+          <span className="block break-words font-heading text-[15px] font-extrabold leading-snug text-navy">{s.name}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-muted-foreground">
+            <span className={`inline-flex items-center gap-1 font-semibold ${s.canPrint ? "text-emerald-700" : "text-slate-500"}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${s.canPrint ? "bg-emerald-500" : "bg-slate-400"}`} />{s.canPrint ? "Online" : s.openNow === false ? "Closed" : "Printer offline"}
             </span>
+            {s.km != null && <span>{km(s.km)}</span>}
+            {s.reviews > 0 && <span className="inline-flex items-center gap-0.5"><Stars size="h-3 w-3" />{s.rating}</span>}
+            {s.verified && <span className="inline-flex items-center gap-0.5 font-semibold text-sky-800"><BadgeCheck className="h-3 w-3" />Verified</span>}
           </span>
-        </Link>
-        {s.canPrint
-          ? <Link to={`/print/${s.slug}/order`} className="flex h-10 shrink-0 items-center rounded-xl bg-navy px-4 text-[13px] font-bold text-white">Print</Link>
-          : <span className="shrink-0 rounded-xl bg-slate-100 px-3 py-2 text-[11.5px] font-semibold text-slate-500">Not taking orders</span>}
+        </span>
+      </Link>
+      <div className="mt-3 flex flex-wrap gap-1.5 text-[12px] text-muted-foreground">
+        <span className="rounded-full bg-secondary px-2.5 py-1">B/W <b className="text-navy dark:text-white">{perPage(s.prices.bw)}</b> a page</span>
+        {s.can?.color !== false && <span className="rounded-full bg-secondary px-2.5 py-1">Colour <b className="text-navy dark:text-white">{perPage(s.prices.color)}</b> a page</span>}
+        {limitsOf(s).map((l) => <span key={l} className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-600">{l}</span>)}
+        {s.hours && <span className="rounded-full bg-secondary px-2.5 py-1">{hoursText(s)}</span>}
       </div>
-      <p className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-muted-foreground">
-        <span>B/W <b className="text-navy">{perPage(s.prices.bw)}</b></span>
-        {s.can?.color !== false && <span>Colour <b className="text-navy">{perPage(s.prices.color)}</b></span>}
-        {limitsOf(s).map((l) => <span key={l} className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{l}</span>)}
-        <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 font-semibold text-navy"><Navigation className="h-3.5 w-3.5" />Directions</a>
-      </p>
-      {s.hours && <p className="mt-1 text-[11px] text-muted-foreground">{hoursText(s)}</p>}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {s.canPrint
+          ? <Link to={`/print/${s.slug}/order`} className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-navy text-[13.5px] font-bold text-white"><Printer className="h-4 w-4" />Print</Link>
+          : <span className="flex h-11 items-center justify-center rounded-xl bg-slate-100 text-[12.5px] font-semibold text-slate-500">Not taking orders</span>}
+        <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-white text-[13.5px] font-semibold text-navy dark:bg-card dark:text-white"><Navigation className="h-4 w-4" />Directions</a>
+      </div>
     </div>
   );
 }
@@ -128,8 +130,8 @@ export default function PrintNearby() {
 
   return (
     <div className="min-h-screen bg-secondary/40">
-      <Header back title="Print near you" subtitle="Upload, pay, collect or get it delivered"
-        right={user ? <Link to="/prints" className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white/[0.12] px-3 text-[12px] font-semibold text-white"><ReceiptText className="h-4 w-4" />My prints</Link> : null} />
+      <Header back title="Print near you" subtitle="Upload, pay, then collect or get it delivered"
+        right={user ? <Link to="/prints" className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-white/[0.12] px-3 text-[12px] font-semibold text-white"><ReceiptText className="h-3.5 w-3.5" />My prints</Link> : null} />
       <main className="mx-auto max-w-xl space-y-3 px-4 pb-28 pt-4">
         <div className="flex items-center gap-2.5">
           <button onClick={() => (choose ? null : setPicking(true))} className="flex h-10 min-w-0 items-center gap-1.5 rounded-full border border-border bg-white px-3.5 text-[13px] font-bold text-navy shadow-card">

@@ -47,14 +47,14 @@ export default function PrintShop() {
           </div>
         )}
         <section className="rounded-2xl border border-border bg-white p-4 shadow-card">
-          <div className="flex items-center gap-3">
+          <div className="flex items-start gap-3">
             {s.logo && <img src={logoUrl(s.logo)} alt="" width="52" height="52" className="h-13 w-13 shrink-0 rounded-2xl border border-border bg-white object-cover" style={{ width: 52, height: 52 }} />}
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-wide text-gold">Partnered shop</p>
-              <h1 className="mt-0.5 font-heading text-xl font-extrabold text-navy">{s.name}</h1>
+              <h1 className="mt-0.5 break-words font-heading text-xl font-extrabold leading-tight text-navy">{s.name}</h1>
             </div>
           </div>
-          <p className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{[s.address || s.area, s.city].filter(Boolean).join(", ")}{s.hours ? ` · ${hoursText(s)}` : ""}</p>
+          <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{[s.address || s.area, s.city].filter(Boolean).join(", ")}{s.hours ? ` · ${hoursText(s)}` : ""}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.canPrint ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${s.canPrint ? "bg-emerald-500" : "bg-slate-400"}`} />{s.canPrint ? "Online now" : s.openNow === false ? "Closed" : "Printer offline"}
@@ -63,10 +63,10 @@ export default function PrintShop() {
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Link to={s.canPrint ? `/print/${s.slug}/order` : "#"} aria-disabled={!s.canPrint} onClick={(e) => { if (!s.canPrint) e.preventDefault(); }}
-              className={`flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-bold ${s.canPrint ? "bg-gold text-navy" : "pointer-events-none bg-secondary text-muted-foreground"}`}><Printer className="h-4 w-4" />Print here</Link>
-            <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy"><Navigation className="h-4 w-4" />Directions</a>
+              className={`col-span-2 flex h-12 items-center justify-center gap-1.5 rounded-xl text-[15px] font-bold ${s.canPrint ? "bg-gold text-navy" : "pointer-events-none bg-secondary text-muted-foreground"}`}><Printer className="h-4 w-4" />{s.canPrint ? "Print here" : "Not taking orders now"}</Link>
+            <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className={`flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy dark:text-white ${s.phone ? "" : "col-span-2"}`}><Navigation className="h-4 w-4" />Directions</a>
+            {s.phone && <a href={`tel:${s.phone}`} className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border text-sm font-semibold text-navy dark:text-white"><Phone className="h-4 w-4" />Call shop</a>}
           </div>
-          {s.phone && <a href={`tel:${s.phone}`} className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-gold"><Phone className="h-3.5 w-3.5" />Call the shop</a>}
           <p className="mt-3 flex items-start gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-[11.5px] text-amber-900"><Truck className="mt-0.5 h-3.5 w-3.5 shrink-0" />Collect from the shop, or choose doorstep delivery by a DocuFast executive when you pay (Mahabubnagar town).</p>
         </section>
 
