@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import AdminLayout from "@/components/AdminLayout";
+import { Tabs, SearchBox, Toolbar, StatGrid, Stat as KStat } from "@/components/admin/ui";
 import EmptyState from "@/components/EmptyState";
 import { Search, CreditCard, TrendingUp, ShieldCheck, X, Eye } from "lucide-react";
 import { backend } from "@/api/backend";
@@ -84,38 +85,17 @@ export default function AdminPayments() {
   };
 
   return (
-    <AdminLayout title="Payment Records">
-      <div className="grid grid-cols-3 gap-3">
-        <Summary label="Official fees (info)" value={totalGovt} tone="text-blue-700 bg-blue-50" />
-        <Summary label="Service Charges" value={totalCharge} tone="text-gold bg-amber-50" />
-        <Summary label="Total Collected" value={totalAll} tone="text-emerald-700 bg-emerald-50" />
-      </div>
-
-      <div className="mt-4 flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2.5 shadow-card">
-        <Search className="h-5 w-5 text-muted-foreground" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by payment ID, customer, application or UTR"
-          className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-        />
-      </div>
-
-      <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
-        {["All", "Paid", "Pending", "Refunded", "Failed"].map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              filter === f ? "bg-navy text-white" : "border border-border bg-white text-muted-foreground"
-            }`}
-          >
-            {f}
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-4 space-y-2.5">
+    <AdminLayout title="Payments" subtitle="Money received from customers, UPI checks and refunds">
+      <StatGrid className="md:grid-cols-3">
+        <KStat label="Total collected" value={`₹${Number(totalAll || 0).toLocaleString("en-IN")}`} icon={CreditCard} tone="green" />
+        <KStat label="Our service charges" value={`₹${Number(totalCharge || 0).toLocaleString("en-IN")}`} icon={CreditCard} tone="gold" />
+        <KStat label="Official fees (info only)" value={`₹${Number(totalGovt || 0).toLocaleString("en-IN")}`} hint="Paid to departments, not to us" icon={CreditCard} tone="sky" />
+      </StatGrid>
+      <Toolbar className="mt-4">
+        <Tabs value={filter} onChange={setFilter} items={["All", "Paid", "Pending", "Refunded", "Failed"].map((f) => [f, f])} />
+        <SearchBox value={query} onChange={setQuery} placeholder="Payment ID, customer, application or UTR" />
+      </Toolbar>
+      <div className="space-y-2.5">
         {loading ? (
           <div className="rounded-2xl border border-border bg-white p-4 shadow-card text-sm text-muted-foreground">
             Loading…

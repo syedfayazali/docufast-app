@@ -605,4 +605,34 @@ assert.equal((await tr.deliverTranslation(db, trApp, trRow, { ...trIo, now: Date
 await tr.deliverTranslation(db, { source: 'instagram', form_data: { instagram: '55' } }, trRow, trIo);
 { const [k, m] = trSent.pop(); assert.equal(k, 'ig:55'); assert.match(m.interactive.action.parameters.url, /files\.test/); } ok('Instagram gets a private link');
 
+// ---- categories come from the database (edited in the app's Service Editor) ----
+{
+  const CW = '919000000777';
+  const rowsOf = (m) => m.interactive.action.sections[0].rows;
+  db.tables.categories = [
+    { name: 'Passport', name_te: 'పాస్‌పోర్ట్', display_order: 1, active: true },
+    { name: 'Certificates', display_order: 2, active: true },
+    { name: 'Hidden One', display_order: 3, active: false },
+    { name: 'Travel Help', name_te: 'ప్రయాణ సహాయం', display_order: 4, active: true },
+  ];
+  db.tables.services.push({ id: 's9', name: 'Visa Form Help', category: 'Travel Help', active: true, display_order: 1, short_description: 'Visa forms', service_charge: 300 });
+  bot.resetCatCache();
+  let r = await say0(CW, { type: 'text', text: { body: 'menu' } });
+  let titles = rowsOf(r.at(-1)).map((x) => x.title);
+  assert.ok(titles.includes('Travel Help') && !titles.includes('Hidden One') && !titles.includes('PAN & ID Cards')); ok('menu shows the admin\'s categories, not hidden ones');
+  const tid = rowsOf(r.at(-1)).find((x) => x.title === 'Travel Help').id;
+  r = await say0(CW, { type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: tid } } });
+  assert.ok(rowsOf(r.at(-1)).some((x) => x.id === 'svc:s9')); ok('a new category lists its services');
+  db.tables.categories = Array.from({ length: 9 }, (_, i) => ({ name: `Cat ${i + 1}`, display_order: i, active: true }));
+  bot.resetCatCache();
+  r = await say0(CW, { type: 'text', text: { body: 'menu' } });
+  const rows = rowsOf(r.at(-1));
+  assert.ok(rows.length <= 10); const more = rows.find((x) => x.id.startsWith('cats:')); assert.ok(more); ok('too many categories: menu stays within 10 rows with "More services"');
+  r = await say0(CW, { type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: more.id } } });
+  assert.ok(rowsOf(r.at(-1)).some((x) => x.title === 'Cat 9')); ok('"More services" lists the rest');
+  db.tables.categories = []; bot.resetCatCache();
+  r = await say0(CW, { type: 'text', text: { body: 'menu' } });
+  assert.ok(rowsOf(r.at(-1)).some((x) => x.title === 'PAN & ID Cards')); ok('no categories in the database: built-in list');
+}
+
 console.log(`\nall ${n} checks passed`);

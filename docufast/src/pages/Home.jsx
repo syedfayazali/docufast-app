@@ -12,7 +12,7 @@ import AppTour from "@/components/AppTour";
 import ServiceCard from "@/components/ServiceCard";
 import EmptyState from "@/components/EmptyState";
 import { backend } from "@/api/backend";
-import { CATEGORIES, sortServices } from "@/lib/catalog";
+import { categoryList, loadCategories, sortServices } from "@/lib/catalog";
 import { useAuth } from "@/lib/AuthContext";
 import { SkeletonList, ServiceCardSkeleton, SearchingLoader, SearchNotFound } from "@/components/loaders";
 
@@ -35,14 +35,16 @@ export default function Home() {
   }, [query.trim() === ""]);  
   const [services, setServices] = useState(null);
   const { isAuthenticated } = useAuth();
+  const [catList, setCatList] = useState(categoryList);
   React.useEffect(() => {
-    backend.entities.Service.list("display_order", 100)
+    loadCategories(backend).then(setCatList);
+    backend.entities.Service.list("display_order", 500)
       .then((rows) => setServices(sortServices(rows.filter((s) => s.active !== false))))
       .catch(() => setServices([]));
   }, []);
 
   // Only categories that have at least one live service (all of them while the list is loading).
-  const categories = services ? CATEGORIES.filter((c) => services.some((s) => s.category === c.name)) : CATEGORIES;
+  const categories = services ? catList.filter((c) => services.some((s) => s.category === c.name)) : catList;
 
   // Every word must appear somewhere in the service (name, category or description).
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);

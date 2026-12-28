@@ -103,7 +103,7 @@ export default function AdminBanners() {
   return (
     <AdminLayout
       title="Banners"
-      action={<button type="button" onClick={() => { setMsg(""); setEdit({ ...BLANK }); }} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-bold text-navy"><Plus className="h-4 w-4" />New banner</button>}
+      action={<button type="button" onClick={() => { setMsg(""); setEdit({ ...BLANK }); }} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-navy px-4 text-sm font-bold text-white"><Plus className="h-4 w-4" />New banner</button>}
     >
       <p className="-mt-2 mb-4 text-sm text-muted-foreground">
         {liveCount > 1 ? `${liveCount} banners are live. They slide one by one on the home screen, in this order.` : liveCount === 1 ? "1 banner is live on the home screen. Add more to make them slide." : "No banner is live. Customers see the home screen without one."}

@@ -10,7 +10,7 @@ import ServiceCard from "@/components/ServiceCard";
 import EmptyState from "@/components/EmptyState";
 import { Link } from "react-router-dom";
 import { backend } from "@/api/backend";
-import { CATEGORIES, categoryNames, categoryMeta, sortServices } from "@/lib/catalog";
+import { CATEGORIES, categoryNames, categoryMeta, loadCategories, sortServices } from "@/lib/catalog";
 import { SkeletonList, ServiceCardSkeleton, SearchNotFound } from "@/components/loaders";
 
 const defaultFilters = ["All", ...CATEGORIES.map((c) => c.name)];
@@ -23,12 +23,10 @@ export default function Services() {
   const [filters, setFilters] = useState(defaultFilters);
 
   React.useEffect(() => {
-    backend.entities.Service.list("display_order", 100)
+    backend.entities.Service.list("display_order", 500)
       .then((rows) => setServices(sortServices(rows.filter((s) => s.active !== false))))
       .catch(() => setServices([]));
-    backend.entities.Category.list("display_order", 100)
-      .then((rows) => setFilters(["All", ...categoryNames(rows)]))
-      .catch(() => {});
+    loadCategories(backend).then((list) => setFilters(["All", ...list.map((c) => c.name)]));
   }, []);
 
   const filtered = (services || []).filter((s) => {
@@ -82,7 +80,7 @@ export default function Services() {
             )
           ) : active === "All" && !query ? (
             // Everything, grouped under clear category headings
-            categoryNames(null).concat([...new Set(filtered.map((s) => s.category))].filter((c) => !CATEGORIES.some((k) => k.name === c)))
+            categoryNames().concat([...new Set(filtered.map((s) => s.category))].filter((c) => !categoryNames().includes(c)))
               .map((cat) => ({ cat, rows: filtered.filter((s) => s.category === cat) }))
               .filter((g) => g.rows.length)
               .map(({ cat, rows }) => {

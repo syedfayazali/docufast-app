@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Search, Truck } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
+import { Tabs, SearchBox, Toolbar, StatGrid, Stat as KStat } from "@/components/admin/ui";
 import EmptyState from "@/components/EmptyState";
 import { InlineLoader } from "@/components/loaders";
 import { backend } from "@/api/backend";
@@ -37,28 +38,16 @@ export default function AdminShipments() {
   }, [rows, tab, q]);
 
   return (
-    <AdminLayout title="DocuFast Delivery">
-      <div className="grid grid-cols-3 gap-2">
-        {[["To weigh / book", counts["Needs action"], "text-amber-700"], ["In transit", counts["In transit"], "text-sky-700"], ["Problems", counts.Problems, "text-red-700"]].map(([l, n, c]) => (
-          <div key={l} className="rounded-xl border border-border bg-white p-3 shadow-card">
-            <p className={`font-heading text-xl font-extrabold ${c}`}>{rows ? n : "–"}</p>
-            <p className="text-[11px] text-muted-foreground">{l}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2 shadow-card">
-        <Search className="h-5 w-5 text-muted-foreground" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Booking, article no., name, phone, PIN" className="w-full bg-transparent text-sm outline-none" />
-      </div>
-
-      <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-        {TABS.map(([n]) => (
-          <button key={n} onClick={() => setTab(n)} className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${tab === n ? "bg-navy text-white" : "border border-border bg-white text-muted-foreground"}`}>
-            {n}{rows && counts[n] ? ` (${counts[n]})` : ""}
-          </button>
-        ))}
-      </div>
+    <AdminLayout title="Delivery" subtitle="Parcels to weigh, book and track">
+      <StatGrid className="grid-cols-3 md:grid-cols-3">
+        <KStat label="To weigh / book" value={rows ? counts["Needs action"] : "–"} tone="amber" />
+        <KStat label="In transit" value={rows ? counts["In transit"] : "–"} tone="sky" />
+        <KStat label="Problems" value={rows ? counts.Problems : "–"} tone="red" />
+      </StatGrid>
+      <Toolbar className="mt-4">
+        <Tabs value={tab} onChange={setTab} items={TABS.map(([n]) => [n, n, rows ? counts[n] || 0 : null])} />
+        <SearchBox value={q} onChange={setQ} placeholder="Booking, article no., name, phone, PIN" />
+      </Toolbar>
 
       <div className="mt-3 space-y-2">
         {rows === null ? <InlineLoader message="Loading shipments…" /> : list.length === 0 ? (

@@ -71,6 +71,7 @@ const ShipmentDetail = page(() => import('@/pages/ShipmentDetail'));
 const AdminDashboard = page(() => import('@/pages/admin/AdminDashboard'));
 const ServiceEditor = page(() => import('@/pages/admin/ServiceEditor'));
 const AdminUsers = page(() => import('@/pages/admin/AdminUsers'));
+const AdminEnquiries = page(() => import('@/pages/admin/AdminEnquiries'));
 const AdminPayments = page(() => import('@/pages/admin/AdminPayments'));
 const AdminAppointments = page(() => import('@/pages/admin/AdminAppointments'));
 const AdminOrders = page(() => import('@/pages/admin/AdminOrders'));
@@ -170,6 +171,7 @@ const AuthenticatedApp = () => {
           <Route path="/admin-applications" element={<Navigate to="/admin-orders" replace />} />
           <Route path="/service-editor" element={<ServiceEditor />} />
           <Route path="/admin-users" element={<AdminUsers />} />
+          <Route path="/admin-enquiries" element={<AdminEnquiries />} />
           <Route path="/admin-payments" element={<AdminPayments />} />
           <Route path="/admin-appointments" element={<AdminAppointments />} />
           <Route path="/admin-orders" element={<AdminOrders />} />

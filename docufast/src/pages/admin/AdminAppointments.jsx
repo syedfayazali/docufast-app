@@ -80,7 +80,7 @@ export default function AdminAppointments() {
   };
 
   return (
-    <AdminLayout title="Appointments">
+    <AdminLayout title="Bookings" subtitle="Office visits and call backs booked by customers">
       {error && <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {loading ? (
         <InlineLoader />

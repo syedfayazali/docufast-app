@@ -45,7 +45,7 @@ function ChatList({ onOpen }) {
   return (
     <AdminLayout
       title="WhatsApp chats"
-      action={<button type="button" onClick={() => { setLoading(true); load().finally(() => setLoading(false)); }} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-white px-3 text-xs font-semibold text-navy"><RefreshCw className="h-4 w-4" /> Refresh</button>}
+      action={<button type="button" onClick={() => { setLoading(true); load().finally(() => setLoading(false)); }} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-white px-3 shadow-card text-xs font-semibold text-navy"><RefreshCw className="h-4 w-4" /> Refresh</button>}
     >
       <p className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
         Replies go from the DocuFast WhatsApp number. The bot stays quiet while you chat. <Link to="/admin-whatsapp" className="font-semibold underline">Orders</Link>
@@ -110,7 +110,7 @@ function Chat({ phone, onBack }) {
   return (
     <AdminLayout
       title={chat?.name || phoneText(phone)}
-      action={<button type="button" onClick={onBack} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-white px-3 text-xs font-semibold text-navy"><ArrowLeft className="h-4 w-4" /> Chats</button>}
+      action={<button type="button" onClick={onBack} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-white px-3 shadow-card text-xs font-semibold text-navy"><ArrowLeft className="h-4 w-4" /> Chats</button>}
     >
       <p className="mb-2 text-xs text-muted-foreground">{phoneText(phone)}</p>
       {chat && (

@@ -50,7 +50,7 @@ export default function BookAppointment() {
       try {
         const s = await backend.entities.AppointmentSettings.get("main");
         setSettings(s);
-        backend.entities.Service.list("display_order", 300).then((r) => setServices(r.filter((x) => x.active !== false))).catch(() => {});
+        backend.entities.Service.list("display_order", 500).then((r) => setServices(r.filter((x) => x.active !== false))).catch(() => {});
         const [mine, appts] = await Promise.all([
           backend.entities.Application.filter({ created_by_id: user.id }, "-created_date", 30),
           rescheduleId ? backend.entities.Appointment.filter({ id: rescheduleId }) : Promise.resolve([]),

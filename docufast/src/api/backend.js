@@ -16,6 +16,7 @@ import { isNativeApp, nativeGoogleSignIn } from '@/lib/native';
 const TABLES = {
   Service: 'services',
   Category: 'categories',
+  Enquiry: 'enquiries',
   Banner: 'banners',
   Application: 'applications',
   Payment: 'payments',

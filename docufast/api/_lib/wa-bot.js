@@ -20,7 +20,8 @@ import { businessInfo } from '../../src/lib/businessInfo.js';
 import { needsPassword, unlockPdf } from './pdf-unlock.js';
 import { isIg, igId, igKey, newLinkCode, LINK_TTL_MS, LINK_WORDS, whatsappBotNumber, igLinkedPhone, sendInstagram } from './instagram.js';
 
-// Category order and Telugu names (the database keeps English names).
+// Built-in categories, used only if the database can't be read.
+// The real list (order, Telugu name, hidden ones) is the categories table, edited in the app's Service Editor.
 export const CATS = [
   ['Passport', 'పాస్‌పోర్ట్'],
   ['PAN & ID Cards', 'పాన్ & ఐడీ కార్డులు'],
@@ -146,6 +147,9 @@ const LINK = {
 
 // Newer screens (English; Telugu is on hold).
 const N = {
+  moreCats: 'More services',
+  moreCatsD: 'All other service categories',
+  moreCatsAsk: 'Pick a category:',
   contactRow: { id: 'contact', title: 'Talk to us', description: 'Chat with our team, get a call back or book a visit' },
   contact: 'How would you like to reach us?\n\n• *Chat with team*: a person replies in this chat\n• *Call me back*: pick a time and we call you\n• *Book a visit*: pick a time to come to our office\n\nIdeas or problems with DocuFast? Send *feedback*.',
   feedbackAsk: 'We would love to hear from you! Type your feedback in one message: problems, ideas, anything. It goes straight to the DocuFast team.\n\nSend *cancel* to stop.',
@@ -203,6 +207,24 @@ const field = (row, f, lang) => (lang === 'te' && row?.[`${f}_te`]) || row?.[f] 
 const safeName = (s) => String(s || 'file').replace(/[^\w.\-]+/g, '_').slice(-60);
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
 
+// ---------- categories (from the database, cached for a minute) ----------
+let catCache = { at: 0, list: CATS };
+export const catList = () => catCache.list;
+export async function loadCats(admin, now = Date.now()) {
+  if (now - catCache.at < 60_000) return catCache.list;
+  try {
+    const { data, error } = await admin.from('categories').select('name,name_te,display_order,active');
+    if (error) throw error;
+    const rows = (data || []).filter((c) => c.active !== false && c.name)
+      .sort((a, b) => (Number(a.display_order) || 0) - (Number(b.display_order) || 0));
+    const te = Object.fromEntries(CATS);
+    if (rows.length) catCache = { at: now, list: rows.map((c) => [c.name, c.name_te || te[c.name] || c.name]) };
+    else catCache = { at: now, list: CATS };
+  } catch { catCache = { at: now - 50_000, list: catCache.list }; } // try again in 10 seconds
+  return catCache.list;
+}
+export const resetCatCache = () => { catCache = { at: 0, list: CATS }; };
+
 // ---------- sessions (one row per WhatsApp number) ----------
 async function loadSession(admin, wa) {
   const { data } = await admin.from('wa_sessions').select('*').eq('phone', wa).maybeSingle();
@@ -219,13 +241,22 @@ const langPicker = () => buttons(S.en.pickLang + '\n\n' + S.te.pickLang.split('\
 
 function mainMenu(lang, ig = false) {
   const L = S[lang];
-  const rows = [
-    ig ? IG.printRow : { id: 'print_help', title: 'Print a document', description: 'Send a PDF or photo, collect the prints at a shop' },
-    ...CATS.map(([en, te], i) => ({ id: `cat:${i}:0`, title: lang === 'te' ? te : en })),
+  const cats = catList();
+  const tail = [
     { id: 'orders', title: L.myOrders, description: L.myOrdersD },
     N.contactRow,
     ...(ig ? [IG.linkRow] : []),
     ...(TELUGU() && !ig ? [{ id: 'lang', title: L.lang, description: L.langD }] : []),
+  ];
+  // WhatsApp lists hold 10 rows (Instagram 13): if there are more categories, the last one becomes "More services".
+  const room = (ig ? 13 : 10) - 1 - tail.length;
+  const catRow = ([en, te], i) => ({ id: `cat:${i}:0`, title: (lang === 'te' ? te : en).slice(0, 24) });
+  const shown = cats.length <= room ? cats.map(catRow)
+    : [...cats.slice(0, room - 1).map(catRow), { id: `cats:${room - 1}`, title: N.moreCats, description: N.moreCatsD }];
+  const rows = [
+    ig ? IG.printRow : { id: 'print_help', title: 'Print a document', description: 'Send a PDF or photo, collect the prints at a shop' },
+    ...shown,
+    ...tail,
   ];
   const m = listMenu(ig ? IG.menu : L.menu, L.menuBtn, rows, L.cats);
   // WhatsApp lists hold 10 rows; Instagram shows up to 13 quick replies, so it gets them all.
@@ -235,7 +266,8 @@ function mainMenu(lang, ig = false) {
 
 async function categoryMenu(admin, lang, idx, page) {
   const L = S[lang];
-  const [en, te] = CATS[idx] || CATS[0];
+  const cats = catList();
+  const [en, te] = cats[idx] || cats[0];
   const { data: rows } = await admin.from('services').select('id,name,name_te,short_description,short_description_te,display_order')
     .eq('category', en).eq('active', true).order('display_order').order('name');
   const all = rows || [];
@@ -248,6 +280,15 @@ async function categoryMenu(admin, lang, idx, page) {
   if ((page + 1) * PAGE < all.length) items.push({ id: `cat:${idx}:${page + 1}`, title: L.more, description: L.moreD });
   items.push({ id: 'menu', title: L.back });
   return listMenu(L.pickSvc(lang === 'te' ? te : en), L.servicesBtn, items, lang === 'te' ? te : en);
+}
+
+/** The categories that did not fit on the main menu. */
+function moreCatsMenu(lang, from) {
+  const L = S[lang];
+  const rows = catList().map(([en, te], i) => ({ id: `cat:${i}:0`, title: (lang === 'te' ? te : en).slice(0, 24), description: (lang === 'te' ? te : en).length > 24 ? (lang === 'te' ? te : en) : undefined }))
+    .slice(from, from + 9);
+  rows.push({ id: 'menu', title: L.back });
+  return listMenu(N.moreCatsAsk, L.servicesBtn, rows, N.moreCats);
 }
 
 async function getService(admin, id) {
@@ -541,6 +582,7 @@ async function linkOffer(admin, key) {
  * send(msgObject) defaults to the real WhatsApp API. io.download fetches a customer's file (default WhatsApp).
  */
 export async function handleIncoming(admin, msg, contactName, rawSend = (m) => sendMessage(msg.from, m), io = {}) {
+  await loadCats(admin);
   const wa = msg.from;
   const ig = isIg(wa);
   const download = io.download || downloadMedia;
@@ -655,6 +697,9 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
     return send(await linkOffer(admin, wa));
   }
 
+  if (reply?.startsWith('cats:')) {
+    return send(moreCatsMenu(lang, Number(reply.slice(5)) || 0));
+  }
   if (reply?.startsWith('cat:')) {
     const [, i, p] = reply.split(':');
     s.state = 'menu'; await saveSession(admin, s);

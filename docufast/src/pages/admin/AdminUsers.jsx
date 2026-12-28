@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import AdminLayout from "@/components/AdminLayout";
+import { Tabs, SearchBox, Toolbar, StatGrid, Stat as KStat } from "@/components/admin/ui";
 import StatusBadge from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
 import { Search, Users, ChevronDown, Mail, Calendar } from "lucide-react";
@@ -37,18 +38,11 @@ export default function AdminUsers() {
   });
 
   return (
-    <AdminLayout title="User Management">
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2.5 shadow-card">
-        <Search className="h-5 w-5 text-muted-foreground" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name or email"
-          className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-        />
-      </div>
-
-      <div className="mt-4 space-y-2.5">
+    <AdminLayout title="Users" subtitle="Everyone with a DocuFast account, and their orders">
+      <Toolbar>
+        <SearchBox value={query} onChange={setQuery} placeholder="Search by name or email" />
+      </Toolbar>
+      <div className="space-y-2.5">
         {loading ? (
           <SkeletonList count={4} />
         ) : filtered.length === 0 ? (

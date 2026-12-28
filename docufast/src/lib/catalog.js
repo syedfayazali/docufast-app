@@ -6,8 +6,9 @@ import {
   Scale, FileSignature, GraduationCap, FileCheck, PenLine, HandCoins, Feather, BadgeCheck,
 } from "lucide-react";
 
-// The four service categories, in the order customers see them.
-// Names must match services.category in the database exactly.
+// Built-in categories: icons and colours, and the fallback list if the database can't be read.
+// Names must match services.category in the database exactly. New categories added in the
+// Service Editor appear automatically with a plain icon.
 export const CATEGORIES = [
   { name: "Passport", icon: Plane, color: "bg-amber-50 text-amber-700", blurb: "New, renewal, Tatkal, PCC" },
   { name: "PAN & ID Cards", icon: CreditCard, color: "bg-sky-50 text-sky-700", blurb: "PAN, voter ID, PVC cards" },
@@ -25,16 +26,42 @@ const ICONS = {
   Scale, FileSignature, GraduationCap, FileCheck, PenLine, HandCoins, Feather, BadgeCheck,
 };
 
-export const categoryMeta = (name) => {
-  const c = CATEGORIES.find((x) => x.name === name) || { name, icon: LayoutGrid, color: "bg-slate-100 text-slate-700", blurb: "" };
-  return { ...c, blurb: t(c.blurb) };
+// The admin's categories from the database (Service Editor). Built-in list until they load.
+let dbRows = null;
+let loading = null;
+/** Remember the categories table rows (active ones, in order). */
+export const setCategoryRows = (rows) => {
+  const list = (rows || []).filter((c) => c.active !== false && c.name)
+    .sort((a, b) => (Number(a.display_order) || 0) - (Number(b.display_order) || 0));
+  dbRows = list.length ? list : null;
 };
+/** Load the categories once per app start; resolves to the list to show. */
+export const loadCategories = (backend) => {
+  if (!loading) {
+    loading = backend.entities.Category.list("display_order", 200)
+      .then((rows) => { setCategoryRows(rows); return categoryList(); })
+      .catch(() => { loading = null; return categoryList(); });
+  }
+  return loading;
+};
+/** Forget the cached list (after the admin edits categories). */
+export const refreshCategories = (backend) => { loading = null; return loadCategories(backend); };
+
+export const categoryMeta = (name) => {
+  const builtIn = CATEGORIES.find((x) => x.name === name);
+  const row = dbRows?.find((x) => x.name === name);
+  const c = builtIn || { name, icon: ICONS[row?.icon] || LayoutGrid, color: "bg-slate-100 text-slate-700", blurb: "" };
+  return { ...c, blurb: t(row?.blurb || c.blurb || "") };
+};
+
+/** Categories in the admin's order, each with its icon, colour and short line. */
+export const categoryList = () => (dbRows ? dbRows.map((r) => categoryMeta(r.name)) : CATEGORIES.map((c) => categoryMeta(c.name)));
 
 /** Icon for one service: its own icon if set, otherwise its category's icon. */
 export const serviceIcon = (s) => ICONS[s?.icon] || categoryMeta(s?.category).icon;
 
 const catRank = (name) => {
-  const i = CATEGORIES.findIndex((c) => c.name === name);
+  const i = (dbRows || CATEGORIES).findIndex((c) => c.name === name);
   return i === -1 ? 99 : i;
 };
 
@@ -47,6 +74,6 @@ export const sortServices = (rows) =>
 
 /** Categories to show: the admin's list from the database (active, in order), or the built-in four. */
 export const categoryNames = (rows) => {
-  const fromDb = (rows || []).filter((c) => c.active !== false).sort((a, b) => (a.display_order || 0) - (b.display_order || 0)).map((c) => c.name);
-  return fromDb.length ? fromDb : CATEGORIES.map((c) => c.name);
+  if (rows) setCategoryRows(rows);
+  return categoryList().map((c) => c.name);
 };

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Search, MessageCircle, ExternalLink, RefreshCw, Printer, FileText } from "lucide-react";
 import AdminLayout from "@/components/AdminLayout";
+import { Tabs, SearchBox, Toolbar, StatGrid, Stat as KStat } from "@/components/admin/ui";
 import EmptyState from "@/components/EmptyState";
 import StatusBadge from "@/components/StatusBadge";
 import { InlineLoader } from "@/components/loaders";
@@ -108,24 +109,18 @@ export default function AdminWhatsAppOrders() {
   return (
     <AdminLayout
       title="WhatsApp & Instagram orders"
-      action={<div className="flex gap-2"><Link to="/admin-whatsapp-chats" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-white px-3 text-xs font-semibold text-emerald-700"><MessageCircle className="h-4 w-4" /> Chats</Link><InstagramMenuButton /><button type="button" onClick={() => { setLoading(true); loadAll().finally(() => setLoading(false)); }} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-white px-3 text-xs font-semibold text-navy"><RefreshCw className="h-4 w-4" /> Refresh</button></div>}
+      subtitle="Service and print orders placed through the bots"
+      action={<div className="flex gap-2"><Link to="/admin-whatsapp-chats" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-white px-3 shadow-card text-xs font-semibold text-emerald-700"><MessageCircle className="h-4 w-4" /> Chats</Link><InstagramMenuButton /><button type="button" onClick={() => { setLoading(true); loadAll().finally(() => setLoading(false)); }} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-white px-3 shadow-card text-xs font-semibold text-navy"><RefreshCw className="h-4 w-4" /> Refresh</button></div>}
     >
       <div className="mb-3 grid grid-cols-3 gap-2">
         <Stat label="Paid today" value={todayCount} />
         <Stat label="To do" value={counts["To do"] || 0} />
         <Stat label="Paid total" value={paise(paidTotal)} />
       </div>
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2.5 shadow-card">
-        <Search className="h-5 w-5 text-muted-foreground" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search reference, name, number, service or file" className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-      </div>
-      <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
-        {TABS.map(([n]) => (
-          <button key={n} onClick={() => setTab(n)} className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold ${tab === n ? "bg-navy text-white" : "border border-border bg-white text-muted-foreground"}`}>
-            {n} ({counts[n]})
-          </button>
-        ))}
-      </div>
+      <Toolbar>
+        <Tabs value={tab} onChange={setTab} items={TABS.map(([n]) => [n, n, counts[n]])} />
+        <SearchBox value={q} onChange={setQ} placeholder="Reference, name, number, service or file" />
+      </Toolbar>
       {printError && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">Print orders could not load right now ({printError}). Service orders are shown.</p>}
 
       <div className="mt-4 space-y-2.5">
@@ -230,7 +225,7 @@ function InstagramMenuButton() {
     } catch { setState("Could not set it"); }
   };
   return (
-    <button type="button" onClick={run} title="Set the Instagram chat's starter questions and menu" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-white px-3 text-xs font-semibold text-pink-700">
+    <button type="button" onClick={run} title="Set the Instagram chat's starter questions and menu" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-white px-3 shadow-card text-xs font-semibold text-pink-700">
       {state || "Set Instagram menu"}
     </button>
   );
