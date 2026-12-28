@@ -9,9 +9,11 @@ import { backend } from "@/api/backend";
 import { dfConfirm } from "@/lib/dialog";
 import useBackClose from "@/lib/useBackClose";
 import { cn } from "@/lib/utils";
+import DocViewer from "@/components/DocViewer";
+import Wallet from "@/components/DocWallet";
 import { t } from "@/lib/i18n";
 import {
-  DOC_TITLES, addMyDocument, listMyDocuments, printDocuments, removeMyDocument, saveDocument, shareDocuments, viewUrl,
+  DOC_TITLES, addMyDocument, listMyDocuments, printDocuments, removeMyDocument, saveDocument, shareDocuments,
 } from "@/lib/myDocuments";
 
 const isImage = (d) => /^image\//.test(d.mime || "") || /\.(jpe?g|png)$/i.test(d.file_name || d.file_path);
@@ -55,11 +57,9 @@ export default function MyDocuments() {
       setBusy("");
     }
   };
-  const view = (d) => run(`v${d.id}`, async () => {
-    const tab = window.open("", "_blank");
-    const url = await viewUrl(d);
-    if (tab) tab.location.href = url; else window.location.href = url;
-  });
+  const [viewing, setViewing] = useState(null);
+  const [menuFor, setMenuFor] = useState(null);
+  const view = (d) => setViewing(Math.max(0, shown.findIndex((x) => x.id === d.id)));
   const remove = async (d) => {
     const fromOrder = d.source === "application";
     if (!(await dfConfirm(fromOrder
@@ -109,6 +109,12 @@ export default function MyDocuments() {
             </div>
           ) : shown.length === 0 ? (
             <p className="rounded-2xl bg-white p-4 text-center text-sm text-muted-foreground">No documents match “{q}”.</p>
+          ) : !selecting ? (
+            <Wallet docs={shown} refs={refs} busy={busy} onView={view}
+              onSave={(d) => run(`s${d.id}`, () => saveDocument(d), "Saved")}
+              onShare={(d) => run(`h${d.id}`, () => shareDocuments([d]))}
+              onPrint={(d) => run(`p${d.id}`, () => printDocuments([d], navigate))}
+              onMore={setMenuFor} />
           ) : shown.map((d) => {
             const Icon = isImage(d) ? ImageIcon : FileText;
             const on = picked.includes(d.id);
@@ -158,6 +164,21 @@ export default function MyDocuments() {
         </div>
       )}
 
+      {viewing !== null && (
+        <DocViewer docs={shown} start={viewing} onClose={() => setViewing(null)}
+          onSave={(d) => run(`s${d.id}`, () => saveDocument(d), "Saved")}
+          onShare={(d) => run(`h${d.id}`, () => shareDocuments([d]))}
+          onPrint={(d) => { setViewing(null); run(`p${d.id}`, () => printDocuments([d], navigate)); }} />
+      )}
+      {menuFor && (
+        <Sheet title={menuFor.title} onClose={() => setMenuFor(null)}>
+          <div className="space-y-1">
+            <button type="button" onClick={() => { const d = menuFor; setMenuFor(null); view(d); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-sm font-semibold text-navy hover:bg-secondary"><Eye className="h-5 w-5" /> Open</button>
+            <button type="button" onClick={() => { const d = menuFor; setMenuFor(null); setRenaming(d); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-sm font-semibold text-navy hover:bg-secondary"><Pencil className="h-5 w-5" /> Rename</button>
+            <button type="button" onClick={() => { const d = menuFor; setMenuFor(null); remove(d); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-sm font-semibold text-red-600 hover:bg-red-50"><Trash2 className="h-5 w-5" /> {menuFor.source === "application" ? "Remove from My Documents" : "Delete"}</button>
+          </div>
+        </Sheet>
+      )}
       {adding && <AddSheet onClose={() => setAdding(false)} onSaved={(d) => { setAdding(false); setDocs((all) => [d, ...(all || [])]); toast({ title: "Saved to My Documents" }); }} />}
       {renaming && <RenameSheet doc={renaming} onClose={() => setRenaming(null)} onSaved={(d) => { setRenaming(null); setDocs((all) => all.map((x) => (x.id === d.id ? d : x))); }} />}
       <BottomNav />
