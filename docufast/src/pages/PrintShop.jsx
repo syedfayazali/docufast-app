@@ -77,10 +77,13 @@ export default function PrintShop() {
           {priceRows.map(([k, v]) => (
             <div key={k} className="flex justify-between border-b border-border py-2 text-sm last:border-0"><span className="text-muted-foreground">{k}</span>{v == null ? <span className="text-xs font-semibold text-slate-500">Not available here</span> : <span className="font-semibold">{perPage(v)} per page</span>}</div>
           ))}
-          {(s.prices.spiral || s.prices.laminate) && (
+          {(s.prices.spiral || s.prices.laminate || s.prices.staple || s.prices.fileCover || s.prices.hardBind) && (
             <>
               <p className="mb-1 mt-3 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Finishing</p>
               {s.prices.spiral && <div className="flex justify-between border-b border-border py-2 text-sm"><span className="text-muted-foreground">Spiral binding</span><span className="font-semibold">{perPage(s.prices.spiral)} per book</span></div>}
+              {s.prices.staple && <div className="flex justify-between border-b border-border py-2 text-sm"><span className="text-muted-foreground">Staple</span><span className="font-semibold">{perPage(s.prices.staple)} per copy</span></div>}
+              {s.prices.fileCover && <div className="flex justify-between border-b border-border py-2 text-sm"><span className="text-muted-foreground">File cover</span><span className="font-semibold">{perPage(s.prices.fileCover)} per copy</span></div>}
+              {s.prices.hardBind && <div className="flex justify-between border-b border-border py-2 text-sm"><span className="text-muted-foreground">Hard binding</span><span className="font-semibold">{perPage(s.prices.hardBind)} per book</span></div>}
               {s.prices.laminate && <div className="flex justify-between py-2 text-sm"><span className="text-muted-foreground">Lamination</span><span className="font-semibold">{perPage(s.prices.laminate)} per sheet</span></div>}
             </>
           )}

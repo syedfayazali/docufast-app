@@ -565,6 +565,69 @@ await say(T7, pdf); r = await say(T7, { type: 'document', document: { id: 'x2', 
 tf = r.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
 assert.equal(tf.flow_action_payload.data.show_pages, false); ok('two PDFs: no pages box');
 
+// ---- print additions: form v4 "More options?" (only when WHATSAPP_PRINT_FORM_V4=on) ----
+{
+  const flowsBefore = calls.filter(([u]) => u.endsWith('/flows')).length;
+  const V0 = '918374900350';
+  let rv = await say(V0, pdf);
+  let pv = rv.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+  assert.equal(pv.flow_id, 'FLOW3'); assert.equal(calls.filter(([u]) => u.endsWith('/flows')).length, flowsBefore);
+  assert.equal(db.tables.wa_settings.find((x) => x.key === 'print_form_v4'), undefined); ok('v4 off: today\'s two-page form, nothing new sent to Meta');
+  process.env.WHATSAPP_PRINT_FORM_V4 = 'on';
+  shops[0].prices = { bw: 200, color: 1000, staple: 100, fileCover: 1500, spiral: 3000 };
+  const V1 = '918374900351';
+  rv = await say(V1, pdf);
+  const made4 = calls.filter(([u]) => u.endsWith('/flows')).slice(flowsBefore);
+  assert.equal(made4.length, 1);
+  const f4 = JSON.parse(made4[0][1].flow_json);
+  assert.deepEqual(f4.screens.map((x) => x.id), ['OPTIONS', 'MORE', 'SHOP']);
+  const branch = f4.screens[0].layout.children.find((c) => c.type === 'If');
+  assert.equal(branch.then[0]['on-click-action'].next.name, 'MORE'); assert.equal(branch.else[0]['on-click-action'].next.name, 'SHOP');
+  assert.equal(branch.else[0]['on-click-action'].payload.m_nup, '1');
+  assert.equal(f4.screens[2].layout.children.at(-1)['on-click-action'].payload.m_finish, '${data.m_finish}');
+  ok('v4 on: the form made has Options, More options and Shop; "No" skips straight to the shop page');
+  pv = rv.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+  const d4 = pv.flow_action_payload.data;
+  assert.equal(pv.flow_id, 'FLOW1'); assert.equal(d4.show_more, true);
+  assert.deepEqual(d4.finishes.map((x) => x.id), ['none', 'staple', 'cover', 'staple_cover', 'spiral']); assert.match(d4.finishes[1].description, /₹1 a copy/);
+  ok('v4: finishing choices only from what the shops offer');
+  rv = await say(V1, nfm(pv.flow_token, { doc_colour: 'bw', doc_copies: '2', doc_sides: 'both', doc_pages: '1-20', more: 'yes', m_nup: '4', m_layout: 'normal', m_colour_pages: '', m_finish: 'staple', shop: 'far', get: 'collect', pay: 'online' }));
+  let c4 = lastCreate();
+  assert.deepEqual(c4.layout, { nup: 4, booklet: false, range: '1-20', fit: 'auto' }); assert.equal(c4.pageRange, undefined);
+  assert.deepEqual(c4.finishing, { staple: true }); assert.equal(c4.duplex, true); assert.equal(rv.at(-1).interactive.type, 'cta_url');
+  assert.match(bodyOf(rv.at(-1)), /📎 Staple/); ok('v4: 4 on a side, pages, staple sent to the print site; order placed at once');
+  const V2 = '918374900352';
+  rv = await say(V2, pdf); pv = rv.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+  rv = await say(V2, nfm(pv.flow_token, { doc_colour: 'bw', doc_copies: '1', doc_sides: 'both', more: 'yes', m_nup: '2', m_layout: 'normal', m_colour_pages: '1, 5', m_finish: 'none', shop: 'far', get: 'collect', pay: 'online' }));
+  c4 = lastCreate();
+  assert.equal(c4.colorMode, 'mixed'); assert.equal(c4.colorPages, '1, 5'); assert.equal(c4.duplex, false); assert.equal(c4.layout.nup, 1);
+  assert.match(bodyOf(rv.at(-1)), /Colour on pages 1, 5, the rest black & white, one side/); ok('v4: colour on some pages -> mixed, one side, 1 on a side');
+  const V3 = '918374900353';
+  rv = await say(V3, pdf); pv = rv.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+  rv = await say(V3, nfm(pv.flow_token, { doc_colour: 'bw', doc_copies: '1', doc_sides: 'one', more: 'yes', m_nup: '1', m_layout: 'normal', m_colour_pages: '', m_finish: 'staple', shop: 'near', get: 'collect', pay: 'online' }));
+  assert.match(bodyOf(rv.find((m) => m.type === 'text') || {}), /Near Shop\* can't print with a staple/); ok('v4: a shop without stapling says so and lists shops that can');
+  const V4 = '918374900354';
+  rv = await say(V4, pdf); pv = rv.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+  rv = await say(V4, nfm(pv.flow_token, { doc_colour: 'bw', doc_copies: '1', doc_sides: 'one', more: 'no', m_nup: '1', m_layout: 'normal', m_colour_pages: '', m_finish: 'none', shop: 'far', get: 'collect', pay: 'online' }));
+  c4 = lastCreate(); assert.deepEqual(c4.layout, { nup: 1, booklet: false, fit: 'auto' }); assert.equal(c4.finishing, undefined);
+  assert.ok(!rv.some((m) => ids(m).includes('pfin:none')), 'no finishing question in the chat'); ok('v4 "No, just print": a normal order, no extra questions');
+  const V5 = '918374900355';
+  rv = await say(V5, pdf); pv = rv.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+  rv = await say(V5, nfm(pv.flow_token, { doc_colour: 'bw', doc_copies: '1', doc_sides: 'one', more: 'yes', m_nup: '9', m_layout: 'booklet', m_colour_pages: '', m_finish: 'staple', shop: 'far', get: 'collect', pay: 'online' }));
+  c4 = lastCreate(); assert.deepEqual([c4.layout.booklet, c4.layout.nup, c4.duplex, c4.finishing], [true, 1, true, undefined]); ok('v4 booklet: both sides, its own middle staple (no extra staple)');
+  // Meta refuses v4: v3 is used, nothing breaks.
+  db.tables.wa_settings.find((x) => x.key === 'print_form_v4').value = { state: 'failed', error: 'x' };
+  db.tables.wa_settings.find((x) => x.key === 'print_form_v4').updated_at = new Date().toISOString();
+  const V6 = '918374900356';
+  rv = await say(V6, pdf); pv = rv.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+  assert.equal(pv.flow_id, 'FLOW3'); assert.equal(pv.flow_action_payload.data.show_more, undefined); ok('v4 refused by Meta: today\'s form instead');
+  // Photos never get the v4 form.
+  db.tables.wa_settings.find((x) => x.key === 'print_form_v4').value = { state: 'ready', id: 'FLOW4' };
+  rv = await say('918374900357', ph('v4p')); pv = rv.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+  assert.equal(pv.flow_id, 'FLOW3'); ok('photos: today\'s form (More options is for one PDF)');
+  delete process.env.WHATSAPP_PRINT_FORM_V4; shops[0].prices = { bw: 200, color: 1000 };
+}
+
 // ---- receipt picture ----
 const pic = []; const PNG = Buffer.concat([Buffer.from([0x89]), Buffer.from('PNG'), Buffer.alloc(200)]);
 let up = 0;

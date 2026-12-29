@@ -13,7 +13,7 @@ import { pushToAdmins } from './push.js';
 import { sendBrevo, layout, inr, siteBase } from './mail.js';
 import { PRINT_BASE, PRINT_MAX_BYTES, PRINT_TYPES, printableShops, shopCities, uploadPrintFile, createPrintOrder, ratePrintOrder, printRefFor, perPage, listPrintsForPhone, deliveryQuote, sendFeedback, startScanAt } from './wa-print.js';
 import { jpegInfo, passportSheet, copySheet, collageSheets, collagePer } from './wa-sheet.js';
-import { printFormId, formMessage, formAnswer, markFormBroken, opt, optD, FORM_KEY, FORM_KEY_V2 } from './wa-flow.js';
+import { printFormId, formMessage, formAnswer, markFormBroken, opt, optD, FORM_KEY, FORM_KEY_V2, FORM_KEY_V4, v4On } from './wa-flow.js';
 import { KINDS, loadSettings, openDays, book, upcomingFor, fmtFull, slotInstant } from './wa-appt.js';
 import { summarize, logMessage, isPaused, setPause } from './wa-inbox.js';
 import { TRANSLATION_WORDS, myTranslations } from './wa-translation.js';
@@ -192,7 +192,7 @@ const N = {
   badAddr: 'Please type the full address with a landmark (at least 8 letters).',
   noDoor: (why) => `${why}\n\nYou can pay online and collect at the shop instead.`,
   locWhere: 'Thanks for the location. To print, first send the file you want printed. Tap *Menu* for our services.',
-  counterPlaced: (o, shop, c, auto) => `🧾 *Print order ${o.code}*\n\n📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}${c.picked ? ` (${c.picked})` : ''}`}${c.lines ? `\n${c.lines}` : ` × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}`}${c.finishing?.spiral ? '\n📘 Spiral binding' : ''}${c.finishing?.laminate ? '\n✨ Lamination' : ''}\n🏪 Collect at: *${shop}*\n💰 Pay at the counter: *${perPage(o.amount)}*\n\n${auto ? 'Your file has gone to the shop\'s printer.' : 'Your file prints when you reach the shop.'} Show the code *${o.code}* at the counter. Your file is deleted after printing.${o.readyNote ? `\n\n⏰ ${o.readyNote}` : ''}`,
+  counterPlaced: (o, shop, c, auto) => `🧾 *Print order ${o.code}*\n\n📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} ${/on one side|Booklet/.test(c.picked || '') ? 'printed side' : 'page'}${o.pages > 1 ? 's' : ''}${c.picked ? ` (${c.picked})` : ''}`}${c.lines ? `\n${c.lines}` : ` × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colourPages ? `Colour on pages ${c.colourPages}, the rest black & white` : c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}`}${finishLines(c.finishing)}\n🏪 Collect at: *${shop}*\n💰 Pay at the counter: *${perPage(o.amount)}*\n\n${auto ? 'Your file has gone to the shop\'s printer.' : 'Your file prints when you reach the shop.'} Show the code *${o.code}* at the counter. Your file is deleted after printing.${o.readyNote ? `\n\n⏰ ${o.readyNote}` : ''}`,
   counterNo: (why) => `${why}\nPlease pay online with the button below.`,
   doorPlaced: (addr, fee) => `\n🚚 Home delivery to: ${addr} (delivery ${fee} included). A DocuFast delivery executive brings it after printing; we message you on the way.`,
 };
@@ -990,7 +990,7 @@ const P = {
   unlocked: '✅ Unlocked. How many copies do you want printed?',
   tooManyTries: 'Sorry, the password didn\'t work 3 times. Please check the password and send the PDF again, or open it on your phone, save it as a new PDF and send that. Or tap *Talk to our team*.',
   paper: (from) => `Which paper?\n\n• *Normal paper*\n• *Glossy photo paper*${from ? ` (from ${from} per page)` : ''}: shiny photo finish`,
-  placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n${c.label ? `🖼️ ${c.label}\n` : ''}📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} page${o.pages > 1 ? 's' : ''}${c.picked ? ` (${c.picked})` : ''}`}${c.lines ? `\n${c.lines}` : ` × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}`}${c.finishing?.spiral ? '\n📘 Spiral binding' : ''}${c.finishing?.laminate ? '\n✨ Lamination' : ''}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.${o.readyNote ? `\n\n⏰ ${o.readyNote}` : ''}`,
+  placed: (o, shop, c) => `🧾 *Print order ${o.code}*\n\n${c.label ? `🖼️ ${c.label}\n` : ''}📄 ${o.files > 1 ? `${o.files} files, ${o.pages} pages in all` : `${o.pages} ${/on one side|Booklet/.test(c.picked || '') ? 'printed side' : 'page'}${o.pages > 1 ? 's' : ''}${c.picked ? ` (${c.picked})` : ''}`}${c.lines ? `\n${c.lines}` : ` × ${c.copies} cop${c.copies > 1 ? 'ies' : 'y'}\n🎨 ${c.colourPages ? `Colour on pages ${c.colourPages}, the rest black & white` : c.colorMode === 'color' ? 'Colour' : 'Black & white'}, ${c.duplex ? 'both sides' : 'one side'}${c.paper === 'glossy' ? ', glossy photo paper' : ''}`}${finishLines(c.finishing)}\n🏪 Collect at: *${shop}*\n💰 Total: *${perPage(o.amount)}*\n\nPay with the button below (UPI, card or net banking) within 2 hours. As soon as you pay, your file goes to the shop's printer and we message you when it is ready. Your file is deleted after printing.${o.readyNote ? `\n\n⏰ ${o.readyNote}` : ''}`,
   pay: (amt) => `Pay ${amt}`,
 };
 const MAX_COPIES = 100;
@@ -1181,10 +1181,15 @@ async function offerForm(admin, s, send, save, intro, fallback) {
     // Two pages (options, then shop and payment) when shops are open; else, or if that form can't be made, one page.
     // Shops on the form only when we know the customer's city: otherwise the one-page form, and the chat asks the city.
     const top = w ? open.slice(0, 8) : [];
-    let key = FORM_KEY, id = top.length ? await printFormId(admin, FORM_KEY) : null;
+    // v4 (with "More options?") for one plain PDF, only once switched on; if it can't be used, v3, then v2, then questions.
+    const files0 = pr.files || [];
+    const onePdf = files0.length === 1 && !pr.tool && files0[0].mime === 'application/pdf';
+    let key = FORM_KEY, id = null;
+    if (top.length && onePdf && v4On()) { id = await printFormId(admin, FORM_KEY_V4); if (id) key = FORM_KEY_V4; }
+    if (!id && top.length) { key = FORM_KEY; id = await printFormId(admin, FORM_KEY); }
     if (!id) { key = FORM_KEY_V2; id = await printFormId(admin, FORM_KEY_V2); }
     if (!id) return await old();
-    const two = key === FORM_KEY;
+    const two = key === FORM_KEY || key === FORM_KEY_V4;
     const canColor = !open.length || open.some((sh) => sh.can?.color !== false);
     const glossy = open.some((sh) => sh.prices?.glossy && sh.can?.color !== false);
     const colours = pr.forceColour ? [opt('color', 'Colour')] : canColor ? [opt('bw', 'Black & white'), opt('color', 'Colour')] : [opt('bw', 'Black & white')];
@@ -1231,9 +1236,10 @@ async function offerForm(admin, s, send, save, intro, fallback) {
         show_counter: maxCounter > 0,
         pays: [optD('online', 'Pay online now', 'UPI, card or net banking'), optD('counter', 'Pay at the counter', `When you collect. Only at shops marked Pay at counter OK, up to ${perPage(maxCounter)}.`)],
       });
+      if (key === FORM_KEY_V4) Object.assign(data, moreOptionsData(top, canColor));
     }
     const token = `pf.${crypto.randomBytes(6).toString('hex')}`;
-    pr.formToken = token; pr.formOpts = { doc: hasDoc, photo: hasPhoto, colours: ids, sides: data.show_sides, glossy, two, pages, key };
+    pr.formToken = token; pr.formOpts = { doc: hasDoc, photo: hasPhoto, colours: ids, sides: data.show_sides, glossy, two, pages, key, v4: key === FORM_KEY_V4 };
     s.state = 'print_form'; await save();
     try { await send(formMessage(id, token, intro, data)); }
     catch (e1) {
@@ -1251,6 +1257,36 @@ async function offerForm(admin, s, send, save, intro, fallback) {
     return old().catch(() => true);
   }
 }
+
+/** Finishing lines for the order message. */
+function finishLines(f) {
+  if (!f) return '';
+  return [f.staple && '📎 Staple', f.cover && '📁 File cover', f.spiral && '📘 Spiral binding', f.hard && '📕 Hard binding', f.laminate && '✨ Lamination'].filter(Boolean).map((x) => '\n' + x).join('');
+}
+/** The choices on the v4 form's "More options" page, from what the listed shops offer (a shop that can't do
+ *  the pick is caught when the customer chooses it, like colour today). */
+const FINISHES = [
+  ['staple', 'Staple', (p) => p.staple, (p) => `${perPage(p.staple)} a copy`],
+  ['cover', 'File cover', (p) => p.fileCover, (p) => `${perPage(p.fileCover)} a copy`],
+  ['staple_cover', 'Staple and file cover', (p) => p.staple && p.fileCover, (p) => `${perPage(p.staple + p.fileCover)} a copy`],
+  ['spiral', 'Spiral binding', (p) => p.spiral, (p) => `${perPage(p.spiral)} a book`],
+  ['hard', 'Hard binding', (p) => p.hardBind, (p) => `${perPage(p.hardBind)} a book, takes longer`],
+  ['lam', 'Lamination', (p) => p.laminate, (p) => `${perPage(p.laminate)} a sheet`],
+];
+function moreOptionsData(shops, canColor) {
+  const first = (test) => shops.map((sh) => sh.prices || {}).find(test);
+  const finishes = [optD('none', 'No finishing', 'Just print')];
+  for (const [id, title, has, price] of FINISHES) { const p = first(has); if (p) finishes.push(optD(id, title, shops.length > 1 ? `From ${price(p)} at some shops` : price(p))); }
+  return {
+    show_more: true,
+    nups: [opt('1', '1 (normal)'), opt('2', '2 on one side'), opt('4', '4 on one side'), opt('6', '6 on one side'), opt('9', '9 on one side, small text'), opt('16', '16 on one side, slides only')],
+    show_layout: shops.some((sh) => sh.can?.duplex !== false),
+    layouts: [optD('normal', 'Normal', 'Pages in order'), optD('booklet', 'Booklet', 'Folded A5, both sides, stapled in the middle')],
+    show_colour_pages: canColor,
+    finishes,
+  };
+}
+const FINISH_OF = { staple: { staple: true }, cover: { cover: true }, staple_cover: { staple: true, cover: true }, spiral: { spiral: true }, hard: { hard: true }, lam: { laminate: true } };
 
 /** Documents or photos: which section of the form a file belongs to. */
 const fileKind = (pr, f) => (pr.tool ? (pr.image ? 'photo' : 'doc') : f.image ? 'photo' : 'doc');
@@ -1276,6 +1312,19 @@ function applyForm(pr, f) {
   pr.paper = pr.groups.photo?.paper || null;
   pr.pageRange = o.pages ? String(f.doc_pages || '').replace(/\s+/g, ' ').trim().slice(0, 60) : '';
   pr.form = true;
+  // v4 "More options" (missing or odd answers mean a normal print).
+  delete pr.layout; delete pr.colorPages;
+  if (o.v4) {
+    const nup = [1, 2, 4, 6, 9, 16].includes(Number(f.m_nup)) ? Number(f.m_nup) : 1;
+    const booklet = f.m_layout === 'booklet';
+    const colourPages = String(f.m_colour_pages || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    pr.layout = { nup: booklet ? 1 : nup, booklet };
+    if (colourPages && pr.colorMode === 'bw' && o.colours?.includes('color')) { pr.colorPages = colourPages; pr.duplex = false; pr.layout.nup = 1; pr.layout.booklet = false; }
+    if (pr.layout.booklet) pr.duplex = true;
+    pr.finishing = FINISH_OF[f.m_finish] ? { ...FINISH_OF[f.m_finish] } : null;
+    if (pr.layout.booklet && pr.finishing) { delete pr.finishing.staple; delete pr.finishing.spiral; delete pr.finishing.hard; if (!Object.keys(pr.finishing).length) pr.finishing = null; }
+    pr.finishAsked = true;   // finishing was on the form: don't ask again in the chat
+  }
 }
 
 /** Page 2 of the form (shop, collect or home delivery, how to pay): check the shop can do it, then place the order. */
@@ -1287,7 +1336,9 @@ async function formOrder(admin, s, f, send, download, save, out) {
   pr.shops = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.name]));
   pr.info = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, { counter: v.counter, door: v.door }]));
   pr.prices = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.prices]));
-  const what = pr.colorMode === 'color' && !sh.color ? 'in colour' : pr.duplex && !sh.duplex ? 'on both sides' : pr.paper === 'glossy' && !sh.glossy ? 'on glossy photo paper' : null;
+  const fp = sh.prices || {}, fz = pr.finishing || {};
+  const what = (pr.colorMode === 'color' || pr.colorPages) && !sh.color ? 'in colour' : pr.layout?.booklet && !sh.duplex ? 'as a booklet (it needs both sides)' : pr.duplex && !sh.duplex ? 'on both sides' : pr.paper === 'glossy' && !sh.glossy ? 'on glossy photo paper'
+    : fz.staple && !fp.staple ? 'with a staple' : fz.cover && !fp.fileCover ? 'with a file cover' : fz.spiral && !fp.spiral ? 'with spiral binding' : fz.hard && !fp.hardBind ? 'with hard binding' : fz.laminate && !fp.laminate ? 'with lamination' : null;
   if (what) {
     const r = await askShop(s, send); await save();
     if (s.state === 'print_shop') await send(text(P.shopCant(sh.name, what)));
@@ -1372,13 +1423,15 @@ async function placePrint(admin, s, mode, send, download, save, out) {
       paper: pr.paper === 'glossy' ? 'glossy' : undefined,
       ...(pr.finishing ? { finishing: pr.finishing } : {}),
       ...(pr.tool ? { tool: pr.tool, exactSize: !!pr.exact } : {}),
-      ...(!many && !pr.tool && pr.pageRange ? { pageRange: pr.pageRange } : {}),
+      // v4 form: the print site arranges the pages (pages to print, pages on one side, booklet, colour pages).
+      ...(!many && !pr.tool && pr.layout ? { layout: { ...pr.layout, range: pr.pageRange || undefined, fit: 'auto' } } : !many && !pr.tool && pr.pageRange ? { pageRange: pr.pageRange } : {}),
+      ...(!many && !pr.tool && pr.colorPages ? { colorMode: 'mixed', colorPages: pr.colorPages, duplex: false } : {}),
       ...(mode === 'counter' ? { payMode: 'counter' } : {}),
       ...(mode === 'door' ? { delivery: { name: s.name && s.name.length >= 2 ? s.name.slice(0, 60) : 'WhatsApp customer', phone: phone10(s.phone), address: pr.addr, lat: pr.loc.lat, lng: pr.loc.lng } } : {}),
     });
     const shop = pr.shops[slug];
-    const copy = { copies: pr.copies, colorMode: pr.colorMode, duplex: pr.duplex, paper: pr.paper, finishing: pr.finishing || null, label: pr.label, lines: pr.mixed && pr.groups ? mixedLines(pr) : null,
-      picked: o.selected ? `pages ${o.selected} of ${o.ofPages}` : null };
+    const copy = { colourPages: pr.colorPages || null, copies: pr.copies, colorMode: pr.colorMode, duplex: pr.duplex, paper: pr.paper, finishing: pr.finishing || null, label: pr.label, lines: pr.mixed && pr.groups ? mixedLines(pr) : null,
+      picked: o.layoutWords || (o.selected ? `pages ${o.selected} of ${o.ofPages}` : null) };
     s.state = 'menu'; s.data = { last_print: o.code };
     await save();
     if (mode === 'counter' && o.counter) return out(buttons(N.counterPlaced(o, shop, copy, !!o.autoPrint), [{ id: 'orders', title: S.en.myOrders }, { id: 'menu', title: S.en.menuBtn }]));

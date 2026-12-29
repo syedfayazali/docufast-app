@@ -12,6 +12,9 @@
 import { graph } from './whatsapp.js';
 
 export const FORM_KEY = 'print_form_v3';   // v3: two pages (options, then shop and payment)
+export const FORM_KEY_V4 = 'print_form_v4';   // v4: v3 plus "More options?" for one PDF (print additions, Dec 2026)
+// v4 is made on Meta only once the owner switches it on (WHATSAPP_PRINT_FORM_V4=on). Until then the bot uses v3.
+export const v4On = () => process.env.WHATSAPP_PRINT_FORM_V4 === 'on';
 export const FORM_KEY_V2 = 'print_form_v2';   // v2: one page, separate sections for documents and photos
 const RETRY_MS = 6 * 3600 * 1000;
 const CREATING_MS = 2 * 60 * 1000;
@@ -124,7 +127,66 @@ const shopScreen = {
   },
 };
 export const FLOW_JSON = { version: '6.0', screens: [optionsV3, shopScreen] };
-const FORMS = { [FORM_KEY]: FLOW_JSON, [FORM_KEY_V2]: FLOW_JSON_V2 };
+
+/** v4: page 1 as v3 plus "More options?". "No" goes straight to the shop page; "Yes" opens a page with pages
+ *  on one side, layout (booklet), colour on some pages and finishing (staple, file cover, binding, lamination).
+ *  The extra answers travel to the shop page as its data (m_*), so the shop page never reads a page that was skipped. */
+const MORE_DEFAULTS = { m_nup: '1', m_layout: 'normal', m_colour_pages: '', m_finish: 'none' };
+const o4 = (f) => `\${screen.OPTIONS.data.${f}}`;
+const optionsV4 = {
+  ...optionsV3,
+  data: {
+    ...optionsV3.data,
+    show_more: { type: 'boolean', __example__: true },
+    nups: { ...listType, __example__: [opt('1', '1 (normal)'), opt('2', '2 on one side')] },
+    show_layout: { type: 'boolean', __example__: true },
+    layouts: { ...listTypeD, __example__: [optD('normal', 'Normal', 'Pages in order'), optD('booklet', 'Booklet', 'Folded A5')] },
+    show_colour_pages: { type: 'boolean', __example__: true },
+    finishes: { ...listTypeD, __example__: [optD('none', 'No finishing', 'Just print'), optD('staple', 'Staple', '₹1 a copy')] },
+  },
+  layout: {
+    type: 'SingleColumnLayout',
+    children: [
+      ...optionsV3.layout.children.filter((c) => c.type !== 'Footer'),
+      { type: 'RadioButtonsGroup', name: 'more', label: 'More options?', required: false, visible: '${data.show_more}',
+        'data-source': [optD('no', 'No, just print', 'Colour, copies and sides as above'), optD('yes', 'Yes, show more', 'Pages on one side, staple, binding, booklet')], 'init-value': 'no' },
+      { type: 'If', condition: "${form.more} == 'yes'",
+        then: [{ type: 'Footer', label: 'Next', 'on-click-action': { name: 'navigate', next: { type: 'screen', name: 'MORE' }, payload: {} } }],
+        else: [{ type: 'Footer', label: 'Next', 'on-click-action': { name: 'navigate', next: { type: 'screen', name: 'SHOP' }, payload: { ...MORE_DEFAULTS } } }] },
+    ],
+  },
+};
+const moreScreen = {
+  id: 'MORE',
+  title: 'More options',
+  terminal: false,
+  data: {},
+  layout: {
+    type: 'SingleColumnLayout',
+    children: [
+      { type: 'Dropdown', name: 'nup', label: 'Pages on one side', required: false, 'data-source': o4('nups'), 'init-value': '1' },
+      { type: 'RadioButtonsGroup', name: 'layout', label: 'Layout', required: false, visible: o4('show_layout'), 'data-source': o4('layouts'), 'init-value': 'normal' },
+      { type: 'TextInput', name: 'colour_pages', label: 'Colour only on these pages (optional)', 'input-type': 'text', required: false, 'max-chars': 60,
+        'helper-text': 'Example: 1, 5. The other pages print black & white, on one side.', visible: o4('show_colour_pages') },
+      { type: 'RadioButtonsGroup', name: 'finish', label: 'Finishing', required: false, 'data-source': o4('finishes'), 'init-value': 'none' },
+      { type: 'Footer', label: 'Next', 'on-click-action': { name: 'navigate', next: { type: 'screen', name: 'SHOP' }, payload: {
+        m_nup: '${form.nup}', m_layout: '${form.layout}', m_colour_pages: '${form.colour_pages}', m_finish: '${form.finish}',
+      } } },
+    ],
+  },
+};
+const shopV4 = {
+  ...shopScreen,
+  data: Object.fromEntries(Object.entries(MORE_DEFAULTS).map(([k, v]) => [k, { type: 'string', __example__: v || '1, 5' }])),
+  layout: {
+    type: 'SingleColumnLayout',
+    children: shopScreen.layout.children.map((c) => (c.type !== 'Footer' ? c : { ...c, 'on-click-action': { ...c['on-click-action'], payload: {
+      ...c['on-click-action'].payload, m_nup: '${data.m_nup}', m_layout: '${data.m_layout}', m_colour_pages: '${data.m_colour_pages}', m_finish: '${data.m_finish}',
+    } } })),
+  },
+};
+export const FLOW_JSON_V4 = { version: '6.0', screens: [optionsV4, moreScreen, shopV4] };
+const FORMS = { [FORM_KEY]: FLOW_JSON, [FORM_KEY_V2]: FLOW_JSON_V2, [FORM_KEY_V4]: FLOW_JSON_V4 };
 
 export const hooks = { graph, now: () => Date.now() };
 
