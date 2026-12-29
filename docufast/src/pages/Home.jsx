@@ -2,7 +2,7 @@ import { catLabel } from "@/lib/labels";
 import { t, tf } from "@/lib/i18n";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ShieldCheck, Headphones, Calendar, Truck, Printer, FilePlus2, MessageCircle } from "lucide-react";
+import { ShieldCheck, Headphones, Calendar, Truck, Printer, FilePlus2, MessageCircle, Sun, Sunset, Moon } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import LiveOrderCard from "@/components/LiveOrderCard";
@@ -16,6 +16,8 @@ import { categoryList, categoryMeta, loadCategories, sortServices } from "@/lib/
 import { useAuth } from "@/lib/AuthContext";
 import { SearchingLoader, SearchNotFound } from "@/components/loaders";
 import { fuzzyFilter, serviceFields } from "@/lib/fuzzySearch";
+import HomeEffects from "@/components/HomeEffects";
+import { periodOf, GREETINGS, OWL_LINE, FESTIVALS, SEASONS, pickLook, cachedHomeLooks, loadHomeLooks, effectsOnHere } from "@/lib/homeLook";
 
 
 
@@ -63,6 +65,23 @@ export default function Home() {
   const { user } = useAuth();
   const first = (user?.full_name || "").trim().split(/\s+/)[0];
   const [returning, setReturning] = useState(false);
+  // Greeting by the time in India, and the festival or season look behind the header.
+  const [now, setNow] = useState(() => new Date());
+  React.useEffect(() => { const t2 = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t2); }, []);
+  const [looks, setLooks] = useState(() => cachedHomeLooks());
+  React.useEffect(() => { loadHomeLooks().then(setLooks).catch(() => {}); }, []);
+  const [mine, setMine] = useState(effectsOnHere);
+  React.useEffect(() => { const f = () => setMine(effectsOnHere()); window.addEventListener("df-home-effects", f); return () => window.removeEventListener("df-home-effects", f); }, []);
+  const period = periodOf(now);
+  const look = looks ? pickLook({ rows: looks.rows, settings: looks.settings, now, customerOn: mine }) : null;
+  const nyYear = look === "newyear" ? (looks?.rows || []).find((r) => r.id === "newyear")?.ends_on?.slice(0, 4) : "";
+  const badge = FESTIVALS[look] ? t(FESTIVALS[look].badge) + (nyYear ? ` ${nyYear}` : "") : "";
+  const TimeIcon = period === "evening" ? Sunset : period === "late" || period === "owl" ? Moon : Sun;
+  const greeting = first ? t(GREETINGS[period].named, { name: first }) : t(GREETINGS[period].plain);
+  const subline = period === "owl" ? t(OWL_LINE)
+    : SEASONS[look]?.line ? t(SEASONS[look].line)
+    : first && returning ? t("Welcome back. Passport, PAN, certificates, printing and more.")
+    : t("Passport, PAN, certificates, printing and more");
   const [hasOpen, setHasOpen] = useState(false);
   // "New for you": open jobs, scholarships, exams and schemes, the ones that fit first.
   const [opps, setOpps] = useState([]);
@@ -94,10 +113,12 @@ export default function Home() {
         searchValue={query}
         searchPlaceholder={t("Search: passport, PAN, income certificate…")}
         searchHints={searchHints}
+        backdrop={look ? <HomeEffects look={look} /> : null}
         intro={!query.trim() && (
           <>
-            <h1 className="font-heading text-2xl font-extrabold leading-tight">{first && returning ? t("Hi {name}, welcome back", { name: first }) : first ? t("Hi {name}, what do you need today?", { name: first }) : t("What do you need today?")}</h1>
-            <p className="mt-0.5 text-[13px] text-white/70">{t("Passport, PAN, certificates, printing and more")}</p>
+            {badge && <span className="mb-1.5 inline-block rounded-full bg-[#FFC107] px-2.5 py-0.5 text-[11.5px] font-extrabold text-navy">{badge}</span>}
+            <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold leading-tight">{greeting}<TimeIcon className="h-5 w-5 shrink-0 text-[#FFC107]" aria-hidden="true" /></h1>
+            <p className="mt-0.5 text-[13px] text-white/75">{subline}</p>
           </>
         )}
         belowSearch={!query.trim() && (

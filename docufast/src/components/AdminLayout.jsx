@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Megaphone,
   LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon,
-  Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing,
+  Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles,
 } from "lucide-react";
 import Logo from "@/components/Logo";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,7 @@ export const NAV = [
   { group: "Setup", items: [
     { to: "/service-editor", label: "Services & prices", note: "One list for app, website, WhatsApp and Instagram", icon: Settings, tile: "bg-sky-50 text-sky-700" },
     { to: "/admin-banners", label: "Banners", note: "Home screen promotions", icon: ImageIcon, tile: "bg-rose-50 text-rose-700" },
+    { to: "/admin-home-looks", label: "Home looks", note: "Festival dates and Home screen effects", icon: Sparkles, tile: "bg-[#FFF4DC] text-[#9A5B00]" },
     { to: "/admin-print", label: "Print network", note: "Shops, print orders, scans, payouts", icon: Store, tile: "bg-[#FFF4DC] text-[#9A5B00]" },
   ] },
 ];

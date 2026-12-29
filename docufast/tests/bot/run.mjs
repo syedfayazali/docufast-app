@@ -290,7 +290,7 @@ db.tables.wa_sessions.find((x) => x.phone === WL).updated_at = new Date(Date.now
 r = await say(WL, img(50));
 assert.doesNotMatch(JSON.stringify(r), /Welcome/); ok('a photo never gets the welcome');
 // No message anywhere above got a welcome in the middle of a conversation.
-const welcomes = db.tables.wa_messages.filter((m) => m.dir === 'out' && /^Welcome to/.test(m.body));
+const welcomes = db.tables.wa_messages.filter((m) => m.dir === 'out' && /Welcome to \*DocuFast India\*/.test(m.body));
 assert.equal(welcomes.length, new Set(welcomes.map((m) => m.phone)).size + 1); ok('welcome count: once per new chat (+1 for the 13 h return)');
 
 // ---- print options: passport photos, ID card copy, passport copy, collage ----
@@ -781,6 +781,40 @@ await tr.deliverTranslation(db, { source: 'instagram', form_data: { instagram: '
   sent.length = 0;
   await bot.printUpdateOnWhatsApp(SW, { title: 'Scan sent', body: '4 pages', scanFile: { code: 'SQ7K2F', key: 'BADKEY0000' } }, async (p, m) => { sent.push(m); });
   assert.equal(sent.length, 1); assert.notEqual(sent[0].type, 'document'); assert.match(bodyOf(sent[0]), /Scan sent/); ok('file not available: the text update instead');
+}
+
+
+// ---- welcome by the time in India, with the owner's festival ----
+{
+  const { welcomeText } = await import('../../api/_lib/wa-bot.js');
+  const at = (iso) => new Date(iso).getTime();
+  const fest = [{ id: 'newyear', active: true, starts_on: '2026-12-26', ends_on: '2027-01-03' }, { id: 'eid', active: false, starts_on: '2027-03-09', ends_on: '2027-03-11' }];
+  assert.match(welcomeText('Syed Ali', [], at('2026-12-10T03:00:00Z')), /^Good morning, Syed! Welcome to \*DocuFast India\*/);
+  assert.match(welcomeText('Syed', [], at('2026-12-10T08:00:00Z')), /^Good afternoon, Syed! Welcome/);
+  assert.match(welcomeText('', [], at('2026-12-10T13:00:00Z')), /^Good evening! Welcome/);
+  assert.match(welcomeText('Asha', [], at('2026-12-10T17:00:00Z')), /^Working late, Asha\? Welcome/);
+  const owl = welcomeText('*Asha*', [], at('2026-12-10T20:00:00Z'));
+  assert.match(owl, /^Hello night owl, Asha! Welcome/); assert.match(owl, /we start first thing in the morning/);
+  assert.match(welcomeText('Ravi', fest, at('2026-12-29T12:30:00Z')), /^Good evening, Ravi! Happy New Year 2027! Welcome/);
+  assert.doesNotMatch(welcomeText('Ravi', fest, at('2027-03-10T06:00:00Z')), /Eid/);
+  ok('welcome: morning to night owl, New Year badge, festival switched off stays off');
+}
+{
+  const L = await import('../../src/lib/homeLookCore.js');
+  const at = (iso) => new Date(iso);
+  assert.equal(L.periodOf(at('2026-12-29T23:40:00Z')), 'morning');   // 5:10 AM India
+  assert.equal(L.periodOf(at('2026-12-29T23:20:00Z')), 'owl');       // 4:50 AM India
+  assert.equal(L.seasonLook(at('2026-07-10T06:00:00Z')), 'rain');
+  assert.equal(L.seasonLook(at('2026-12-10T02:00:00Z')), 'mist');
+  assert.equal(L.seasonLook(at('2026-04-10T08:00:00Z')), 'sunny');
+  assert.equal(L.seasonLook(at('2026-10-10T16:00:00Z')), 'night');
+  const rows = [{ id: 'snow', active: true, starts_on: '2026-12-20', ends_on: '2026-12-25' }, { id: 'newyear', active: true, starts_on: '2026-12-26', ends_on: '2027-01-03' }];
+  assert.equal(L.pickLook({ rows, settings: {}, now: at('2026-12-25T19:00:00Z') }), 'newyear');   // 12:30 AM, 26 Dec in India
+  assert.equal(L.pickLook({ rows, settings: {}, now: at('2026-12-24T06:00:00Z') }), 'snow');
+  assert.equal(L.pickLook({ rows, settings: { effects_on: false }, now: at('2026-12-24T06:00:00Z') }), null);
+  assert.equal(L.pickLook({ rows, settings: {}, now: at('2026-12-24T06:00:00Z'), customerOn: false }), null);
+  assert.equal(L.pickLook({ rows: [], settings: { weather_on: false }, now: at('2026-07-10T06:00:00Z') }), null);
+  ok('Home look: festival by India date, season fallback, both switches');
 }
 
 console.log(`\nall ${n} checks passed`);

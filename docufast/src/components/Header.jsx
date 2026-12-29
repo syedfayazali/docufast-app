@@ -11,7 +11,7 @@ import SearchHintTicker, { usePrefersReducedMotion } from "@/components/SearchHi
 // Two looks, both from the B1 design:
 //  • no title  → the Home bar: logo, theme, bell, profile (+ optional intro and search)
 //  • with title → inner page: round back button, big title, small subtitle (+ optional search)
-export default function Header({ title, subtitle, back, right, showSearch = false, onSearch, searchValue, intro, belowSearch, searchPlaceholder, searchHints }) {
+export default function Header({ title, subtitle, back, right, showSearch = false, onSearch, searchValue, intro, belowSearch, searchPlaceholder, searchHints, backdrop }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const dot = useNotifDot(user);
@@ -21,7 +21,7 @@ export default function Header({ title, subtitle, back, right, showSearch = fals
   const reduceMotion = usePrefersReducedMotion();
   const showTicker = !!searchHints?.length && !focused && !searchValue && !reduceMotion;
   const searchBox = showSearch && (
-    <div className="mx-auto max-w-5xl px-4 pb-4">
+    <div className="relative mx-auto max-w-5xl px-4 pb-4">
       <div className="flex items-center gap-2 rounded-[14px] bg-white px-3.5 py-3 shadow-card">
         <SearchIcon className="h-5 w-5 text-muted-foreground" />
         <span className="relative min-w-0 flex-1">
@@ -74,7 +74,9 @@ export default function Header({ title, subtitle, back, right, showSearch = fals
 
   return (
     <header className="sticky top-0 z-30 rounded-b-[26px] bg-navy text-white pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
+      {/* Home's festival or season look sits behind everything, so search and buttons stay clear */}
+      {backdrop}
+      <div className="relative mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
         <button onClick={() => navigate("/home")} className="flex items-center">
           <Logo variant="light" />
         </button>
@@ -101,7 +103,7 @@ export default function Header({ title, subtitle, back, right, showSearch = fals
           </button>
         </div>
       </div>
-      {intro && <div className="mx-auto max-w-5xl px-4 pb-3">{intro}</div>}
+      {intro && <div className="relative mx-auto max-w-5xl px-4 pb-3">{intro}</div>}
       {searchBox}
     </header>
   );

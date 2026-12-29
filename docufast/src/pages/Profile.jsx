@@ -8,6 +8,7 @@ import MembershipCard from "@/components/MembershipCard";
 import AddressPicker from "@/components/AddressPicker";
 import PushToggle from "@/components/PushToggle";
 import LanguageSwitch from "@/components/LanguageSwitch";
+import HomeEffectsToggle from "@/components/HomeEffectsToggle";
 import { TELUGU_ENABLED } from "@/lib/i18n";
 import AvatarCropper from "@/components/AvatarCropper";
 import NameDialog from "@/components/NameDialog";
@@ -231,6 +232,7 @@ export default function Profile() {
           </div>
         )}
         <PushToggle className="mt-3" />
+        <HomeEffectsToggle className="mt-3" />
 
         <AvatarCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={saveCropped} />
         <NameDialog open={nameOpen} initial={user?.full_name} onCancel={() => setNameOpen(false)} onSave={saveName} />
