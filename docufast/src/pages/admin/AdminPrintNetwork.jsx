@@ -147,7 +147,7 @@ function Orders({ jobs, shopName, q, setQ, f, setF }) {
   );
 }
 
-const PRICE_FIELDS = [["bw", "Black & white", true], ["color", "Colour", true], ["duplexBw", "B&W double-sided"], ["duplexColor", "Colour double-sided"], ["glossy", "Glossy photo paper"], ["spiral", "Spiral binding (per book)"], ["laminate", "Lamination (per sheet)"], ["staple", "Stapling (per copy)"], ["fileCover", "File cover (per copy)"], ["hardBind", "Hard binding (per book)"], ["scan", "Scanning (per page)"]];
+const PRICE_FIELDS = [["bw", "Black & white", true], ["color", "Colour", true], ["duplexBw", "B&W double-sided"], ["duplexColor", "Colour double-sided"], ["glossy", "Glossy photo paper"], ["spiral", "Spiral binding (per book)"], ["laminate", "Lamination (per sheet)"], ["staple", "Stapling (per copy)"], ["fileCover", "File cover (per copy)"], ["hardBind", "Hard binding (per book)"], ["bond", "Bond paper B&W (per side)"], ["bondColor", "Bond paper colour (per side)"], ["legalBw", "Legal B&W (per side)"], ["legalColor", "Legal colour (per side)"], ["a3Bw", "A3 B&W (per side)"], ["a3Color", "A3 colour (per side)"], ["scan", "Scanning (per page)"]];
 function Shops({ stats, onEdit, reload, setErr }) {
   const shops = stats?.shops || [];
   const verify = async (s) => {
@@ -171,6 +171,9 @@ function Shops({ stats, onEdit, reload, setErr }) {
               {p.staple ? <Badge tone="gold">Staple {rs(p.staple)}</Badge> : null}
               {p.fileCover ? <Badge tone="gold">File cover {rs(p.fileCover)}</Badge> : null}
               {p.hardBind ? <Badge tone="gold">Hard binding {rs(p.hardBind)}</Badge> : null}
+              {p.bond || p.bondColor ? <Badge tone="gold">Bond paper</Badge> : null}
+              {p.legalBw || p.legalColor ? <Badge tone="gold">Legal</Badge> : null}
+              {p.a3Bw || p.a3Color ? <Badge tone="gold">A3</Badge> : null}
               {p.scan ? <Badge tone="violet"><ScanLine className="h-3 w-3" />Scan {rs(p.scan)}/page</Badge> : <Badge>No scanning</Badge>}
             </div>
             <div className="mt-3 flex gap-2">

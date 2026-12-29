@@ -131,7 +131,7 @@ export const FLOW_JSON = { version: '6.0', screens: [optionsV3, shopScreen] };
 /** v4: page 1 as v3 plus "More options?". "No" goes straight to the shop page; "Yes" opens a page with pages
  *  on one side, layout (booklet), colour on some pages and finishing (staple, file cover, binding, lamination).
  *  The extra answers travel to the shop page as its data (m_*), so the shop page never reads a page that was skipped. */
-const MORE_DEFAULTS = { m_nup: '1', m_layout: 'normal', m_colour_pages: '', m_finish: 'none' };
+const MORE_DEFAULTS = { m_nup: '1', m_layout: 'normal', m_colour_pages: '', m_finish: 'none', m_paper: 'plain' };
 const o4 = (f) => `\${screen.OPTIONS.data.${f}}`;
 const optionsV4 = {
   ...optionsV3,
@@ -143,6 +143,8 @@ const optionsV4 = {
     layouts: { ...listTypeD, __example__: [optD('normal', 'Normal', 'Pages in order'), optD('booklet', 'Booklet', 'Folded A5')] },
     show_colour_pages: { type: 'boolean', __example__: true },
     finishes: { ...listTypeD, __example__: [optD('none', 'No finishing', 'Just print'), optD('staple', 'Staple', '₹1 a copy')] },
+    show_paper: { type: 'boolean', __example__: true },
+    papers: { ...listTypeD, __example__: [optD('plain', 'Normal A4', 'Standard sheet'), optD('bond', 'Bond paper', '₹5 a side')] },
   },
   layout: {
     type: 'SingleColumnLayout',
@@ -169,8 +171,9 @@ const moreScreen = {
       { type: 'TextInput', name: 'colour_pages', label: 'Colour only on these pages (optional)', 'input-type': 'text', required: false, 'max-chars': 60,
         'helper-text': 'Example: 1, 5. The other pages print black & white, on one side.', visible: o4('show_colour_pages') },
       { type: 'RadioButtonsGroup', name: 'finish', label: 'Finishing', required: false, 'data-source': o4('finishes'), 'init-value': 'none' },
+      { type: 'RadioButtonsGroup', name: 'paper', label: 'Paper', required: false, visible: o4('show_paper'), 'data-source': o4('papers'), 'init-value': 'plain' },
       { type: 'Footer', label: 'Next', 'on-click-action': { name: 'navigate', next: { type: 'screen', name: 'SHOP' }, payload: {
-        m_nup: '${form.nup}', m_layout: '${form.layout}', m_colour_pages: '${form.colour_pages}', m_finish: '${form.finish}',
+        m_nup: '${form.nup}', m_layout: '${form.layout}', m_colour_pages: '${form.colour_pages}', m_finish: '${form.finish}', m_paper: '${form.paper}',
       } } },
     ],
   },
@@ -181,7 +184,7 @@ const shopV4 = {
   layout: {
     type: 'SingleColumnLayout',
     children: shopScreen.layout.children.map((c) => (c.type !== 'Footer' ? c : { ...c, 'on-click-action': { ...c['on-click-action'], payload: {
-      ...c['on-click-action'].payload, m_nup: '${data.m_nup}', m_layout: '${data.m_layout}', m_colour_pages: '${data.m_colour_pages}', m_finish: '${data.m_finish}',
+      ...c['on-click-action'].payload, m_nup: '${data.m_nup}', m_layout: '${data.m_layout}', m_colour_pages: '${data.m_colour_pages}', m_finish: '${data.m_finish}', m_paper: '${data.m_paper}',
     } } })),
   },
 };

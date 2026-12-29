@@ -615,6 +615,21 @@ assert.equal(tf.flow_action_payload.data.show_pages, false); ok('two PDFs: no pa
   rv = await say(V5, pdf); pv = rv.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
   rv = await say(V5, nfm(pv.flow_token, { doc_colour: 'bw', doc_copies: '1', doc_sides: 'one', more: 'yes', m_nup: '9', m_layout: 'booklet', m_colour_pages: '', m_finish: 'staple', shop: 'far', get: 'collect', pay: 'online' }));
   c4 = lastCreate(); assert.deepEqual([c4.layout.booklet, c4.layout.nup, c4.duplex, c4.finishing], [true, 1, true, undefined]); ok('v4 booklet: both sides, its own middle staple (no extra staple)');
+  // Build 2: bond paper from the More options page; Legal only at a shop whose printer reports it.
+  shops[0].prices = { ...shops[0].prices, bond: 500, legalBw: 300 };
+  const V7 = '918374900358';
+  rv = await say(V7, pdf); pv = rv.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+  assert.deepEqual(pv.flow_action_payload.data.papers.map((x) => x.id), ['plain', 'bond'], 'no Legal: no shop printer reported it');
+  assert.match(pv.flow_action_payload.data.papers[1].description, /B&W ₹5 a side/);
+  rv = await say(V7, nfm(pv.flow_token, { doc_colour: 'bw', doc_copies: '1', doc_sides: 'one', more: 'yes', m_nup: '1', m_layout: 'normal', m_colour_pages: '', m_finish: 'none', m_paper: 'bond', shop: 'far', get: 'collect', pay: 'online' }));
+  c4 = lastCreate(); assert.equal(c4.paper, 'bond');
+  assert.match(bodyOf(rv.at(-1)), /one side, bond paper/); ok('v4 bond paper: sent to the print site and named in the order message');
+  const V8 = '918374900359';
+  rv = await say(V8, pdf); pv = rv.find((m) => m.interactive?.type === 'flow').interactive.action.parameters;
+  rv = await say(V8, nfm(pv.flow_token, { doc_colour: 'bw', doc_copies: '1', doc_sides: 'one', more: 'yes', m_nup: '1', m_layout: 'normal', m_colour_pages: '', m_finish: 'none', m_paper: 'legal', shop: 'far', get: 'collect', pay: 'online' }));
+  assert.match(bodyOf(rv.find((m) => m.type === 'text') || {}), /can't print on Legal size paper/); ok('v4 Legal at a shop whose printer has not reported Legal: says so');
+  const f4b = JSON.parse(made4[0][1].flow_json);
+  assert.equal(f4b.screens[2].layout.children.at(-1)['on-click-action'].payload.m_paper, '${data.m_paper}'); ok('v4 form carries the paper to the shop page');
   // Meta refuses v4: v3 is used, nothing breaks.
   db.tables.wa_settings.find((x) => x.key === 'print_form_v4').value = { state: 'failed', error: 'x' };
   db.tables.wa_settings.find((x) => x.key === 'print_form_v4').updated_at = new Date().toISOString();

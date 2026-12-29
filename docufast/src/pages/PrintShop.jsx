@@ -87,6 +87,15 @@ export default function PrintShop() {
               {s.prices.laminate && <div className="flex justify-between py-2 text-sm"><span className="text-muted-foreground">Lamination</span><span className="font-semibold">{perPage(s.prices.laminate)} per sheet</span></div>}
             </>
           )}
+          {[["Bond paper", s.prices.bond, s.prices.bondColor, true], ["Legal size", s.prices.legalBw, s.prices.legalColor, (s.can?.papers || []).includes("legal")], ["A3 size", s.prices.a3Bw, s.prices.a3Color, (s.can?.papers || []).includes("a3")]].some(([, b, c, ok]) => ok && (b || c)) && (
+            <>
+              <p className="mb-1 mt-3 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Other paper</p>
+              {[["Bond paper", s.prices.bond, s.prices.bondColor, true], ["Legal size", s.prices.legalBw, s.prices.legalColor, (s.can?.papers || []).includes("legal")], ["A3 size", s.prices.a3Bw, s.prices.a3Color, (s.can?.papers || []).includes("a3")]].filter(([, b, c, ok]) => ok && (b || c)).map(([name, b, c]) => (
+                <div key={name} className="flex justify-between border-b border-border py-2 text-sm last:border-0"><span className="text-muted-foreground">{name}</span><span className="font-semibold">{[b ? `B&W ${perPage(b)}` : "", c ? `colour ${perPage(c)}` : ""].filter(Boolean).join(", ")} per side</span></div>
+              ))}
+            </>
+          )}
+          {s.can?.hand && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11.5px] text-slate-600">Both sides: this shop prints the fronts, then turns the sheets for the backs.</p>}
           {(noColor || noDuplex) && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11.5px] text-slate-600">This shop prints {noColor ? "black & white only" : ""}{noColor && noDuplex ? ", " : ""}{noDuplex ? "on one side only" : ""}.{noColor ? " Passport photos and photo collages need a colour printer." : ""}</p>}
         </section>
 
