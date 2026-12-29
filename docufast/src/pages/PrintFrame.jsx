@@ -67,8 +67,16 @@ export default function PrintFrame({ mode }) {
         try { url = new URL(String(e.data.url)); } catch { url = null; }
         if (!url || url.origin !== PRINT_BASE || !/^\/api\/scans\/S[A-Z0-9]{5}\/file$/.test(url.pathname)) { reply(false); return; }
         const name = String(e.data.name || "Scan").replace(/[\\/:*?"<>|]/g, " ").trim().slice(0, 80) || "Scan";
+        // Each scan goes into My Documents once, however often its page is opened again.
+        const code = url.pathname.split("/")[3];
+        let saved = [];
+        try { saved = JSON.parse(localStorage.getItem("df_saved_scans") || "[]"); } catch { saved = []; }
+        if (saved.includes(code)) { reply(true); return; }
         fetch(url.href).then((r) => (r.ok ? r.blob() : Promise.reject(new Error("file")))).then((b) =>
-          addMyDocument(new File([b], name + ".pdf", { type: "application/pdf" }), name)).then(() => reply(true), () => reply(false));
+          addMyDocument(new File([b], name + ".pdf", { type: "application/pdf" }), name)).then(() => {
+          try { localStorage.setItem("df_saved_scans", JSON.stringify([...saved.filter((c) => c !== code), code].slice(-100))); } catch { /* full or private */ }
+          reply(true);
+        }, () => reply(false));
       }
       if (e.data.type === "order") {
         closePayWindow();
