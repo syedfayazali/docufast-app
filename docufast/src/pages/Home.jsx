@@ -17,7 +17,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { SearchingLoader, SearchNotFound } from "@/components/loaders";
 import { fuzzyFilter, serviceFields } from "@/lib/fuzzySearch";
 import HomeEffects from "@/components/HomeEffects";
-import { periodOf, GREETINGS, OWL_LINE, FESTIVALS, SEASONS, pickLook, cachedHomeLooks, loadHomeLooks, effectsOnHere } from "@/lib/homeLook";
+import { periodOf, PERIODS, resolveLook, tryLook, homeText, cachedHomeLooks, loadHomeLooks, effectsOnHere } from "@/lib/homeLook";
 
 
 
@@ -74,17 +74,14 @@ export default function Home() {
   React.useEffect(() => { const f = () => setMine(effectsOnHere()); window.addEventListener("df-home-effects", f); return () => window.removeEventListener("df-home-effects", f); }, []);
   // Try any look or time on a phone: /home?look=rain&time=owl (only changes what this screen shows).
   const tryOut = React.useMemo(() => { try { const u = new URLSearchParams(window.location.search); return { look: u.get("look"), time: u.get("time") }; } catch { return {}; } }, []);
-  const period = GREETINGS[tryOut.time] ? tryOut.time : periodOf(now);
-  const look = FESTIVALS[tryOut.look] || SEASONS[tryOut.look] ? tryOut.look
-    : looks ? pickLook({ rows: looks.rows, settings: looks.settings, now, customerOn: mine }) : null;
-  const nyYear = look === "newyear" ? (looks?.rows || []).find((r) => r.id === "newyear")?.ends_on?.slice(0, 4) : "";
-  const badge = FESTIVALS[look] ? t(FESTIVALS[look].badge) + (nyYear ? ` ${nyYear}` : "") : "";
+  const period = PERIODS[tryOut.time] ? tryOut.time : periodOf(now);
+  const settings = looks?.settings || {};
+  const look = tryLook(tryOut.look) || (looks ? resolveLook({ rows: looks.rows, settings, now, customerOn: mine }) : {});
+  const top = homeText({ period, first, returning, look, settings });
+  const badge = top.badge ? t(top.badge) : "";
+  const greeting = t(top.greeting);
+  const subline = t(top.subline);
   const TimeIcon = period === "evening" ? Sunset : period === "late" || period === "owl" ? Moon : Sun;
-  const greeting = first ? t(GREETINGS[period].named, { name: first }) : t(GREETINGS[period].plain);
-  const subline = period === "owl" ? t(OWL_LINE)
-    : SEASONS[look]?.line ? t(SEASONS[look].line)
-    : first && returning ? t("Welcome back. Passport, PAN, certificates, printing and more.")
-    : t("Passport, PAN, certificates, printing and more");
   const [hasOpen, setHasOpen] = useState(false);
   // "New for you": open jobs, scholarships, exams and schemes, the ones that fit first.
   const [opps, setOpps] = useState([]);
@@ -116,7 +113,7 @@ export default function Home() {
         searchValue={query}
         searchPlaceholder={t("Search: passport, PAN, income certificate…")}
         searchHints={searchHints}
-        backdrop={look ? <HomeEffects look={look} /> : null}
+        backdrop={look.effect ? <HomeEffects look={look.effect} /> : null}
         intro={!query.trim() && (
           <>
             {badge && <span className="mb-1.5 inline-block rounded-full bg-[#FFC107] px-2.5 py-0.5 text-[11.5px] font-extrabold text-navy">{badge}</span>}

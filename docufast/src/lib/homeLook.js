@@ -7,7 +7,7 @@ const KEY = "df_home_looks_v1";
 export const cachedHomeLooks = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) || null; } catch { return null; } };
 export async function loadHomeLooks() {
   const [looks, set] = await Promise.all([
-    supabase.from("home_looks").select("*"),
+    supabase.from("home_looks").select("*").order("sort", { ascending: true }),
     supabase.from("home_look_settings").select("*").eq("id", "main").maybeSingle(),
   ]);
   if (looks.error) throw looks.error;

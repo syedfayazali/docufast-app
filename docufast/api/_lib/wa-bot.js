@@ -18,7 +18,7 @@ import { KINDS, loadSettings, openDays, book, upcomingFor, fmtFull, slotInstant 
 import { summarize, logMessage, isPaused, setPause } from './wa-inbox.js';
 import { TRANSLATION_WORDS, myTranslations } from './wa-translation.js';
 import { businessInfo } from '../../src/lib/businessInfo.js';
-import { periodOf, festivalToday, FESTIVALS, OWL_LINE } from '../../src/lib/homeLookCore.js';
+import { periodOf, resolveLook, greetingFor, owlLine } from '../../src/lib/homeLookCore.js';
 import { needsPassword, unlockPdf } from './pdf-unlock.js';
 import { isIg, igId, igKey, newLinkCode, LINK_TTL_MS, LINK_WORDS, whatsappBotNumber, igLinkedPhone, sendInstagram } from './instagram.js';
 
@@ -204,26 +204,28 @@ const SEARCH_STOP = new Set(['the', 'for', 'and', 'how', 'much', 'price', 'cost'
 const TEXT_STATES = ['ask_name', 'ask_mobile', 'ask_address', 'appt_name', 'appt_mobile', 'print_dl_addr', 'feedback_text'];
 const WELCOME = 'Welcome to *DocuFast India* 👋\nWe help you with passports, PAN, certificates, property and legal documents, and business registrations.';
 const WELCOME_GAP_MS = 12 * 3600 * 1000;   // a customer quiet this long gets the welcome again
-// The welcome opens like the app's Home screen: by the time in India, with the festival the owner set
-// in Admin › Home looks (same dates as the app), and a night owl line after midnight.
-const HELLO = { morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening', late: 'Working late', owl: 'Hello night owl' };
-let festCache = { at: 0, rows: [] };
-async function festivalRows(admin, now = Date.now()) {
-  if (now - festCache.at < 10 * 60 * 1000) return festCache.rows;
-  try { const { data, error } = await admin.from('home_looks').select('*'); if (!error) festCache = { at: now, rows: data || [] }; else festCache.at = now; }
-  catch { festCache.at = now; }
-  return festCache.rows;
+// The welcome opens like the app's Home screen: the greeting for the time in India and the festival badge,
+// both as set in Admin › Home looks, and the night owl line after midnight.
+let lookCache = { at: 0, rows: [], settings: {} };
+async function homeLooks(admin, now = Date.now()) {
+  if (now - lookCache.at < 10 * 60 * 1000) return lookCache;
+  try {
+    const [a, b] = await Promise.all([admin.from('home_looks').select('*'), admin.from('home_look_settings').select('*').eq('id', 'main').maybeSingle()]);
+    lookCache = { at: now, rows: a.error ? lookCache.rows : (a.data || []), settings: (b && !b.error && b.data) || lookCache.settings };
+  } catch { lookCache.at = now; }
+  return lookCache;
 }
-export const resetFestCache = () => { festCache = { at: 0, rows: [] }; };
-export function welcomeText(name, rows = [], now = Date.now()) {
+export const resetFestCache = () => { lookCache = { at: 0, rows: [], settings: {} }; };
+export function welcomeText(name, rows = [], now = Date.now(), settings = {}) {
   const when = new Date(now);
   const p = periodOf(when);
   const first = String(name || '').trim().split(/\s+/)[0].replace(/[*_~`]/g, '').slice(0, 20);
-  const hello = `${HELLO[p]}${first ? `, ${first}` : ''}${p === 'late' ? '?' : '!'}`;
-  const fest = festivalToday(rows, when);
-  const year = fest === 'newyear' ? (rows.find((r) => r.id === 'newyear')?.ends_on || '').slice(0, 4) : '';
-  const festLine = fest ? `${FESTIVALS[fest].badge}${year ? ` ${year}` : ''}! ` : '';
-  return `${hello} ${festLine}${WELCOME}${p === 'owl' ? `\n\n${OWL_LINE}` : ''}`;
+  // The signed-in wording, with the name taken out when WhatsApp gives none ("Good evening, {name}" -> "Good evening").
+  let hello = first ? greetingFor(p, first, settings) : greetingFor(p, '{name}', settings).replace(/[,\s]*\{name\}/g, '').trim();
+  if (!/[!?.]$/.test(hello)) hello += '!';
+  const { badge } = resolveLook({ rows, settings, now: when });
+  const festLine = badge ? `${badge}${/[!?.]$/.test(badge) ? '' : '!'} ` : '';
+  return `${hello} ${festLine}${WELCOME}${p === 'owl' ? `\n\n${owlLine(settings)}` : ''}`;
 }
 const MENU_WORDS = /^(hi+|hello|hey|hai|menu|start|0|namaste|namaskaram|salam|assalamualaikum|మెనూ|నమస్కారం|హాయ్)\b/i;
 const phone10 = (wa) => String(wa).replace(/\D/g, '').slice(-10);
@@ -662,7 +664,7 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
   // every order and "menu" clears).
   const lastSeen = s.updated_at ? new Date(s.updated_at).getTime() : 0;
   const greeted = (!TELUGU() || ig) && !!body && !reply && Date.now() - lastSeen > WELCOME_GAP_MS && !TEXT_STATES.includes(s.state);
-  if (greeted) await send(text(welcomeText(s.name, await festivalRows(admin))));
+  if (greeted) { const hl = await homeLooks(admin); await send(text(welcomeText(s.name, hl.rows, Date.now(), hl.settings))); }
 
   // Language first.
   if (TELUGU() && !ig && (reply === 'lang_en' || reply === 'lang_te')) {

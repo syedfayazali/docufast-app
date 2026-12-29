@@ -797,7 +797,12 @@ await tr.deliverTranslation(db, { source: 'instagram', form_data: { instagram: '
   assert.match(owl, /^Hello night owl, Asha! Welcome/); assert.match(owl, /we start first thing in the morning/);
   assert.match(welcomeText('Ravi', fest, at('2026-12-29T12:30:00Z')), /^Good evening, Ravi! Happy New Year 2027! Welcome/);
   assert.doesNotMatch(welcomeText('Ravi', fest, at('2027-03-10T06:00:00Z')), /Eid/);
-  ok('welcome: morning to night owl, New Year badge, festival switched off stays off');
+  const custom = { greetings: { evening: { named: 'Shubh sandhya, {name}' }, owl_line: 'Send now, we print at 9.' }, forced_look: 'festival:ugadi', forced_until: null };
+  const ug = [{ id: 'ugadi', name: 'Ugadi', badge: 'Happy Ugadi', effect: 'bathukamma', active: true }];
+  assert.match(welcomeText('Ravi', ug, at('2026-12-10T13:00:00Z'), custom), /^Shubh sandhya, Ravi! Happy Ugadi! Welcome/);
+  assert.match(welcomeText('', ug, at('2026-12-10T13:00:00Z'), custom), /^Shubh sandhya! Happy Ugadi! Welcome/);
+  assert.match(welcomeText('Ravi', [], at('2026-12-10T20:00:00Z'), custom), /Send now, we print at 9\.$/);
+  ok('welcome: morning to night owl, New Year badge, festival switched off stays off, owner wording');
 }
 {
   const L = await import('../../src/lib/homeLookCore.js');
@@ -808,13 +813,29 @@ await tr.deliverTranslation(db, { source: 'instagram', form_data: { instagram: '
   assert.equal(L.seasonLook(at('2026-12-10T02:00:00Z')), 'mist');
   assert.equal(L.seasonLook(at('2026-04-10T08:00:00Z')), 'sunny');
   assert.equal(L.seasonLook(at('2026-10-10T16:00:00Z')), 'night');
-  const rows = [{ id: 'snow', active: true, starts_on: '2026-12-20', ends_on: '2026-12-25' }, { id: 'newyear', active: true, starts_on: '2026-12-26', ends_on: '2027-01-03' }];
-  assert.equal(L.pickLook({ rows, settings: {}, now: at('2026-12-25T19:00:00Z') }), 'newyear');   // 12:30 AM, 26 Dec in India
-  assert.equal(L.pickLook({ rows, settings: {}, now: at('2026-12-24T06:00:00Z') }), 'snow');
-  assert.equal(L.pickLook({ rows, settings: { effects_on: false }, now: at('2026-12-24T06:00:00Z') }), null);
-  assert.equal(L.pickLook({ rows, settings: {}, now: at('2026-12-24T06:00:00Z'), customerOn: false }), null);
-  assert.equal(L.pickLook({ rows: [], settings: { weather_on: false }, now: at('2026-07-10T06:00:00Z') }), null);
-  ok('Home look: festival by India date, season fallback, both switches');
+  const rows = [{ id: 'snow', active: true, effect: 'snow', badge: 'Merry Christmas', starts_on: '2026-12-20', ends_on: '2026-12-25' },
+    { id: 'newyear', active: true, effect: 'newyear', badge: 'Happy New Year', starts_on: '2026-12-26', ends_on: '2027-01-03' },
+    { id: 'ugadi-ab12', name: 'Ugadi', active: true, effect: 'bathukamma', badge: 'Happy Ugadi', starts_on: null, ends_on: null }];
+  const R = (o) => L.resolveLook({ rows, settings: {}, ...o });
+  assert.equal(R({ now: at('2026-12-25T19:00:00Z') }).effect, 'newyear');   // 12:30 AM, 26 Dec in India
+  assert.equal(R({ now: at('2026-12-25T19:00:00Z') }).badge, 'Happy New Year 2027');
+  assert.equal(R({ now: at('2026-12-24T06:00:00Z') }).effect, 'snow');
+  const off = R({ settings: { effects_on: false }, now: at('2026-12-24T06:00:00Z') });
+  assert.equal(off.effect, null); assert.equal(off.badge, 'Merry Christmas');
+  assert.equal(R({ now: at('2026-12-24T06:00:00Z'), customerOn: false }).effect, null);
+  assert.equal(R({ settings: { weather_on: false }, now: at('2026-07-10T06:00:00Z') }).effect, null);
+  assert.equal(R({ settings: { seasons: { rain: { on: false } } }, now: at('2026-07-10T06:00:00Z') }).effect, null);
+  assert.equal(R({ settings: { seasons: { rain: { line: 'Baarish? Order from home.' } } }, now: at('2026-07-10T06:00:00Z') }).line, 'Baarish? Order from home.');
+  // the owner picks a look for everyone, until a day
+  const picked = R({ settings: { forced_look: 'festival:ugadi-ab12', forced_until: '2026-12-30' }, now: at('2026-12-29T06:00:00Z') });
+  assert.equal(picked.effect, 'bathukamma'); assert.equal(picked.badge, 'Happy Ugadi'); assert.equal(picked.source, 'picked');
+  assert.equal(R({ settings: { forced_look: 'festival:ugadi-ab12', forced_until: '2026-12-30' }, now: at('2026-12-31T06:00:00Z') }).effect, 'newyear');
+  assert.equal(R({ settings: { forced_look: 'season:rain' }, now: at('2026-12-29T06:00:00Z') }).effect, 'rain');
+  assert.equal(R({ settings: { forced_look: 'off' }, now: at('2026-12-29T06:00:00Z') }).effect, null);
+  assert.equal(R({ settings: { forced_look: 'festival:gone' }, now: at('2026-12-29T06:00:00Z') }).effect, 'newyear');
+  assert.equal(L.greetingFor('evening', 'Syed', { greetings: { evening: { named: 'Shubh sandhya, {name}' } } }), 'Shubh sandhya, Syed');
+  assert.equal(L.greetingFor('evening', '', { greetings: { evening: { named: 'x' } } }), 'Good evening! What do you need?');
+  ok('Home look: festival by India date, season fallback, switches, picked look, custom wording');
 }
 
 console.log(`\nall ${n} checks passed`);
