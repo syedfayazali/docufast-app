@@ -144,7 +144,8 @@ export async function settleShipmentOrder({ admin, order }) {
       await sendBrevo({
         to: up.customer_email,
         subject: `Booking confirmed – ${label} to ${up.receiver_pin} (${up.reference})`,
-        tags: ['shipment', 'booking'],
+        tags: ['shipment', 'booking'], template: 'parcel_booked',
+        vars: { label, pin: up.receiver_pin, ref: up.reference },
         mail: layout({
           preheader: `${inr(up.total_inr)} paid. Please bring your parcel to the DocuFast office.`,
           badge: 'Booking confirmed', tone: 'success',
@@ -173,7 +174,8 @@ export async function settleShipmentOrder({ admin, order }) {
       await sendBrevo({
         to: process.env.MAIL_ADMIN_COPY,
         subject: `New delivery booking – ${inr(s.total_inr)} · ${s.reference}`,
-        tags: ['staff', 'shipment'],
+        tags: ['staff', 'shipment'], template: 'staff_new_booking',
+        vars: { amount: inr(s.total_inr), ref: s.reference, sender: s.sender_name, label, pin: s.receiver_pin },
         mail: layout({
           staff: true,
           preheader: `${s.sender_name} → PIN ${s.receiver_pin} · ${inr(s.total_inr)}`,
@@ -189,6 +191,11 @@ export async function settleShipmentOrder({ admin, order }) {
   return { already: false, shipment: up };
 }
 
+// One Brevo template per status (mailTemplates.js); any other status uses the built-in e-mail.
+const PARCEL_TPL = {
+  Received: 'parcel_received', Booked: 'parcel_booked_post', 'In transit': 'parcel_in_transit', 'Out for delivery': 'parcel_out_for_delivery',
+  Delivered: 'parcel_delivered', 'Not delivered': 'parcel_not_delivered', Returned: 'parcel_returned', Cancelled: 'parcel_cancelled', 'Top-up due': 'parcel_top_up',
+};
 /** Push + e-mail one status update to the customer. Returns what was sent. */
 export async function notifyEvent(admin, ev, s) {
   const label = SERVICES[s.service]?.label || 'DocuFast Delivery';
@@ -212,6 +219,7 @@ export async function notifyEvent(admin, ev, s) {
         to,
         subject: `${title} – ${s.reference}`,
         tags: ['shipment', 'update'],
+        template: PARCEL_TPL[st], vars: { ref: s.reference, label, receiver: s.receiver_name, pin: s.receiver_pin },
         mail: layout({
           preheader: `${st}${ev.place ? ` · ${ev.place}` : ''}${s.tracking_number ? ` · India Post ${s.tracking_number}` : ''}`,
           badge: st, tone, title,

@@ -149,7 +149,7 @@ export function layout(o) {
   ];
   const text = sections.filter((x) => String(x).trim()).join('\n\n');
 
-  return { html, text };
+  return { html, text, opts: o };
 }
 
 export function firstName(n) {
@@ -165,8 +165,12 @@ export function senderFromEnv() {
   return m ? { name: (m[1] || BRAND.name).trim(), email: m[2].trim() } : { name: BRAND.name, email: from.trim() };
 }
 
-/** Send one e-mail. Pass `mail` from layout() (or html/text yourself). */
-export async function sendBrevo({ to, subject, mail, html, text, bcc, attachment, tags }) {
+/** Send one e-mail. Pass `mail` from layout() (or html/text yourself).
+ *  With `template` (a key of TEMPLATES in mailTemplates.js) it goes out as that Brevo template, filled
+ *  from the same layout() options plus `vars`; with no Brevo template set up, or if Brevo refuses it,
+ *  the identical built-in copy goes instead. */
+export async function sendBrevo({ to, subject, mail, html, text, bcc, attachment, tags, template, vars }) {
+  if (template) return sendTemplate({ to, mail, bcc, attachment, tags, template, vars, subject });
   const apiKey = process.env.BREVO_API_KEY;
   if (!apiKey || !process.env.MAIL_FROM) {
     const missing = [!apiKey && 'BREVO_API_KEY', !process.env.MAIL_FROM && 'MAIL_FROM'].filter(Boolean).join(' and ');
@@ -215,3 +219,35 @@ export const istDate = (d, withTime = true) => new Date(d).toLocaleString('en-IN
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata',
   ...(withTime ? { hour: 'numeric', minute: '2-digit', hour12: true } : {}),
 }) + (withTime ? ' IST' : '');
+
+// ---- Brevo templates ----
+import { TEMPLATES, TEMPLATE_IDS, paramsFrom, localMail, subjectFor } from './mailTemplates.js';
+
+async function sendTemplate({ to, mail, bcc, attachment, tags, template, vars, subject }) {
+  const t = TEMPLATES[template];
+  if (!t) return sendBrevo({ to, subject, mail, bcc, attachment, tags });
+  const params = paramsFrom(mail?.opts || {}, vars || {});
+  if (params.after === t.after) params.after = '';
+  if (params.fine === t.fine) params.fine = '';
+  const id = TEMPLATE_IDS[template];
+  if (id && process.env.BREVO_API_KEY && process.env.MAIL_FROM && to) {
+    try {
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': process.env.BREVO_API_KEY, accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sender: senderFromEnv(), to: [{ email: to }], templateId: id, params,
+          ...(process.env.MAIL_REPLY_TO ? { replyTo: { email: process.env.MAIL_REPLY_TO, name: BRAND.name } } : {}),
+          ...(bcc && bcc !== to ? { bcc: [{ email: bcc }] } : {}),
+          ...(attachment ? { attachment } : {}),
+          tags: [...(tags || []), 'tpl-' + template],
+        }),
+      });
+      if (r.ok) return { sent: true, template: id };
+      console.error('[mail] Brevo template', template, id, r.status, (await r.text().catch(() => '')).slice(0, 300));
+      // fall through: the built-in copy of the same e-mail
+    } catch (e) { console.error('[mail] Brevo template', template, e?.message || e); }
+  }
+  const local = localMail(template, params);
+  return sendBrevo({ to, subject: subjectFor(template, params), html: local.html, text: local.text, bcc, attachment, tags });
+}

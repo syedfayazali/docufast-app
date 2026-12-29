@@ -103,6 +103,7 @@ export default handler(['POST'], async (req, res) => {
 
   const r = await sendBrevo({
     to, subject, mail, tags: ['appointment', event],
+    template: `appointment_${event}`, vars: { ref: a.reference, when: shortWhen(a.slot_start) },
     bcc: ['booked', 'rescheduled', 'cancelled'].includes(event) ? process.env.MAIL_ADMIN_COPY : undefined,
     attachment: event === 'booked' || event === 'rescheduled'
       ? [{ name: `appointment-${a.reference}.ics`, content: Buffer.from(ics(a, `DocuFast India appointment${a.service_name ? ' – ' + a.service_name : ''}`, st?.location)).toString('base64') }]

@@ -1,0 +1,127 @@
+{
+  "signin_code": {
+    "name": "DocuFast – Sign-in code",
+    "subject": "{{ params.code }} is your DocuFast sign-in code",
+    "preview": "Use it within 10 minutes. Never share it with anyone."
+  },
+  "scan_attached": {
+    "name": "DocuFast – Scan (attached)",
+    "subject": "Your scan: {{ params.file_name }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "scan_link": {
+    "name": "DocuFast – Scan (download link)",
+    "subject": "Your scan: {{ params.file_name }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "payment_received": {
+    "name": "DocuFast – Payment received",
+    "subject": "Payment received – {{ params.total }} for {{ params.service }} ({{ params.ref }})",
+    "preview": "{{ params.preheader }}"
+  },
+  "appointment_booked": {
+    "name": "DocuFast – Appointment: confirmed",
+    "subject": "Appointment confirmed – {{ params.when }} ({{ params.ref }})",
+    "preview": "{{ params.preheader }}"
+  },
+  "appointment_rescheduled": {
+    "name": "DocuFast – Appointment: rescheduled",
+    "subject": "Appointment rescheduled – now {{ params.when }} ({{ params.ref }})",
+    "preview": "{{ params.preheader }}"
+  },
+  "appointment_cancelled": {
+    "name": "DocuFast – Appointment: cancelled",
+    "subject": "Appointment cancelled – {{ params.ref }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "appointment_completed": {
+    "name": "DocuFast – Appointment: completed",
+    "subject": "Thank you for visiting – {{ params.ref }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "appointment_no_show": {
+    "name": "DocuFast – Appointment: missed",
+    "subject": "We missed you – {{ params.ref }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "application_update": {
+    "name": "DocuFast – Application update",
+    "subject": "{{ params.title }} – {{ params.service }} ({{ params.ref }})",
+    "preview": "{{ params.preheader }}"
+  },
+  "parcel_booked": {
+    "name": "DocuFast – Parcel booking confirmed",
+    "subject": "Booking confirmed – {{ params.label }} to {{ params.pin }} ({{ params.ref }})",
+    "preview": "{{ params.preheader }}"
+  },
+  "parcel_received": {
+    "name": "DocuFast – Parcel: received",
+    "subject": "We have received your parcel – {{ params.ref }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "parcel_booked_post": {
+    "name": "DocuFast – Parcel: booked",
+    "subject": "Your parcel is booked with India Post – {{ params.ref }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "parcel_in_transit": {
+    "name": "DocuFast – Parcel: in transit",
+    "subject": "Your parcel is on its way – {{ params.ref }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "parcel_out_for_delivery": {
+    "name": "DocuFast – Parcel: out for delivery",
+    "subject": "Your parcel is out for delivery – {{ params.ref }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "parcel_delivered": {
+    "name": "DocuFast – Parcel: delivered",
+    "subject": "Your parcel has been delivered – {{ params.ref }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "parcel_not_delivered": {
+    "name": "DocuFast – Parcel: not delivered",
+    "subject": "Delivery was not completed – {{ params.ref }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "parcel_returned": {
+    "name": "DocuFast – Parcel: returned",
+    "subject": "Your parcel is being returned – {{ params.ref }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "parcel_cancelled": {
+    "name": "DocuFast – Parcel: cancelled",
+    "subject": "Your booking is cancelled – {{ params.ref }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "parcel_top_up": {
+    "name": "DocuFast – Parcel: top-up due",
+    "subject": "Please pay the extra postage – {{ params.ref }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "staff_new_order": {
+    "name": "DocuFast – Staff: new paid order",
+    "subject": "New paid order – {{ params.amount }} · {{ params.service }} ({{ params.ref }})",
+    "preview": "{{ params.preheader }}"
+  },
+  "staff_new_booking": {
+    "name": "DocuFast – Staff: new delivery booking",
+    "subject": "New delivery booking – {{ params.amount }} · {{ params.ref }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "staff_whatsapp": {
+    "name": "DocuFast – Staff: WhatsApp please contact",
+    "subject": "WhatsApp: please contact {{ params.who }} (+{{ params.phone }})",
+    "preview": "{{ params.preheader }}"
+  },
+  "staff_instagram": {
+    "name": "DocuFast – Staff: Instagram please reply",
+    "subject": "Instagram: please reply to {{ params.who }}",
+    "preview": "{{ params.preheader }}"
+  },
+  "staff_alert": {
+    "name": "DocuFast – Staff: daily check",
+    "subject": "{{ params.subject }}",
+    "preview": "{{ params.preheader }}"
+  }
+}

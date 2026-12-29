@@ -309,7 +309,8 @@ async function markPaid({ admin, pay, orderId, rzpPaymentId }) {
       await sendBrevo({
         to,
         subject: `Payment received – ${inr(p.total)} for ${p.service_name} (${p.application_ref})`,
-        tags: ['payment-receipt'],
+        tags: ['payment-receipt'], template: 'payment_received',
+        vars: { total: inr(p.total), service: p.service_name, ref: p.application_ref },
         mail: layout({
           preheader: `We received ${inr(p.total)}. Your application is now under review.`,
           badge: 'Payment received', tone: 'success',
@@ -341,7 +342,8 @@ async function markPaid({ admin, pay, orderId, rzpPaymentId }) {
       await sendBrevo({
         to: process.env.MAIL_ADMIN_COPY,
         subject: `New paid order – ${inr(pay.total)} · ${pay.service_name} (${pay.application_ref})`,
-        tags: ['staff', 'new-order'],
+        tags: ['staff', 'new-order'], template: 'staff_new_order',
+        vars: { amount: inr(pay.total), service: pay.service_name, ref: pay.application_ref, customer: pay.customer_name },
         mail: layout({
           staff: true,
           preheader: `${pay.customer_name} paid ${inr(pay.total)} for ${pay.service_name}`,

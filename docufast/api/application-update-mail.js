@@ -36,7 +36,8 @@ export default handler(['POST'], async (req, res) => {
     link: u.link ? { url: u.link, label: 'Useful link' } : null,
     fine: u.ref_number ? 'Please keep this number safe. You may need it to track your application on the official portal.' : '',
   });
-  const r = await sendBrevo({ to, subject: `${title} – ${a.service_name} (${a.reference})`, mail, bcc: process.env.MAIL_ADMIN_COPY, tags: ['application-update'] });
+  const r = await sendBrevo({ to, subject: `${title} – ${a.service_name} (${a.reference})`, mail, bcc: process.env.MAIL_ADMIN_COPY, tags: ['application-update'],
+    template: 'application_update', vars: { title, service: a.service_name, ref: a.reference } });
   if (r.sent) await admin.from('application_updates').update({ mailed_at: new Date().toISOString() }).eq('id', id);
   send(res, 200, r);
 });

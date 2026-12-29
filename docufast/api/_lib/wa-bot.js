@@ -404,7 +404,9 @@ async function notifyTeam(admin, s, lastText) {
     if (process.env.MAIL_ADMIN_COPY) {
       await sendBrevo({
         to: process.env.MAIL_ADMIN_COPY, subject: `Instagram: please reply to ${who}`, tags: ['staff', 'instagram'],
+        template: 'staff_instagram', vars: { who },
         mail: layout({ staff: true, badge: 'Instagram', tone: 'brand', title: 'A customer asked to talk to the team',
+          message: lastText ? String(lastText).slice(0, 300) : '', messageTitle: 'Last message',
           lines: [`Please reply to ${who} in the DocuFast India Instagram inbox.`, lastText ? `Last message: "${String(lastText).slice(0, 300)}"` : ''].filter(Boolean),
           button: { url: 'https://www.instagram.com/direct/inbox/', label: 'Open Instagram inbox' } }),
       }).catch(() => {});
@@ -416,7 +418,9 @@ async function notifyTeam(admin, s, lastText) {
   if (process.env.MAIL_ADMIN_COPY) {
     await sendBrevo({
       to: process.env.MAIL_ADMIN_COPY, subject: `WhatsApp: please contact ${who} (+${s.phone})`, tags: ['staff', 'whatsapp'],
+      template: 'staff_whatsapp', vars: { who, phone: s.phone },
       mail: layout({ staff: true, badge: 'WhatsApp', tone: 'brand', title: 'A customer asked to talk to the team',
+        message: lastText ? String(lastText).slice(0, 300) : '', messageTitle: 'Last message',
         lines: [`${who} (+${s.phone}) asked to talk to a person. Reply from the DocuFast WhatsApp number in Admin › WhatsApp chats (the bot goes quiet while you chat).`, lastText ? `Last message: "${String(lastText).slice(0, 300)}"` : ''].filter(Boolean),
         button: { url: `${siteBase()}${chatUrl}`, label: 'Open the chat' } }),
     }).catch(() => {});
