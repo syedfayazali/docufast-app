@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LogIn, Mail, Lock} from "lucide-react";
+import { useTurnstile } from "@/components/Turnstile";
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { safeReturnTo } from "@/lib/authReturnTo";
@@ -20,16 +21,18 @@ export default function Login() {
   // Post-login destination (e.g. the MCP OAuth consent page sends users here
   // with returnTo so the grant flow can resume). Same-origin paths only.
   const returnTo = safeReturnTo();
+  const bot = useTurnstile();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
-      await backend.auth.loginViaEmailPassword(email, password);
+      await backend.auth.loginViaEmailPassword(email, password, await bot.token());
       window.location.replace(returnTo);   // the sign-in page leaves history, so Back never lands on it
     } catch (err) {
       setError(err.message || "Invalid email or password");
+      bot.reset();
     } finally {
       setLoading(false);
     }
@@ -135,6 +138,7 @@ export default function Login() {
             />
           </div>
         </div>
+        <bot.Widget />
         <Button type="submit" className="w-full h-12 font-medium" disabled={loading}>
           {loading ? (
             <>

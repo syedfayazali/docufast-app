@@ -49,7 +49,7 @@ export default function PrintShop() {
         )}
         <section className="rounded-2xl border border-border bg-white p-4 shadow-card">
           <div className="flex items-start gap-3">
-            {s.logo && <img src={logoUrl(s.logo)} alt="" width="52" height="52" className="h-13 w-13 shrink-0 rounded-2xl border border-border bg-white object-cover" style={{ width: 52, height: 52 }} />}
+            {s.logo && <img src={logoUrl(s.logo)} alt="" loading="lazy" decoding="async" width="52" height="52" className="h-13 w-13 shrink-0 rounded-2xl border border-border bg-white object-cover" style={{ width: 52, height: 52 }} />}
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-wide text-gold">Partnered shop</p>
               <h1 className="mt-0.5 break-words font-heading text-xl font-extrabold leading-tight text-navy">{s.name}</h1>

@@ -62,6 +62,7 @@ const TE = {
   "Searching…": "వెతుకుతున్నాం…",
   "1 result for \"{q}\"": "\"{q}\" కోసం 1 ఫలితం",
   "{n} results for \"{q}\"": "\"{q}\" కోసం {n} ఫలితాలు",
+  "Closest matches for \"{q}\"": "\"{q}\" కు దగ్గరగా ఉన్నవి",
   "Clear": "తీసివేయండి",
   "Ask our team": "మా టీమ్‌ను అడగండి",
   "Browse all services": "అన్ని సేవలు చూడండి",

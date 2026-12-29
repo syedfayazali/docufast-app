@@ -6,6 +6,7 @@
 // a phone number, files are photos only, orders carry source = instagram, and a one-time "LINK 123456"
 // code sent to this WhatsApp bot links the customer's WhatsApp (see instagram.js and migration 019).
 import crypto from 'node:crypto';
+import { fuzzyFilter, serviceFields } from './fuzzySearch.js';
 import { sendMessage, text, buttons, listMenu, linkButton, downloadMedia, uploadMedia } from './whatsapp.js';
 import { razorpay, makeReceipt, rateLimit } from './core.js';
 import { pushToAdmins } from './push.js';
@@ -926,12 +927,12 @@ async function searchServices(admin, q) {
   const words = [...new Set(String(q).toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').split(/\s+/)
     .map((w) => SEARCH_ALIAS[w] || w).filter((w) => w.length >= 3 && !SEARCH_STOP.has(w)))].slice(0, 5);
   if (!words.length) return [];
-  const { data, error } = await admin.from('services').select('id,name,category,short_description,display_order')
-    .eq('active', true).or(words.map((w) => `name.ilike.%${w}%,category.ilike.%${w}%`).join(','));
+  // All live services (a few dozen rows), then the same forgiving match as the app's search box:
+  // "passports", "pasport", "aadhar", "pancard" still find the service.
+  const { data, error } = await admin.from('services').select('id,name,name_te,category,short_description,display_order').eq('active', true);
   if (error) { console.error('[wa-search]', error.message); return []; }
-  const score = (r) => words.reduce((t, w) => t + (r.name.toLowerCase().includes(w) ? 2 : 0) + (String(r.category || '').toLowerCase().includes(w) ? 1 : 0), 0);
-  return (data || []).map((r) => ({ ...r, score: score(r) })).filter((r) => r.score > 0)
-    .sort((a, b) => b.score - a.score || (a.display_order ?? 999) - (b.display_order ?? 999) || a.name.localeCompare(b.name)).slice(0, 9);
+  const rows = (data || []).sort((a, b) => (a.display_order ?? 999) - (b.display_order ?? 999) || a.name.localeCompare(b.name));
+  return fuzzyFilter(rows, words.join(' '), serviceFields).items.slice(0, 9);
 }
 
 /** A reply for typed text, or null. */

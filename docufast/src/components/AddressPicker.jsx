@@ -193,16 +193,18 @@ export default function AddressPicker({ selectedId, onSelect, selectable = true 
     setBusy(false);
   };
 
+  // Shows the new default at once, then saves; goes back to how it was if saving fails.
   const makeDefault = async (a) => {
-    setBusy(true);
+    const before = items;
+    setItems(items.map((o) => ({ ...o, is_default: o.id === a.id })));
     try {
-      for (const o of items) if (o.is_default && o.id !== a.id) await backend.entities.Address.update(o.id, { is_default: false });
+      await Promise.all(before.filter((o) => o.is_default && o.id !== a.id).map((o) => backend.entities.Address.update(o.id, { is_default: false })));
       await backend.entities.Address.update(a.id, { is_default: true });
-      await load();
+      load();
     } catch {
+      setItems(before);
       setError("Could not change the default address.");
     }
-    setBusy(false);
   };
 
   const openNew = (locate = false) => {

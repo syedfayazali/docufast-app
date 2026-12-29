@@ -218,7 +218,7 @@ function WalletCard({ doc, isOpen, held, y, z, issuedFor, busy, onTap, onView, o
           </div>
           <div className="relative h-[100px] w-[76px] shrink-0 overflow-hidden rounded-lg bg-white shadow-md">
             {thumb === "locked" ? <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-[10px] font-semibold text-slate-500"><Lock className="h-5 w-5" />Locked PDF</span>
-              : thumb ? <img src={thumb} alt="" className="pointer-events-none h-full w-full object-cover object-top" draggable={false} />
+              : thumb ? <img src={thumb} alt="" loading="lazy" decoding="async" className="pointer-events-none h-full w-full object-cover object-top" draggable={false} />
               : <span className="flex h-full w-full items-center justify-center text-slate-400">{isOpen ? <DocSpinner className="h-5 w-5" /> : <Icon className="h-6 w-6" />}</span>}
           </div>
         </div>

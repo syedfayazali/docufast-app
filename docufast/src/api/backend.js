@@ -10,6 +10,7 @@
  *   Payment      ->  payments
  *   User         ->  profiles
  */
+import { toWebp } from '@/lib/toWebp';
 import { supabase } from '@/lib/supabase';
 import { isNativeApp, nativeGoogleSignIn } from '@/lib/native';
 
@@ -186,17 +187,17 @@ const auth = {
     return !!data?.session;
   },
 
-  async loginViaEmailPassword(email, password) {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  async loginViaEmailPassword(email, password, captchaToken) {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password, ...(captchaToken ? { options: { captchaToken } } : {}) });
     if (error) fail(error);
     return { access_token: data.session?.access_token };
   },
 
-  async register({ email, password }) {
+  async register({ email, password, captchaToken }) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: origin() },
+      options: { emailRedirectTo: origin(), ...(captchaToken ? { captchaToken } : {}) },
     });
     if (error) fail(error);
     return data;
@@ -208,8 +209,8 @@ const auth = {
     return { access_token: data.session?.access_token };
   },
 
-  async resendOtp(email) {
-    const { error } = await supabase.auth.resend({ type: 'signup', email });
+  async resendOtp(email, captchaToken) {
+    const { error } = await supabase.auth.resend({ type: 'signup', email, ...(captchaToken ? { options: { captchaToken } } : {}) });
     if (error) fail(error);
   },
 
@@ -225,9 +226,10 @@ const auth = {
     });
   },
 
-  async resetPasswordRequest(email) {
+  async resetPasswordRequest(email, captchaToken) {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${origin()}/reset-password?token=recovery`,
+      ...(captchaToken ? { captchaToken } : {}),
     });
     if (error) fail(error);
   },
@@ -263,7 +265,8 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toStr
 
 const Core = {
   /** Public file (banner images). Admin only by storage policy. */
-  async UploadFile({ file }) {
+  async UploadFile({ file: original }) {
+    const file = await toWebp(original);
     const path = `${uid()}-${safeName(file.name)}`;
     const { error } = await supabase.storage.from(PUBLIC_BUCKET).upload(path, file, { contentType: file.type });
     if (error) fail(error);

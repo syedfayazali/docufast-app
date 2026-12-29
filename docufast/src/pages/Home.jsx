@@ -15,6 +15,7 @@ import { backend } from "@/api/backend";
 import { categoryList, categoryMeta, loadCategories, sortServices } from "@/lib/catalog";
 import { useAuth } from "@/lib/AuthContext";
 import { SearchingLoader, SearchNotFound } from "@/components/loaders";
+import { fuzzyFilter, serviceFields } from "@/lib/fuzzySearch";
 
 
 
@@ -46,14 +47,12 @@ export default function Home() {
   // Only categories that have at least one live service (all of them while the list is loading).
   const categories = services ? catList.filter((c) => services.some((s) => s.category === c.name)) : catList;
 
-  // Every word must appear somewhere in the service (name, category or description).
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  // Forgiving search: plurals, small typos and half-typed words still find the service ("passports", "pasport").
+  const found = q ? fuzzyFilter(services || [], q, serviceFields) : null;
   const results = q
-    ? (services || []).filter((s) => {
-        const text = [s.name, s.name_te, s.category, catLabel(s.category), s.short_description, s.short_description_te].filter(Boolean).join(" ").toLowerCase();
-        return words.every((w) => text.includes(w));
-      })
+    ? found.items
     : categories.map((c) => (services || []).find((s) => s.category === c.name)).filter(Boolean); // one popular service per category
+  const closeMatches = !!found?.fuzzy;
   const suggestions = ["Passport", "PAN", "Certificate", "GST", "Property"];
   // Moving hint in the search box: each category, then its first service, one after another.
   const searchHints = categories.flatMap((c) => {
@@ -115,7 +114,7 @@ export default function Home() {
           <section aria-label="Search results">
             <div className="flex items-center justify-between px-1">
               <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                {searching || services === null ? t("Searching…") : t(results.length === 1 ? "1 result for \"{q}\"" : "{n} results for \"{q}\"", { n: results.length, q })}
+                {searching || services === null ? t("Searching…") : closeMatches ? t("Closest matches for \"{q}\"", { q }) : t(results.length === 1 ? "1 result for \"{q}\"" : "{n} results for \"{q}\"", { n: results.length, q })}
               </h2>
               <button onClick={() => setQuery("")} className="text-xs font-semibold text-gold">{t("Clear")}</button>
             </div>

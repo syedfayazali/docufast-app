@@ -64,7 +64,11 @@ export default function MyDocuments() {
   const remove = async (d) => {
     if (d.source !== "upload") return;
     if (!(await dfConfirm(`Delete "${d.title}"?\nThis can't be undone.`, { ok: "Delete", danger: true }))) return;
-    run(`d${d.id}`, async () => { await removeMyDocument(d); setDocs((all) => all.filter((x) => x.id !== d.id)); }, "Deleted");
+    // Gone from the list at once; put back if the delete fails.
+    setDocs((all) => all.filter((x) => x.id !== d.id));
+    run(`d${d.id}`, async () => {
+      try { await removeMyDocument(d); } catch (e) { setDocs((all) => (all.some((x) => x.id === d.id) ? all : [d, ...all])); throw e; }
+    }, "Deleted");
   };
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const endSelect = () => { setSelecting(false); setPicked([]); };

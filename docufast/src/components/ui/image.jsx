@@ -7,6 +7,7 @@ export function Image({ src, alt = "", fittingType = "fit", className, style, ..
       src={src}
       alt={alt}
       loading="lazy"
+      decoding="async"
       className={className}
       style={{ objectFit: fittingType === "fill" ? "cover" : "contain", ...style }}
       {...rest}

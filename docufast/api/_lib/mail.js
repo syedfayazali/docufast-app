@@ -187,7 +187,7 @@ export async function sendBrevo({ to, subject, mail, html, text, bcc, attachment
       ...(attachment ? { attachment } : {}),
       ...(tags ? { tags } : {}),
     };
-    const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+    const r = await guardedFetch('Brevo', 'https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: { 'api-key': apiKey, accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -221,6 +221,7 @@ export const istDate = (d, withTime = true) => new Date(d).toLocaleString('en-IN
 }) + (withTime ? ' IST' : '');
 
 // ---- Brevo templates ----
+import { guardedFetch } from './breaker.js';
 import { TEMPLATES, TEMPLATE_IDS, paramsFrom, localMail, subjectFor } from './mailTemplates.js';
 
 async function sendTemplate({ to, mail, bcc, attachment, tags, template, vars, subject }) {
@@ -232,7 +233,7 @@ async function sendTemplate({ to, mail, bcc, attachment, tags, template, vars, s
   const id = TEMPLATE_IDS[template];
   if (id && process.env.BREVO_API_KEY && process.env.MAIL_FROM && to) {
     try {
-      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+      const r = await guardedFetch('Brevo', 'https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
         headers: { 'api-key': process.env.BREVO_API_KEY, accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({

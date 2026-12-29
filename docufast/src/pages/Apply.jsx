@@ -168,12 +168,14 @@ export default function Apply() {
       // (only ones where no payment was ever attempted).
       try {
         const old = await backend.entities.Application.filter({ created_by_id: user.id, service_id: serviceId, status: "Draft" });
-        for (const o of old) {
-          const pays = await backend.entities.Payment.filter({ application_id: o.id });
-          if (pays.some((p) => p.razorpay_order_id || p.utr || p.payment_proof_uri || p.status !== "Pending")) continue;
-          for (const p of pays) await backend.entities.Payment.delete(p.id);
+        // One query for all their payments (not one per draft), then the deletes side by side.
+        const allPays = old.length ? await backend.entities.Payment.filter({ application_id: old.map((o) => o.id) }) : [];
+        await Promise.all(old.map(async (o) => {
+          const pays = allPays.filter((p) => p.application_id === o.id);
+          if (pays.some((p) => p.razorpay_order_id || p.utr || p.payment_proof_uri || p.status !== "Pending")) return;
+          await Promise.all(pays.map((p) => backend.entities.Payment.delete(p.id)));
           await backend.entities.Application.delete(o.id);
-        }
+        }));
       } catch {
         /* not critical */
       }

@@ -1,4 +1,5 @@
 import { catLabel } from "@/lib/labels";
+import { fuzzyFilter, serviceFields } from "@/lib/fuzzySearch";
 import { t } from "@/lib/i18n";
 import React, { useState } from "react";
 import { useParams } from "react-router-dom";
@@ -26,12 +27,11 @@ export default function Services() {
     loadCategories(backend).then(() => setServices((rows) => (rows ? [...rows] : rows)));
   }, []);
 
-  const filtered = (services || []).filter((s) => {
-    const matchCat = active === "All" || s.category === active;
-    const matchQuery = !query ||
-      [s.name, s.name_te, s.short_description, s.short_description_te, s.category, catLabel(s.category)].filter(Boolean).join(" ").toLowerCase().includes(query.toLowerCase());
-    return matchCat && matchQuery;
-  });
+  // Forgiving search (plurals, typos, half words), then the category filter.
+  // A short pause after typing, so the list doesn't jump on every letter.
+  const [typed, setTyped] = useState("");
+  React.useEffect(() => { const t = setTimeout(() => setTyped(query.trim()), 200); return () => clearTimeout(t); }, [query]);
+  const filtered = fuzzyFilter(services || [], typed, serviceFields).items.filter((s) => active === "All" || s.category === active);
 
   const inCategory = active !== "All" && !query;
   const catCount = (services || []).filter((s) => s.category === active).length;

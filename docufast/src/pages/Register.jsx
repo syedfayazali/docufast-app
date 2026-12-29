@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserPlus, Mail, Lock} from "lucide-react";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { useTurnstile } from "@/components/Turnstile";
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { toast } from "@/components/ui/use-toast";
@@ -23,6 +24,7 @@ export default function Register() {
   const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
 
+  const bot = useTurnstile();
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -32,10 +34,11 @@ export default function Register() {
     }
     setLoading(true);
     try {
-      await backend.auth.register({ email, password });
+      await backend.auth.register({ email, password, captchaToken: await bot.token() });
       setShowOtp(true);
     } catch (err) {
       setError(err.message || "Registration failed");
+      bot.reset();
     } finally {
       setLoading(false);
     }
@@ -60,13 +63,15 @@ export default function Register() {
   const handleResend = async () => {
     setError("");
     try {
-      await backend.auth.resendOtp(email);
+      await backend.auth.resendOtp(email, await bot.token());
+      bot.reset();
       toast({
         title: "Code sent",
         description: "Check your email for the new code.",
       });
     } catch (err) {
       setError(err.message || "Failed to resend code");
+      bot.reset();
     }
   };
 
@@ -132,6 +137,7 @@ export default function Register() {
             "Verify"
           )}
         </Button>
+        <div className="mt-4"><bot.Widget /></div>
         <p className="text-center text-sm text-muted-foreground mt-4">
           Didn't receive the code?{" "}
           <button onClick={handleResend} className="text-primary font-medium hover:underline">
@@ -239,6 +245,7 @@ export default function Register() {
           <Link to="/terms" className="text-primary underline">Terms</Link> and{" "}
           <Link to="/privacy" className="text-primary underline">Privacy Policy</Link>.
         </p>
+        <bot.Widget />
         <Button type="submit" className="w-full h-12 font-medium" disabled={loading}>
           {loading ? (
             <>

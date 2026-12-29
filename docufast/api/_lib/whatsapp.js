@@ -7,6 +7,7 @@
 //   WHATSAPP_STATUS_TEMPLATE  (optional) name of the approved "order update" template, default "order_update"
 import crypto from 'node:crypto';
 
+import { guardedFetch } from './breaker.js';
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
 export const waConfigured = () =>
@@ -21,7 +22,7 @@ export function verifyMetaSignature(rawBody, header, secret = String(process.env
   return crypto.timingSafeEqual(Buffer.from(got, 'hex'), Buffer.from(expected, 'hex'));
 }
 
-export async function graph(path, init = {}, fetchImpl = fetch) {
+export async function graph(path, init = {}, fetchImpl = (u, i) => guardedFetch('WhatsApp', u, i)) {
   const r = await fetchImpl(`${GRAPH}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json', ...(init.headers || {}) },

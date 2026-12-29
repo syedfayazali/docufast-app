@@ -147,7 +147,7 @@ function Stage({ doc, onSwipe }) {
       NH = hs.reduce((a, b) => a + b, 0) + gap * (hs.length - 1);
       layout = (
         <div style={{ width: NW }}>
-          {content.pages.map((p, k) => <img key={k} src={p.url} alt={`${doc.title} page ${k + 1}`} draggable={false} style={{ width: NW, height: hs[k], display: "block", marginTop: k ? gap : 0, background: "#fff", borderRadius: 4 / fit }} />)}
+          {content.pages.map((p, k) => <img key={k} src={p.url} loading={k > 1 ? "lazy" : "eager"} decoding="async" alt={`${doc.title} page ${k + 1}`} draggable={false} style={{ width: NW, height: hs[k], display: "block", marginTop: k ? gap : 0, background: "#fff", borderRadius: 4 / fit }} />)}
         </div>
       );
     }

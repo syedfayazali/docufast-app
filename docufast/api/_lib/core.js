@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { sendBrevo, layout, siteBase, inr, istDate } from './mail.js';
 import { pushToUser, pushToAdmins } from './push.js';
+import { guardedFetch, ServiceDown } from './breaker.js';
 
 export function env(name) {
   const v = process.env[name];
@@ -43,7 +44,7 @@ export function razorpayMode() {
   return String(process.env.RAZORPAY_KEY_ID || '').startsWith('rzp_live_') ? 'live' : 'test';
 }
 
-export async function razorpay(path, init = {}, fetchImpl = fetch) {
+export async function razorpay(path, init = {}, fetchImpl = (u, i) => guardedFetch('Payments (Razorpay)', u, i, 15000)) {
   const auth = Buffer.from(`${env('RAZORPAY_KEY_ID')}:${env('RAZORPAY_KEY_SECRET')}`).toString('base64');
   const res = await fetchImpl(`https://api.razorpay.com/v1${path}`, {
     ...init,
@@ -157,6 +158,7 @@ export function handler(methods, fn) {
       }
       await fn(req, res);
     } catch (e) {
+      if (e instanceof ServiceDown) e = new HttpError(503, e.message);   // a paused outside service: say so plainly
       const status = e instanceof HttpError ? e.status : 500;
       if (status === 500) console.error('[api]', e);
       send(res, status, { error: status === 500 && !(e instanceof HttpError) ? 'Internal error' : e.message });
