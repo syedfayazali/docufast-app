@@ -72,8 +72,11 @@ export default function Home() {
   React.useEffect(() => { loadHomeLooks().then(setLooks).catch(() => {}); }, []);
   const [mine, setMine] = useState(effectsOnHere);
   React.useEffect(() => { const f = () => setMine(effectsOnHere()); window.addEventListener("df-home-effects", f); return () => window.removeEventListener("df-home-effects", f); }, []);
-  const period = periodOf(now);
-  const look = looks ? pickLook({ rows: looks.rows, settings: looks.settings, now, customerOn: mine }) : null;
+  // Try any look or time on a phone: /home?look=rain&time=owl (only changes what this screen shows).
+  const tryOut = React.useMemo(() => { try { const u = new URLSearchParams(window.location.search); return { look: u.get("look"), time: u.get("time") }; } catch { return {}; } }, []);
+  const period = GREETINGS[tryOut.time] ? tryOut.time : periodOf(now);
+  const look = FESTIVALS[tryOut.look] || SEASONS[tryOut.look] ? tryOut.look
+    : looks ? pickLook({ rows: looks.rows, settings: looks.settings, now, customerOn: mine }) : null;
   const nyYear = look === "newyear" ? (looks?.rows || []).find((r) => r.id === "newyear")?.ends_on?.slice(0, 4) : "";
   const badge = FESTIVALS[look] ? t(FESTIVALS[look].badge) + (nyYear ? ` ${nyYear}` : "") : "";
   const TimeIcon = period === "evening" ? Sunset : period === "late" || period === "owl" ? Moon : Sun;
@@ -117,7 +120,7 @@ export default function Home() {
         intro={!query.trim() && (
           <>
             {badge && <span className="mb-1.5 inline-block rounded-full bg-[#FFC107] px-2.5 py-0.5 text-[11.5px] font-extrabold text-navy">{badge}</span>}
-            <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold leading-tight">{greeting}<TimeIcon className="h-5 w-5 shrink-0 text-[#FFC107]" aria-hidden="true" /></h1>
+            <h1 className="font-heading text-2xl font-extrabold leading-tight">{greeting}<TimeIcon className="ml-2 inline-block h-5 w-5 align-[-2px] text-[#FFC107]" aria-hidden="true" /></h1>
             <p className="mt-0.5 text-[13px] text-white/75">{subline}</p>
           </>
         )}

@@ -20,11 +20,11 @@ export function periodOf(now = new Date()) {
 
 /** English line with a {name} hole, run through t() by the page. */
 export const GREETINGS = {
-  morning: { named: "Good morning, {name}", plain: "Good morning! What do you need today?" },
-  afternoon: { named: "Good afternoon, {name}", plain: "Good afternoon! What do you need today?" },
-  evening: { named: "Good evening, {name}", plain: "Good evening! What do you need today?" },
-  late: { named: "Working late, {name}?", plain: "Working late? What do you need today?" },
-  owl: { named: "Hello night owl, {name}", plain: "Hello night owl! What do you need today?" },
+  morning: { named: "Good morning, {name}", plain: "Good morning! What do you need?" },
+  afternoon: { named: "Good afternoon, {name}", plain: "Good afternoon! What do you need?" },
+  evening: { named: "Good evening, {name}", plain: "Good evening! What do you need?" },
+  late: { named: "Working late, {name}?", plain: "Working late? What do you need?" },
+  owl: { named: "Hello night owl, {name}", plain: "Hello night owl! What do you need?" },
 };
 export const OWL_LINE = "Up late? Send your papers now, we start first thing in the morning.";
 
