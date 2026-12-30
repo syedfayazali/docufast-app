@@ -9,6 +9,7 @@ import { pushToUser } from './_lib/push.js';
 import { printUpdateOnWhatsApp, printUpdateOnInstagram } from './_lib/wa-bot.js';
 import { isIg } from './_lib/instagram.js';
 import { printAdmin } from './_lib/print-admin.js';
+import { verifyPrintJwt } from './_lib/printJwt.js';
 
 const TEAM = process.env.VERCEL_TEAM_SLUG || 'fayazs-projects-3047564a';
 const ISSUER = `https://oidc.vercel.com/${TEAM}`;
@@ -55,7 +56,9 @@ export default handler(['POST', 'GET', 'PATCH', 'DELETE'], async (req, res) => {
   if (req.query && req.query.admin) return printAdmin(req, res);
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
   const auth = String(req.headers.authorization || '');
-  await verifyVercelToken(auth.startsWith('Bearer ') ? auth.slice(7) : '');
+  const bearer = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  // The print system on its own server signs its own token; on Vercel it uses Vercel's.
+  if (!(await verifyPrintJwt(bearer))) await verifyVercelToken(bearer);
   const b = await readJson(req);
   const ref = String(b.ref || '');
   if (!/^[a-f0-9]{32,80}$/.test(ref) || !b.title) throw new HttpError(400, 'Invalid request');

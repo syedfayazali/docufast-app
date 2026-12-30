@@ -18,6 +18,8 @@
   // Not secret: same values as on Vercel.
   "vars": {
     "PRINT_AUDIENCE": "https://print.docufastindia.com",
+    "PRINT_ISSUERS": "https://print.docufastindia.com,https://152-70-67-35.sslip.io",
+    "APP_AUDIENCES": "https://docufast-app.sfayazali159.workers.dev",
     "PRINT_BASE": "https://print.docufastindia.com",
     "SITE_URL": "https://app.docufastindia.com",
     "SUPABASE_URL": "https://gvmvbhbvtxzdjvqvsodx.supabase.co",
