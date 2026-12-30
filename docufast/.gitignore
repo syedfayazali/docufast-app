@@ -31,3 +31,6 @@ dist-ssr
 .vite
 .vercel
 !.env.example
+
+# Cloudflare local dev
+.wrangler/

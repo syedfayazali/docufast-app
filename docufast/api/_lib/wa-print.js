@@ -4,6 +4,7 @@
 // We prove who we are with Vercel's own sign-in token (OIDC); no shared secret exists.
 import crypto from 'node:crypto';
 import { put } from '@vercel/blob/client';
+import { appToken } from './appToken.js';
 
 export const PRINT_BASE = (process.env.PRINT_BASE || 'https://print.docufastindia.com').replace(/\/$/, '');
 export const PRINT_MAX_BYTES = 20 * 1024 * 1024;
@@ -16,7 +17,7 @@ export const PRINT_TYPES = {
 // Swappable in the offline tests only.
 export const hooks = {
   put,
-  oidc: async () => (await import('@vercel/functions/oidc')).getVercelOidcToken(),
+  oidc: () => appToken(),
 };
 const oidc = () => hooks.oidc();
 

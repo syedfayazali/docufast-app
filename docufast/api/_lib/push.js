@@ -1,6 +1,7 @@
 // Web Push helper (server only). Needs env: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:you@example.com)
 // Never throws: a failed notification must never break a payment, booking or status change.
 import webpush from 'web-push';
+import { appToken, canProveApp } from './appToken.js';
 
 let ready = null;
 export function pushReady() {
@@ -50,12 +51,11 @@ const PRINT_BASE = (process.env.PRINT_BASE || 'https://print.docufastindia.com')
  * Never throws; 0 means "use the browser notification instead".
  */
 async function toApp(admin, userId, payload) {
-  if (!process.env.VERCEL) return 0;
+  if (!canProveApp()) return 0;
   try {
     const { data: pr } = await admin.from('print_refs').select('ref').eq('user_id', String(userId)).maybeSingle();
     if (!pr?.ref) return 0;
-    const { getVercelOidcToken } = await import('@vercel/functions/oidc');
-    const token = await getVercelOidcToken();
+    const token = await appToken();
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
     const r = await fetch(PRINT_BASE + '/api/customer-notify', {
       method: 'POST', signal: ctl.signal,

@@ -2,6 +2,7 @@
 // Only a signed-in app admin; the request goes on to the print system's owner API, which trusts this app's
 // own Vercel sign-in token (live deployment only, no shared secret) and logs the admin's e-mail.
 import { adminClient, requireUser, send, HttpError } from './core.js';
+import { appToken } from './appToken.js';
 import { PRINT_BASE } from './wa-print.js';
 
 // Only these print-system routes, nothing else (owner API + a shop's owner settings).
@@ -18,7 +19,6 @@ export async function printAdmin(req, res) {
 
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(req.query || {})) if (k !== 'admin' && typeof v === 'string') q.set(k, v.slice(0, 200));
-  const { getVercelOidcToken } = await import('@vercel/functions/oidc');
   let body;
   if (req.method !== 'GET') {
     const chunks = []; let n = 0;
@@ -27,7 +27,7 @@ export async function printAdmin(req, res) {
   }
   const r = await fetch(`${PRINT_BASE}/api/${path}${q.toString() ? '?' + q : ''}`, {
     method: req.method,
-    headers: { authorization: 'Bearer ' + (await getVercelOidcToken()), 'x-df-admin': user.email || user.id, ...(body ? { 'content-type': 'application/json' } : {}) },
+    headers: { authorization: 'Bearer ' + (await appToken()), 'x-df-admin': user.email || user.id, ...(body ? { 'content-type': 'application/json' } : {}) },
     body,
   });
   const text = await r.text();

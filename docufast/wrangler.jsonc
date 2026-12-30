@@ -1,0 +1,19 @@
+{
+  // DocuFast customer app on Cloudflare Workers (same code as Vercel; see worker/index.js).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "docufast-app",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/share-target", "/.well-known/df-jwks.json", "/sw.js", "/manifest.json", "/.well-known/assetlinks.json"]
+  },
+  "kv_namespaces": [{ "binding": "DF_KV", "id": "00000000000000000000000000000000" }],
+  "observability": { "enabled": true },
+  "vars": {
+    "PRINT_AUDIENCE": "https://print.docufastindia.com"
+  }
+}
