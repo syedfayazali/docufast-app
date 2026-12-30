@@ -61,8 +61,14 @@ export async function shopCities(fetchImpl = fetch) {
 
 /** Puts the customer's file into the print system's private store. Returns its URL. */
 export async function uploadPrintFile(buffer, filename, mime, fetchImpl) {
-  const { token, pathname } = await call({ action: 'upload', filename }, fetchImpl);
-  const blob = await hooks.put(pathname, buffer, { access: 'private', token, contentType: mime });
+  const up = await call({ action: 'upload', filename }, fetchImpl);
+  // The print system on R2 gives a signed upload link; on Vercel Blob a client token.
+  if (up.putUrl) {
+    const r = await (fetchImpl || fetch)(up.putUrl, { method: 'PUT', body: buffer, headers: { 'Content-Type': mime || 'application/octet-stream' } });
+    if (!r.ok) throw new Error('Upload failed (' + r.status + ')');
+    return up.url;
+  }
+  const blob = await hooks.put(up.pathname, buffer, { access: 'private', token: up.token, contentType: mime });
   return blob.url;
 }
 
