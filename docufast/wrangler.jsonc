@@ -13,7 +13,16 @@
   },
   "kv_namespaces": [{ "binding": "DF_KV", "id": "33928d5900e74cac8fb872cbae8215ed" }],
   "observability": { "enabled": true },
+  // Settings added in the Cloudflare dashboard (secrets and plain) survive each deploy.
+  "keep_vars": true,
+  // Not secret: same values as on Vercel.
   "vars": {
-    "PRINT_AUDIENCE": "https://print.docufastindia.com"
+    "PRINT_AUDIENCE": "https://print.docufastindia.com",
+    "PRINT_BASE": "https://print.docufastindia.com",
+    "SITE_URL": "https://app.docufastindia.com",
+    "SUPABASE_URL": "https://gvmvbhbvtxzdjvqvsodx.supabase.co",
+    "INSTAGRAM_ACCOUNT_ID": "17841424387462405",
+    "WHATSAPP_PHONE_NUMBER_ID": "1550384114818290",
+    "WHATSAPP_STATUS_TEMPLATE": "order_update"
   }
 }
