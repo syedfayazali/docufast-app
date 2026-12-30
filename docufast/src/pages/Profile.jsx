@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { t } from "@/lib/i18n";
 import { Link, useNavigate } from "react-router-dom";
-import { FolderOpen, Pencil, ShoppingBag, User, MapPin, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar, MessageSquareText, Compass } from "lucide-react";
+import { FolderOpen, Pencil, ShoppingBag, User, MapPin, CreditCard, Bell, Headphones, LogOut, ChevronRight, Shield, Trash2, Camera, Calendar, MessageSquareText, Compass, Share2, Star } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import MembershipCard from "@/components/MembershipCard";
@@ -29,6 +29,7 @@ import { supabase } from "@/lib/supabase";
 import { uploadAvatar } from "@/lib/avatar";
 import { DocSpinner } from "@/components/loaders";
 import { dfAlert } from "@/lib/dialog";
+import { shareApp, rateApp } from "@/lib/shareRate";
 
 const menu = [
   { label: "My orders", icon: ShoppingBag, to: "/orders" },
@@ -39,6 +40,8 @@ const menu = [
   { label: "Help & support", icon: Headphones, to: "/help" },
   { label: "Send feedback", icon: MessageSquareText, to: "/feedback" },
   { label: "App tour", icon: Compass, to: "/home?tour=1" },
+  { label: "Share DocuFast", icon: Share2, action: "share" },
+  { label: "Rate DocuFast", icon: Star, action: "rate" },
 ];
 
 export default function Profile() {
@@ -130,8 +133,8 @@ export default function Profile() {
 
 
         <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-white shadow-card">
-          {items.map(({ label, icon: Icon, to }) => (
-            <button key={label} onClick={() => navigate(to)} className="flex w-full items-center gap-3 border-b border-border px-4 py-3.5 text-left">
+          {items.map(({ label, icon: Icon, to, action }) => (
+            <button key={label} onClick={() => (action === "share" ? shareApp() : action === "rate" ? rateApp() : navigate(to))} className="flex w-full items-center gap-3 border-b border-border px-4 py-3.5 text-left">
               <Icon className="h-5 w-5 text-navy" />
               <span className="flex-1 text-[14px] font-bold text-navy">{t(label)}</span>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />

@@ -6,6 +6,7 @@
 // a phone number, files are photos only, orders carry source = instagram, and a one-time "LINK 123456"
 // code sent to this WhatsApp bot links the customer's WhatsApp (see instagram.js and migration 019).
 import crypto from 'node:crypto';
+import { SHARE_TEXT } from '../../src/lib/shareRate.js';
 import { fuzzyFilter, serviceFields } from './fuzzySearch.js';
 import { sendMessage, text, buttons, listMenu, linkButton, downloadMedia, uploadMedia } from './whatsapp.js';
 import { razorpay, makeReceipt, rateLimit } from './core.js';
@@ -713,6 +714,10 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
     const ok = await sendFeedback({ message: body, name: s.name || null, contact: ig ? null : (s.phone ? '+' + String(s.phone).replace(/^\+/, '') : null), via: ig ? 'instagram' : 'whatsapp' });
     s.state = 'menu'; await saveSession(admin, s);
     return send(buttons(ok ? N.feedbackThanks : N.feedbackFail, [{ id: 'menu', title: L.menuBtn }, ...(ok ? [] : [{ id: 'contact', title: 'Talk to us' }])]));
+  }
+  // "share": the same message as Share DocuFast in the app, ready to forward (2.6).
+  if (/^(share|share (the )?app|share docufast)$/i.test(String(body || '').trim())) {
+    return send(text(SHARE_TEXT));
   }
   if (reply === 'orders') { for (const m of await myOrders(admin, wa, lang)) await send(m); return; }
   // A paid scan from a shop: the customer sends "SCAN <code> <key>" (pre-typed by the print page) and gets the PDF.

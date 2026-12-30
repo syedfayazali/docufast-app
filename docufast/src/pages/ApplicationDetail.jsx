@@ -1,4 +1,5 @@
 import { govFeeCollected } from "@/lib/labels";
+import { maybeAskForReview } from "@/lib/shareRate";
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { CheckCircle2, Circle, AlertCircle, FileText, Receipt as ReceiptIcon } from "lucide-react";
@@ -23,6 +24,8 @@ export default function ApplicationDetail() {
   const [loading, setLoading] = useState(true);
   const prevStatus = useRef(null);
   const { items: updates, fresh } = useApplicationUpdates(id);
+  // A finished order is a good moment to ask for a Play rating (at most every 60 days; Google decides if it shows).
+  useEffect(() => { if (app?.status === "Completed") maybeAskForReview(); }, [app?.status]);
 
   useEffect(() => {
     backend.entities.Application.get(id)
