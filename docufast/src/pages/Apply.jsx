@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Check, Upload, FileText, MapPin } from "lucide-react";
+import { Check, Upload, FileText, MapPin, PenLine, Building2 } from "lucide-react";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { backend } from "@/api/backend";
@@ -9,8 +9,16 @@ import AddressPicker, { addressToFormFields } from "@/components/AddressPicker";
 import { listMyDocuments } from "@/lib/myDocuments";
 import useBackClose from "@/lib/useBackClose";
 import { ButtonLoader, SavingOverlay } from "@/components/loaders";
+import { splitRequirements, paysAfterReview } from "@/lib/requirements";
 
 const steps = ["Details", "Documents", "Review"];
+
+// A reference like DFI-2027-483920: the current year and six random digits (the database keeps them unique).
+const newReference = () => {
+  const n = new Uint32Array(1);
+  (globalThis.crypto || window.crypto).getRandomValues(n);
+  return `DFI-${new Date().getFullYear()}-${String(100000 + (n[0] % 900000))}`;
+};
 
 // Applicant details remembered from the customer's previous application, so the
 // form only has to be filled in once.
@@ -40,6 +48,9 @@ export default function Apply() {
   const [docs, setDocs] = useState({});
   const [files, setFiles] = useState({});
   const [docError, setDocError] = useState("");
+  const [details, setDetails] = useState("");
+  const [detailsError, setDetailsError] = useState("");
+  const [noDocsWarned, setNoDocsWarned] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -143,9 +154,18 @@ export default function Apply() {
 
   const next = () => {
     if (step === 1 && !validatePersonal()) return;
-    if (step === 2 && !Object.values(docs).some(Boolean)) {
-      setDocError("Please upload at least one document to continue.");
-      return;
+    if (step === 2) {
+      if (parts.type.length && details.trim().length < 3) {
+        setDetailsError("Please type the details listed above, so we can start without calling you.");
+        return;
+      }
+      setDetailsError("");
+      // No documents yet: say so once, then let the customer continue (we can ask for them later).
+      if (uploadNeeded && !Object.values(docs).some(Boolean) && !noDocsWarned) {
+        setNoDocsWarned(true);
+        setDocError("You have not added any documents yet. Tap Continue again to go on without them; our team will ask you for them, which can take longer.");
+        return;
+      }
     }
     setDocError("");
     setStep((s) => Math.min(s + 1, steps.length));
@@ -161,7 +181,6 @@ export default function Apply() {
     const charge = service?.service_charge || 0;
     const other = service?.other_charges || 0;
     const total = charge + other; // only our fee is collected; the official fee is paid by the customer to the department
-    const ref = `DFI-2026-${String(Math.floor(100000 + Math.random() * 899999))}`;
     const docNames = Object.entries(docs).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
     try {
       // Tidy up: remove this customer's earlier unpaid drafts for the same service
@@ -172,6 +191,7 @@ export default function Apply() {
         const allPays = old.length ? await backend.entities.Payment.filter({ application_id: old.map((o) => o.id) }) : [];
         await Promise.all(old.map(async (o) => {
           const pays = allPays.filter((p) => p.application_id === o.id);
+          if (o.form_data?._checked) return; // already checked by our team and waiting for payment: keep it
           if (pays.some((p) => p.razorpay_order_id || p.utr || p.payment_proof_uri || p.status !== "Pending")) return;
           await Promise.all(pays.map((p) => backend.entities.Payment.delete(p.id)));
           await backend.entities.Application.delete(o.id);
@@ -188,8 +208,7 @@ export default function Apply() {
         const up = await backend.integrations.Core.UploadPrivateFile({ file, folder: "documents" });
         docPaths[label] = up.file_uri;
       }
-      const app = await backend.entities.Application.create({
-        reference: ref,
+      const fields = {
         service_id: serviceId,
         service_name: service?.name || "",
         category: service?.category || "",
@@ -197,14 +216,21 @@ export default function Apply() {
         customer_mobile: form.mobile || "",
         customer_email: form.email || "",
         status: "Draft",
-        form_data: { ...form, _doc_paths: docPaths },
+        form_data: { ...form, ...(details.trim() ? { details: details.trim() } : {}), _doc_paths: docPaths },
         documents: docNames,
         government_fee: govt,
         service_charge: charge,
         other_charges: other,
         total,
         appointment_required: !!service?.appointment_required,
-      });
+      };
+      // A reference number that is already taken (very rare) is retried with a new one.
+      let app = null; let ref = "";
+      for (let tries = 0; !app; tries++) {
+        ref = newReference();
+        try { app = await backend.entities.Application.create({ reference: ref, ...fields }); }
+        catch (e) { if (tries >= 2 || !/duplicate|unique|reference/i.test(e?.message || "")) throw e; }
+      }
       await backend.entities.Payment.create({
         reference: `PAY-${Date.now().toString().slice(-6)}`,
         application_id: app.id,
@@ -218,6 +244,11 @@ export default function Apply() {
         total,
         status: "Pending",
       });
+      // High-value services: our team checks first, and asks for payment once everything is in order.
+      if (app.status === "Checking") {
+        navigate(`/apply/${serviceId}/success`, { replace: true, state: { id: app.id, ref, service: service?.name, check: true } });
+        return;
+      }
       navigate(`/pay?app=${app.id}`, { replace: true });
     } catch (e) {
       setSubmitError("Could not save your application. Please try again.");
@@ -228,11 +259,14 @@ export default function Apply() {
   const needsAddress = !!service?.needs_address;
   const addressText = [form.address, form.city, form.state, form.pin].filter(Boolean).join(", ");
 
-  // Services saved without a document list (empty []) still get a sensible default list.
-  const requirements =
-    Array.isArray(service?.requirements) && service.requirements.length > 0
-      ? service.requirements
-      : ["Applicant ID proof", "Address proof", "Photograph"];
+  // Requirements come in three kinds: documents to upload, details to type, and things for the office.
+  // Services saved without any list (empty []) still get a sensible default document list.
+  const hasList = Array.isArray(service?.requirements) && service.requirements.length > 0;
+  const parts = hasList ? splitRequirements(service) : { upload: ["Applicant ID proof", "Address proof", "Photograph"].map((k) => ({ key: k, label: k })), type: [], office: [] };
+  const requirements = parts.upload.map((r) => r.key);
+  const labelOf = Object.fromEntries(parts.upload.map((r) => [r.key, r.label]));
+  const uploadNeeded = requirements.length > 0;
+  const payLater = paysAfterReview(service);
   const OTHER_DOC = "Other supporting document (optional)";
   const uploadRows = [...requirements, OTHER_DOC];
   const uploadedRequired = requirements.filter((r) => docs[r]).length;
@@ -313,17 +347,18 @@ export default function Apply() {
             </>
           )}
 
-          {/* Step 2: documents */}
+          {/* Step 2: documents, details to type, and what happens at the office */}
           {step === 2 && (
+            <>
             <section className="mt-3.5 rounded-2xl border border-border bg-white px-4 pb-1 pt-4 shadow-card">
               <h2 className="font-heading text-[16px] font-extrabold text-navy">Your documents</h2>
-              <p className="mt-0.5 text-[12.5px] text-muted-foreground">Photos or PDFs. {myDocs?.length ? "Pick from My Documents or upload new ones." : "Upload a photo or PDF of each one."}</p>
-              {docError && <p className="mt-2 text-xs font-medium text-red-600">{docError}</p>}
+              <p className="mt-0.5 text-[12.5px] text-muted-foreground">{uploadNeeded ? <>Photos or PDFs. {myDocs?.length ? "Pick from My Documents or upload new ones." : "Upload a photo or PDF of each one."}</> : "No documents to upload for this service. Add one below only if you want to."}</p>
+              {docError && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-800">{docError}</p>}
               <ul className="mt-2 divide-y divide-border">
                 {uploadRows.map((r) => (
                   <li key={r} className="flex items-center gap-3 py-3">
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13.5px] font-bold leading-snug text-navy">{r === OTHER_DOC ? "Other document (optional)" : r}</p>
+                      <p className="text-[13.5px] font-bold leading-snug text-navy">{r === OTHER_DOC ? "Other document (optional)" : labelOf[r] || r}</p>
                       {docs[r] && <p className="mt-0.5 truncate text-[11px] font-semibold text-emerald-700">{docs[r]}</p>}
                     </div>
                     {shrinking === r ? (
@@ -348,6 +383,36 @@ export default function Apply() {
                 ))}
               </ul>
             </section>
+
+            <section className="mt-3 rounded-2xl border border-border bg-white p-4 shadow-card">
+              <h2 className="flex items-center gap-2 font-heading text-[16px] font-extrabold text-navy"><PenLine className="h-4 w-4" />{parts.type.length ? "Details we need" : "Anything we should know? (optional)"}</h2>
+              {parts.type.length > 0 ? (
+                <>
+                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">Type these here, in English or Telugu:</p>
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-navy">
+                    {parts.type.map((r) => <li key={r.key}>{r.label}</li>)}
+                  </ul>
+                </>
+              ) : (
+                <p className="mt-0.5 text-[12.5px] text-muted-foreground">For example what you need it for, or a time to call you.</p>
+              )}
+              <textarea value={details} onChange={(e) => { setDetails(e.target.value.slice(0, 2000)); setDetailsError(""); }} rows={parts.type.length ? 5 : 3}
+                placeholder={parts.type.length ? "Type the details here" : "Optional"}
+                className={`mt-3 w-full rounded-xl border bg-white px-3 py-2.5 text-[14px] outline-none focus:border-navy ${detailsError ? "border-red-400" : "border-border"}`} />
+              {detailsError && <p className="mt-1 text-[11.5px] font-medium text-red-600">{detailsError}</p>}
+              <p className="mt-1 text-[11px] text-muted-foreground">Please do not type passwords or bank PINs here.</p>
+            </section>
+
+            {parts.office.length > 0 && (
+              <section className="mt-3 rounded-2xl border border-blue-100 bg-blue-50/70 p-4">
+                <h2 className="flex items-center gap-2 font-heading text-[15px] font-extrabold text-navy"><Building2 className="h-4 w-4" />At the office, nothing to upload</h2>
+                <p className="mt-0.5 text-[12.5px] text-blue-900/80">We will tell you when and where. Items marked "we prepare it" are made by us.</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-navy">
+                  {parts.office.map((r) => <li key={r.key}>{r.label}</li>)}
+                </ul>
+              </section>
+            )}
+            </>
           )}
 
           {/* Step 3: check and submit */}
@@ -359,9 +424,10 @@ export default function Apply() {
                   <Row label="Name" value={form.fullName || "—"} />
                   <Row label="Mobile" value={form.mobile || "—"} />
                   {(needsAddress || addressText) && <Row label="Address" value={addressText || "—"} />}
-                  <Row label="Documents" value={`${uploadedRequired} of ${requirements.length} added`} />
+                  {uploadNeeded && <Row label="Documents" value={`${uploadedRequired} of ${requirements.length} added`} />}
+                  {(parts.type.length > 0 || details.trim()) && <Row label="Details" value={details.trim() ? "Typed" : "—"} />}
                 </div>
-                {uploadedRequired < requirements.length && (
+                {uploadNeeded && uploadedRequired < requirements.length && (
                   <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[11.5px] font-medium text-amber-800">
                     {requirements.length - uploadedRequired} document{requirements.length - uploadedRequired > 1 ? "s" : ""} not added yet. Tap the back button to add {requirements.length - uploadedRequired > 1 ? "them" : "it"}; missing documents can delay your application.
                   </p>
@@ -372,12 +438,13 @@ export default function Apply() {
                   <Row label="DocuFast charge" value={`₹${service.service_charge || 0}`} />
                   {(service.other_charges || 0) > 0 && <Row label={service.other_charges_note || "Other charges"} value={`₹${service.other_charges}`} />}
                   <div className="flex items-center justify-between pt-1 text-[15px] font-extrabold text-navy">
-                    <span>You pay DocuFast</span>
+                    <span>{payLater ? "You pay DocuFast later" : "You pay DocuFast"}</span>
                     <span className="text-[#9A5B00]">₹{(service.service_charge || 0) + (service.other_charges || 0)}</span>
                   </div>
                   <p className="text-[11.5px] text-amber-800">
-                    {(service.government_fee || 0) > 0 ? `Official fee ₹${service.government_fee} is not part of this payment. You pay it directly to the department.` : "Any official fee is paid by you to the department, not to DocuFast."}
+                    {(service.government_fee || 0) > 0 ? `Official fee about ₹${Number(service.government_fee).toLocaleString("en-IN")} is not part of this payment. You pay it directly to the department.` : "Any official fee is extra and is paid by you to the department. We tell you the exact amount before you pay it."}
                   </p>
+                  {payLater && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-medium text-emerald-800">No payment now. Our team checks your documents and details first, then asks you to pay here in the app.</p>}
                 </section>
               )}
               <label className="mt-3.5 flex cursor-pointer items-start gap-2.5 px-1 text-left text-[12px] leading-relaxed text-muted-foreground">
@@ -394,7 +461,7 @@ export default function Apply() {
           )}
 
           {step === steps.length && !agreed && !submitting && (
-            <p className="mt-3 text-center text-[11px] font-medium text-amber-700">Tick the box above to continue to payment.</p>
+            <p className="mt-3 text-center text-[11px] font-medium text-amber-700">{payLater ? "Tick the box above to submit." : "Tick the box above to continue to payment."}</p>
           )}
           {submitError && <p className="mt-3 text-center text-xs font-medium text-red-600">{submitError}</p>}
       </main>
@@ -407,7 +474,7 @@ export default function Apply() {
           </button>
         ) : (
           <button onClick={submit} disabled={submitting || !agreed} title={agreed ? "" : "Tick the box above first"} className="mx-auto flex h-[52px] w-full max-w-3xl items-center justify-center rounded-[14px] bg-gold text-[15px] font-bold text-navy shadow-navy disabled:bg-amber-200 disabled:text-navy/60 disabled:shadow-none">
-            {submitting ? <ButtonLoader>Saving…</ButtonLoader> : `Pay ₹${(service?.service_charge || 0) + (service?.other_charges || 0)} & Submit to DocuFast`}
+            {submitting ? <ButtonLoader>Saving…</ButtonLoader> : payLater ? "Submit for checking · pay later" : `Pay ₹${(service?.service_charge || 0) + (service?.other_charges || 0)} & Submit to DocuFast`}
           </button>
         )}
       </div>

@@ -253,7 +253,7 @@ async function markPaid({ admin, pay, orderId, rzpPaymentId }) {
       .from('applications')
       .update({ status: 'Under Review' })
       .eq('id', pay.application_id)
-      .in('status', ['Draft', 'Submitted']);
+      .in('status', ['Draft', 'Submitted', 'Checking']);
   }
   // WhatsApp orders: confirm the payment in the same chat (best effort).
   if (updated && pay.application_id) {

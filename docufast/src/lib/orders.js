@@ -12,7 +12,7 @@ const LABELS = {
 /** Application form answers (excluding address, internal keys and documents). */
 export function formRows(app) {
   const f = app?.form_data || {};
-  const skip = new Set(["address", "city", "district", "state", "pin", "_doc_paths", "website"]);
+  const skip = new Set(["address", "city", "district", "state", "pin", "_doc_paths", "website", "details"]);
   return Object.entries(f)
     .filter(([k, v]) => !skip.has(k) && !k.startsWith("_") && v !== "" && v != null && typeof v !== "object")
     .map(([k, v]) => [LABELS[k] || k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()), String(v)]);

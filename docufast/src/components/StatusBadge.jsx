@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 
 const statusStyles = {
   Draft: "bg-amber-50 text-amber-700",
+  Checking: "bg-blue-50 text-blue-700",
   Submitted: "bg-blue-50 text-blue-700",
   "Under Review": "bg-amber-50 text-amber-700",
   "Action Required": "bg-orange-50 text-orange-700",
@@ -14,7 +15,8 @@ const statusStyles = {
 };
 
 // "Draft" is how the database stores an application that has not been paid for yet.
-export const statusLabel = (status) => t(status === "Draft" ? "Awaiting Payment" : status);
+// "Checking" is a high-value application our team checks before asking for payment.
+export const statusLabel = (status) => t(status === "Draft" ? "Awaiting Payment" : status === "Checking" ? "Checking documents" : status);
 
 export default function StatusBadge({ status, className }) {
   return (

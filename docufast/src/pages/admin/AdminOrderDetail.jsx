@@ -53,6 +53,15 @@ export default function AdminOrderDetail() {
   const setStatus = async (status) => {
     try { setApp(await backend.entities.Application.update(id, { status })); pushNotify("status", id); } catch (e) { setErr(e.message); }
   };
+  // Check-first orders: once the documents are fine, ask the customer to pay (moves it to "Awaiting payment").
+  const [asking, setAsking] = useState(false);
+  const askForPayment = async () => {
+    setAsking(true);
+    try {
+      setApp(await backend.entities.Application.update(id, { status: "Draft", form_data: { ...(app.form_data || {}), _checked: true } }));
+      pushNotify("payask", id);
+    } catch (e) { setErr(e.message); } finally { setAsking(false); }
+  };
 
   if (err) return <AdminLayout title="Order"><p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p></AdminLayout>;
   if (!app) return <AdminLayout title="Order"><InlineLoader /></AdminLayout>;
@@ -131,6 +140,12 @@ export default function AdminOrderDetail() {
           {appts.filter((x) => x.status === "Booked").map((x) => <Row key={x.id} k="Appointment" v={`${when(x.slot_start)} (${x.kind})`} />)}
         </Sec>
 
+        {app.form_data?.details && (
+          <Sec title="Details typed by the customer">
+            <p className="whitespace-pre-line py-1 text-sm">{app.form_data.details}</p>
+          </Sec>
+        )}
+
         <Sec title="Documents uploaded">
           {docs.length === 0 ? <p className="py-1 text-sm text-slate-500">None recorded.</p> : docs.map((d) => (
             <div key={d} className="flex items-center justify-between py-1 text-sm"><span>☐ {d}</span><span className="print:hidden"><DocumentLink path={app.form_data._doc_paths[d]} /></span></div>
@@ -153,6 +168,13 @@ export default function AdminOrderDetail() {
       {/* ---- controls (not printed) ---- */}
       <div className="mx-auto mt-4 max-w-2xl space-y-3 print:hidden">
         {isTranslationOrder(app) && <Suspense fallback={<InlineLoader />}><TranslationEditor application={app} onStatus={setApp} /></Suspense>}
+        {app.status === "Checking" && (
+          <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
+            <p className="text-sm font-bold text-navy">Check first, then ask for payment</p>
+            <p className="mt-1 text-xs text-blue-900/80">This customer has not paid yet. Check the documents and details. If something is missing, add a note below. When everything is in order, ask for payment: the customer gets a notification{app.source === "whatsapp" ? " and a WhatsApp message with the payment link" : ""}.</p>
+            <button onClick={askForPayment} disabled={asking} className="mt-3 rounded-xl bg-navy px-4 py-2 text-xs font-bold text-white disabled:opacity-60">{asking ? "Sending…" : `Documents OK – ask for ${inr(app.total)}`}</button>
+          </div>
+        )}
         <div className="rounded-2xl border border-border bg-white p-4 shadow-card">
           <div className="flex items-center justify-between"><p className="text-xs font-bold text-navy">Order status</p><StatusBadge status={app.status} /></div>
           <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">

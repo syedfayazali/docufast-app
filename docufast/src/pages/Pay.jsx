@@ -104,6 +104,7 @@ export default function Pay() {
         });
         rzp.on("payment.failed", (r) => {
           setPayError(r?.error?.description || "Payment failed. You can try again.");
+          setShowManual(true); // offer the UPI QR straight away (also covers a gateway that refuses this website)
         });
         rzp.open();
       });

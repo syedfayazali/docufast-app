@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { t, tf } from "@/lib/i18n";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { Check, ChevronDown, Clock, ExternalLink, FileText } from "lucide-react";
+import { Check, ChevronDown, Clock, ExternalLink, FileText, PenLine, Building2 } from "lucide-react";
+import { splitRequirements, paysAfterReview } from "@/lib/requirements";
 import { catLabel } from "@/lib/labels";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
@@ -92,9 +93,10 @@ export default function ServiceDetail() {
     : isPrep(service)
     ? t("The stamp paper value and any notary fee are extra; we tell you the amounts before printing.")
     : gov > 0
-    ? t("Official fee: ₹{gov}. You pay it to the department yourself, not to DocuFast. It may change.", { gov })
-    : t("Any official fee is paid by you to the department, not to DocuFast.");
-  const reqs = service.requirements || [];
+    ? t("Official fee: about ₹{gov}. You pay it to the department yourself, not to DocuFast. It may change.", { gov: Number(gov).toLocaleString("en-IN") })
+    : t("Any official fee is extra and is paid by you to the department, not to DocuFast. We tell you the exact amount before you pay it.");
+  const parts = splitRequirements(service);
+  const payLater = paysAfterReview(service);
 
   return (
     <div className="min-h-screen bg-secondary/40">
@@ -105,6 +107,7 @@ export default function ServiceDetail() {
           <p className="flex items-baseline gap-2"><span className="font-heading text-[30px] font-extrabold leading-none text-navy">₹{total.toLocaleString("en-IN")}</span><span className="text-[12.5px] text-muted-foreground">{t("DocuFast charge")}</span></p>
           {other > 0 && <p className="mt-1 text-[11.5px] text-muted-foreground">{t("Our charge ₹{a} + {b} ₹{c}", { a: svc, b: tf(service, "other_charges_note") || t("other charges"), c: other })}</p>}
           <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2.5 text-[12.5px] leading-relaxed text-amber-900">{feeNote}</p>
+          {payLater && <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-[12.5px] leading-relaxed text-emerald-800">{t("No payment when you apply. We check your documents first, then ask you to pay in the app.")}</p>}
         </section>
 
         {/* What we do */}
@@ -117,16 +120,34 @@ export default function ServiceDetail() {
           </ul>
         </section>
 
-        {/* Documents */}
-        {reqs.length > 0 && (
+        {/* What you need: documents to upload, details to type, things for the office */}
+        {(parts.upload.length + parts.type.length + parts.office.length) > 0 && (
           <section className="rounded-2xl border border-border bg-white p-4 shadow-card">
-            <h2 className="font-heading text-[15px] font-extrabold text-navy">{t("Documents you need")}</h2>
-            <ul className="mt-2 space-y-1.5">
-              {reqs.map((r, ri) => (
-                <li key={r} className="flex gap-2.5 text-[13.5px] text-foreground"><FileText className="mt-0.5 h-4 w-4 shrink-0 text-navy" />{(tf(service, "requirements") || [])[ri] || r}</li>
-              ))}
-            </ul>
-            <p className="mt-2.5 text-[11.5px] text-muted-foreground">{t("Already in My Documents? Pick them in step 2.")}</p>
+            {parts.upload.length > 0 && (
+              <>
+                <h2 className="font-heading text-[15px] font-extrabold text-navy">{t("Documents to upload")}</h2>
+                <ul className="mt-2 space-y-1.5">
+                  {parts.upload.map((r) => <li key={r.key} className="flex gap-2.5 text-[13.5px] text-foreground"><FileText className="mt-0.5 h-4 w-4 shrink-0 text-navy" />{r.label}</li>)}
+                </ul>
+                <p className="mt-2 text-[11.5px] text-muted-foreground">{t("Already in My Documents? Pick them in step 2.")}</p>
+              </>
+            )}
+            {parts.type.length > 0 && (
+              <div className={parts.upload.length ? "mt-4 border-t border-border pt-3" : ""}>
+                <h2 className="font-heading text-[15px] font-extrabold text-navy">{t("Details you type in the form")}</h2>
+                <ul className="mt-2 space-y-1.5">
+                  {parts.type.map((r) => <li key={r.key} className="flex gap-2.5 text-[13.5px] text-foreground"><PenLine className="mt-0.5 h-4 w-4 shrink-0 text-navy" />{r.label}</li>)}
+                </ul>
+              </div>
+            )}
+            {parts.office.length > 0 && (
+              <div className={parts.upload.length + parts.type.length ? "mt-4 border-t border-border pt-3" : ""}>
+                <h2 className="font-heading text-[15px] font-extrabold text-navy">{t("At the office")}</h2>
+                <ul className="mt-2 space-y-1.5">
+                  {parts.office.map((r) => <li key={r.key} className="flex gap-2.5 text-[13.5px] text-foreground"><Building2 className="mt-0.5 h-4 w-4 shrink-0 text-navy" />{r.label}</li>)}
+                </ul>
+              </div>
+            )}
           </section>
         )}
 

@@ -50,7 +50,7 @@ const S = {
     team: 'Talk to our team', teamD: 'A person will contact you', lang: 'Change language', langD: 'English / తెలుగు',
     pickSvc: (c) => `*${c}*\nPick a service to see the price and the documents needed.`,
     more: 'More services', moreD: 'See the next services', back: 'Back to categories', servicesBtn: 'Services',
-    svc: (n, d, price, docs) => `*${n}*\n${d}\n\n💰 DocuFast charge: *${price}*\n(Any official fee is separate and is paid by you directly to the department.)\n\n📄 *Documents needed:*\n${docs}`,
+    svc: (n, d, price, docs, gov, later) => `*${n}*\n${d}\n\n💰 DocuFast charge: *${price}*\n${gov ? `(Official fee about ${gov} is separate and is paid by you directly to the department.)` : '(Any official fee is separate and is paid by you directly to the department. We tell you the exact amount first.)'}${later ? '\n✅ No payment when you order: we check your documents first, then send you the payment link.' : ''}\n\n${docs}`,
     start: 'Start order', startHint: 'Tap *Start order* to begin, or *Menu* to go back.',
     askName: 'Great! Please type the *full name* of the person this order is for (as on Aadhaar).',
     badName: 'Please type a valid full name (2–60 letters).',
@@ -66,6 +66,11 @@ const S = {
     placed: (ref, svc, amt) => `🎉 Your order is placed!\n\n*Reference:* ${ref}\n*Service:* ${svc}\n*Amount:* ${amt}\n\nPay securely with UPI, card or net banking using the button below. Our team starts work as soon as the payment is confirmed.`,
     pay: (amt) => `Pay ${amt}`,
     placedNoPay: (ref) => `🎉 Your order is placed! Reference: *${ref}*. Our team will contact you on this number shortly.`,
+    placedCheck: (ref, svc) => `🎉 Your order is received!\n\n*Reference:* ${ref}\n*Service:* ${svc}\n\nNo payment now. Our team checks your documents and details first, then sends you the payment link here.`,
+    askDetails: (list) => `Thank you. Now please *type these details* in one message:\n${list}\n\n(Please do not send passwords or bank PINs.)`,
+    badDetails: 'Please type the details in one message (at least a few words).',
+    payAsk: (ref, svc, amt) => `✅ Your documents are checked.\n\n*Reference:* ${ref}\n*Service:* ${svc}\n*Amount:* ${amt}\n\nPay securely with the button below. Our team starts work as soon as the payment is confirmed.`,
+    docsHead: '📄 *Documents to send (photo or PDF):*', typeHead: '✍️ *Details you type in the chat:*', officeHead: '🏢 *At the office (nothing to send):*',
     orderFail: 'Sorry, something went wrong while placing your order. Please try again, or tap *Talk to our team*.',
     teamOk: 'Thank you! Someone from our team will reply here in this chat soon (Mon–Sat, 10 am – 7 pm).',
     noOrders: 'We could not find any orders for this number yet. Send *menu* to place one.',
@@ -78,7 +83,7 @@ const S = {
     parcelStatus: { 'Pending payment': 'Not paid yet', Paid: 'Waiting for drop-off', Received: 'Received at DocuFast' },
     unknown: 'Sorry, I did not understand that. Tap *Menu* to see our services.',
     paidNote: '(official fee paid by you to the department)',
-    status: { Draft: 'Waiting for payment', Submitted: 'Submitted', 'Under Review': 'Under review', 'Action Required': 'Action needed from you', Approved: 'Approved', Completed: 'Completed', Rejected: 'Rejected', Cancelled: 'Cancelled' },
+    status: { Draft: 'Waiting for payment', Checking: 'Being checked by our team', Submitted: 'Submitted', 'Under Review': 'Under review', 'Action Required': 'Action needed from you', Approved: 'Approved', Completed: 'Completed', Rejected: 'Rejected', Cancelled: 'Cancelled' },
   },
   te: {
     pickLang: '*డాక్యుఫాస్ట్ ఇండియా*కు స్వాగతం 👋\nపాస్‌పోర్ట్, పాన్, సర్టిఫికెట్లు, ఆస్తి, లీగల్ డాక్యుమెంట్లు, వ్యాపార రిజిస్ట్రేషన్లలో మేము సహాయం చేస్తాం.\n\nదయచేసి మీ భాష ఎంచుకోండి.',
@@ -87,7 +92,7 @@ const S = {
     team: 'టీమ్‌తో మాట్లాడండి', teamD: 'మా వ్యక్తి మిమ్మల్ని సంప్రదిస్తారు', lang: 'భాష మార్చండి', langD: 'English / తెలుగు',
     pickSvc: (c) => `*${c}*\nధర, కావలసిన పత్రాలు చూడటానికి సేవను ఎంచుకోండి.`,
     more: 'మరిన్ని సేవలు', moreD: 'తర్వాతి సేవలు చూడండి', back: 'విభాగాలకు వెనక్కి', servicesBtn: 'సేవలు',
-    svc: (n, d, price, docs) => `*${n}*\n${d}\n\n💰 డాక్యుఫాస్ట్ ఛార్జీ: *${price}*\n(ప్రభుత్వ ఫీజు ఏదైనా ఉంటే అది వేరు, మీరే నేరుగా శాఖకు చెల్లిస్తారు.)\n\n📄 *కావలసిన పత్రాలు:*\n${docs}`,
+    svc: (n, d, price, docs, gov, later) => `*${n}*\n${d}\n\n💰 డాక్యుఫాస్ట్ ఛార్జీ: *${price}*\n${gov ? `(ప్రభుత్వ ఫీజు సుమారు ${gov} వేరు, మీరే నేరుగా శాఖకు చెల్లిస్తారు.)` : '(ప్రభుత్వ ఫీజు ఏదైనా ఉంటే అది వేరు, మీరే నేరుగా శాఖకు చెల్లిస్తారు. ఖచ్చితమైన మొత్తం ముందే చెబుతాం.)'}${later ? '\n✅ ఆర్డర్ చేసేటప్పుడు చెల్లింపు లేదు: ముందు మీ పత్రాలు పరిశీలించి, తర్వాత చెల్లింపు లింక్ పంపుతాం.' : ''}\n\n${docs}`,
     start: 'ఆర్డర్ ప్రారంభించండి', startHint: 'ప్రారంభించడానికి *ఆర్డర్ ప్రారంభించండి* నొక్కండి, లేదా వెనక్కి వెళ్ళడానికి *మెనూ*.',
     askName: 'సరే! ఈ ఆర్డర్ ఎవరి కోసమో వారి *పూర్తి పేరు* టైప్ చేయండి (ఆధార్‌లో ఉన్నట్లు).',
     badName: 'దయచేసి సరైన పూర్తి పేరు టైప్ చేయండి (2–60 అక్షరాలు).',
@@ -103,6 +108,11 @@ const S = {
     placed: (ref, svc, amt) => `🎉 మీ ఆర్డర్ నమోదైంది!\n\n*రిఫరెన్స్:* ${ref}\n*సేవ:* ${svc}\n*మొత్తం:* ${amt}\n\nకింది బటన్‌తో UPI, కార్డ్ లేదా నెట్ బ్యాంకింగ్ ద్వారా సురక్షితంగా చెల్లించండి. చెల్లింపు నిర్ధారణ కాగానే మా టీమ్ పని ప్రారంభిస్తుంది.`,
     pay: (amt) => `${amt} చెల్లించండి`,
     placedNoPay: (ref) => `🎉 మీ ఆర్డర్ నమోదైంది! రిఫరెన్స్: *${ref}*. మా టీమ్ త్వరలో ఈ నంబర్‌కు సంప్రదిస్తుంది.`,
+    placedCheck: (ref, svc) => `🎉 మీ ఆర్డర్ అందింది!\n\n*రిఫరెన్స్:* ${ref}\n*సేవ:* ${svc}\n\nఇప్పుడు చెల్లింపు అవసరం లేదు. మా టీమ్ ముందు మీ పత్రాలు, వివరాలు పరిశీలించి, తర్వాత ఇక్కడే చెల్లింపు లింక్ పంపుతుంది.`,
+    askDetails: (list) => `ధన్యవాదాలు. ఇప్పుడు ఈ *వివరాలను ఒకే మెసేజ్‌లో టైప్ చేయండి*:\n${list}\n\n(పాస్‌వర్డ్‌లు, బ్యాంక్ PINలు పంపకండి.)`,
+    badDetails: 'దయచేసి వివరాలను ఒకే మెసేజ్‌లో టైప్ చేయండి (కొన్ని పదాలైనా).',
+    payAsk: (ref, svc, amt) => `✅ మీ పత్రాల పరిశీలన పూర్తయింది.\n\n*రిఫరెన్స్:* ${ref}\n*సేవ:* ${svc}\n*మొత్తం:* ${amt}\n\nకింది బటన్‌తో సురక్షితంగా చెల్లించండి. చెల్లింపు నిర్ధారణ కాగానే మా టీమ్ పని ప్రారంభిస్తుంది.`,
+    docsHead: '📄 *పంపాల్సిన పత్రాలు (ఫోటో లేదా PDF):*', typeHead: '✍️ *చాట్‌లో టైప్ చేయాల్సిన వివరాలు:*', officeHead: '🏢 *ఆఫీసులో (పంపాల్సిన అవసరం లేదు):*',
     orderFail: 'క్షమించండి, ఆర్డర్ నమోదు చేయడంలో సమస్య వచ్చింది. మళ్ళీ ప్రయత్నించండి, లేదా *మా టీమ్‌తో మాట్లాడండి* నొక్కండి.',
     teamOk: 'ధన్యవాదాలు! మా టీమ్ నుంచి ఒకరు త్వరలో ఈ వాట్సాప్ నంబర్‌కు సంప్రదిస్తారు (సోమ–శని, ఉదయం 10 – సాయంత్రం 7).',
     noOrders: 'ఈ నంబర్‌పై ఇంకా ఆర్డర్లు కనబడలేదు. ఆర్డర్ చేయడానికి *menu* పంపండి.',
@@ -114,7 +124,7 @@ const S = {
     printStatus: { unpaid: 'చెల్లించలేదు', counter: 'కౌంటర్‌లో చెల్లించండి', printing: 'ప్రింట్ అవుతోంది', printed: 'తీసుకెళ్లడానికి సిద్ధం', collected: 'తీసుకున్నారు', refunded: 'రీఫండ్ అయింది', expired: 'గడువు ముగిసింది' },
     parcelStatus: {},
     unknown: 'క్షమించండి, అర్థం కాలేదు. మా సేవలు చూడటానికి *మెనూ* నొక్కండి.',
-    status: { Draft: 'చెల్లింపు కోసం వేచి ఉంది', Submitted: 'సమర్పించారు', 'Under Review': 'పరిశీలనలో ఉంది', 'Action Required': 'మీ చర్య అవసరం', Approved: 'ఆమోదించబడింది', Completed: 'పూర్తయింది', Rejected: 'తిరస్కరించబడింది', Cancelled: 'రద్దు చేయబడింది' },
+    status: { Draft: 'చెల్లింపు కోసం వేచి ఉంది', Checking: 'మా టీమ్ పరిశీలిస్తోంది', Submitted: 'సమర్పించారు', 'Under Review': 'పరిశీలనలో ఉంది', 'Action Required': 'మీ చర్య అవసరం', Approved: 'ఆమోదించబడింది', Completed: 'పూర్తయింది', Rejected: 'తిరస్కరించబడింది', Cancelled: 'రద్దు చేయబడింది' },
   },
 };
 
@@ -324,16 +334,34 @@ async function getService(admin, id) {
   const { data } = await admin.from('services').select('*').eq('id', id).eq('active', true).maybeSingle();
   return data;
 }
+// A service's requirement lines in three groups (the same split as the app): documents to send,
+// details to type, and things for the office. Telugu lines sit at the same position in requirements_te.
+const norm = (x) => String(x || '').trim().toLowerCase();
+function reqGroups(svc, lang) {
+  const en = Array.isArray(svc?.requirements) && svc.requirements.length ? svc.requirements : ['ID proof', 'Address proof', 'Photograph'];
+  const te = lang === 'te' && Array.isArray(svc?.requirements_te) ? svc.requirements_te : [];
+  const typed = new Set((svc?.details_needed || []).map(norm));
+  const office = new Set((svc?.bring_items || []).map(norm));
+  const g = { upload: [], type: [], office: [] };
+  en.forEach((r, i) => (typed.has(norm(r)) ? g.type : office.has(norm(r)) ? g.office : g.upload).push(te[i] || r));
+  return g;
+}
+const numbered = (rows) => rows.map((r, i) => `${i + 1}. ${r}`).join('\n');
 const docList = (svc, lang) => {
-  const req = (lang === 'te' && Array.isArray(svc.requirements_te) && svc.requirements_te.length ? svc.requirements_te : svc.requirements) || [];
-  return (req.length ? req : ['ID proof', 'Address proof', 'Photograph']).map((r, i) => `${i + 1}. ${r}`).join('\n');
+  const L = S[lang] || S.en;
+  const g = reqGroups(svc, lang);
+  return [
+    g.upload.length ? `${L.docsHead}\n${numbered(g.upload)}` : '',
+    g.type.length ? `${L.typeHead}\n${numbered(g.type)}` : '',
+    g.office.length ? `${L.officeHead}\n${numbered(g.office)}` : '',
+  ].filter(Boolean).join('\n\n');
 };
 
 function serviceCard(svc, lang) {
   const L = S[lang];
   const price = Number(svc.service_charge || 0) + Number(svc.other_charges || 0);
   return buttons(
-    L.svc(field(svc, 'name', lang), field(svc, 'short_description', lang), rupees(price), docList(svc, lang)) + '\n\n' + L.startHint,
+    L.svc(field(svc, 'name', lang), field(svc, 'short_description', lang), rupees(price), docList(svc, lang), Number(svc.government_fee) > 0 ? rupees(svc.government_fee) : '', !!svc.pay_after_review) + '\n\n' + L.startHint,
     [{ id: `start:${svc.id}`, title: L.start }, { id: 'team', title: L.team }, { id: 'menu', title: L.menuBtn }],
   );
 }
@@ -362,12 +390,13 @@ async function placeOrder(admin, s) {
   const mobile = ig ? s.data.mobile : phone10(s.phone);
   const docPaths = Object.fromEntries(files.map((f, i) => [`${where} file ${i + 1} (${f.label})`, f.path]));
   const addr = s.data.address ? { address: s.data.address, pin: s.data.pin } : {};
+  const details = s.data.details ? { details: s.data.details } : {};
   const { data: app, error } = await admin.from('applications').insert({
     reference: ref, service_id: svc.id, service_name: svc.name, customer_name: s.data.name,
     customer_mobile: mobile, status: 'Draft', source: ig ? 'instagram' : 'whatsapp',
     form_data: ig
-      ? { fullName: s.data.name, mobile, instagram: igId(s.phone), language: s.lang, ...addr, _doc_paths: docPaths }
-      : { fullName: s.data.name, mobile: phone10(s.phone), whatsapp: s.phone, language: s.lang, ...addr, _doc_paths: docPaths },
+      ? { fullName: s.data.name, mobile, instagram: igId(s.phone), language: s.lang, ...addr, ...details, _doc_paths: docPaths }
+      : { fullName: s.data.name, mobile: phone10(s.phone), whatsapp: s.phone, language: s.lang, ...addr, ...details, _doc_paths: docPaths },
     documents: Object.keys(docPaths), notes: `Order placed on ${where}`,
   }).select().single();
   if (error) throw error;
@@ -380,6 +409,8 @@ async function placeOrder(admin, s) {
   // Tell the owner straight away (best effort).
   pushToAdmins(admin, { title: `New ${where} order`, body: `${s.data.name} · ${svc.name} · ${files.length} file(s)`, url: `/admin-orders/${app.id}`, tag: `wa-${app.id}` }).catch(() => {});
 
+  // High-value services: our team checks first and sends the payment link later (Ask for payment in Orders).
+  if (app.status === 'Checking') return { app, pay, svc, link: null, checking: true };
   const link = await makePayLink(admin, pay, { app, name: s.data.name, mobile, source: ig ? 'instagram' : 'whatsapp' });
   return { app, pay, svc, link };
 }
@@ -838,13 +869,39 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
       }
     }
     if (reply === 'done' || /^(done|పూర్తయింది|ok)$/i.test(body)) {
-      if (!(s.data.files || []).length) return send(docsButtons(lang, ig ? IG.needFile : L.needFile));
+      const svc0 = await getService(admin, s.data.service_id);
+      const groups = reqGroups(svc0, lang);
+      // A file is needed only when the service has documents to send.
+      if (!(s.data.files || []).length && groups.upload.length) return send(docsButtons(lang, ig ? IG.needFile : L.needFile));
+      // Details to type (wording, numbers, property details): ask for them before placing the order.
+      if (groups.type.length && !s.data.details) {
+        s.state = 'ask_details';
+        await saveSession(admin, s);
+        return send(text(L.askDetails(numbered(groups.type))));
+      }
+      return finishOrder();
+    }
+    return send(docsButtons(lang, ig ? IG.notFile : L.notFile));
+  }
+
+  // Step: details the customer types (one message).
+  if (s.state === 'ask_details') {
+    const typed = body.replace(/[ \t]+/g, ' ').trim();
+    if (typed.length < 3) return send(text(L.badDetails));
+    s.data.details = typed.slice(0, 2000);
+    await saveSession(admin, s);
+    return finishOrder();
+  }
+
+  async function finishOrder() {
+    {
       try {
-        const { app, pay, svc, link } = await placeOrder(admin, s);
+        const { app, pay, svc, link, checking } = await placeOrder(admin, s);
         s.state = 'menu'; s.data = { last_order: app.id };
         await saveSession(admin, s);
         const amt = rupees(pay.total);
-        if (link?.short_url) await send(linkButton(L.placed(app.reference, field(svc, 'name', lang), amt), L.pay(amt), link.short_url));
+        if (checking) await send(text(L.placedCheck(app.reference, field(svc, 'name', lang))));
+        else if (link?.short_url) await send(linkButton(L.placed(app.reference, field(svc, 'name', lang), amt), L.pay(amt), link.short_url));
         else await send(text(ig ? IG.placedNoPay(app.reference) : L.placedNoPay(app.reference)));
         // Instagram: offer WhatsApp updates, unless already linked.
         if (ig) {
@@ -858,7 +915,6 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
         return send(buttons(L.orderFail, [{ id: 'done', title: L.done }, { id: 'team', title: L.team }]));
       }
     }
-    return send(docsButtons(lang, ig ? IG.notFile : L.notFile));
   }
 
   // Anything else: remember it (for the team), look for a matching service, else show the menu.
@@ -1982,7 +2038,23 @@ export async function sendStatusUpdate(app, send = sendMessage) {
   return { sent: 1 };
 }
 
-export const _test = { S, IG, phone10, docList, mainMenu, MENU_WORDS, myOrders, linkFromWhatsApp, linkOffer };
+/** Check-first orders: the team found the documents in order, so send the payment link in the chat.
+ *  A normal message works inside WhatsApp's 24-hour window; outside it, the status template goes instead. */
+export async function sendPayRequest(admin, app, send = sendMessage) {
+  const wa = app?.form_data?.whatsapp || (app?.customer_mobile ? `91${phone10(app.customer_mobile)}` : null);
+  if (!wa) return { sent: 0, reason: 'no-number' };
+  const lang = app?.form_data?.language === 'te' ? 'te' : 'en';
+  const got = await payLinkFor(admin, app, wa);
+  if (got?.url) {
+    try {
+      await send(wa, linkButton(S[lang].payAsk(app.reference, app.service_name, rupees(got.pay.total)), S[lang].pay(rupees(got.pay.total)), got.url));
+      return { sent: 1 };
+    } catch (e) { console.warn('[wa-payask] message failed, using template', e?.message); }
+  }
+  return sendStatusUpdate(app, send);
+}
+
+export const _test = { S, IG, phone10, docList, reqGroups, mainMenu, MENU_WORDS, myOrders, linkFromWhatsApp, linkOffer };
 
 /** A print order update (paid, printed, rider…) for a WhatsApp customer. Inside WhatsApp's 24-hour
  *  window a normal message is free; outside it Meta only allows an approved template, so we fall

@@ -150,6 +150,14 @@ export const statusPush = (app) => ({
   tag: `app-${app.id}`,
 });
 
+/** Check-first orders: documents checked, please pay to start. */
+export const payAskPush = (app) => ({
+  title: `Ready to start: ${app.reference}`,
+  body: `We checked your documents for ${app.service_name}. Pay ₹${Number(app.total || 0).toLocaleString('en-IN')} in the app to start.`,
+  url: `/pay?app=${app.id}`,
+  tag: `app-${app.id}`,
+});
+
 export const updatePush = (app, u) => ({
   title: `${app.reference}: ${u.title || 'New update'}`,
   body: u.ref_number ? `${u.ref_label || 'Reference'}: ${u.ref_number}` : (u.message || 'Open the app to read it.').slice(0, 120),
