@@ -28,8 +28,9 @@ import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { uploadAvatar } from "@/lib/avatar";
 import { DocSpinner } from "@/components/loaders";
-import { dfAlert } from "@/lib/dialog";
+import { dfAlert, dfConfirm } from "@/lib/dialog";
 import { shareApp, rateApp } from "@/lib/shareRate";
+import ShareAppSheet from "@/components/ShareAppSheet";
 
 const menu = [
   { label: "My orders", icon: ShoppingBag, to: "/orders" },
@@ -50,6 +51,14 @@ export default function Profile() {
   const items = user?.role === "admin"
     ? [{ label: "Admin Dashboard", icon: Shield, to: "/admin-dashboard" }, ...menu]
     : menu;
+
+  const [shareOpen, setShareOpen] = useState(false);
+  const onShare = async () => { if ((await shareApp()) === "sheet") setShareOpen(true); };
+  const onRate = async () => {
+    if ((await rateApp()) !== "feedback") return;
+    const go = await dfConfirm("Thank you for wanting to rate us!\nRatings on Google Play open once DocuFast is live there. Until then, tell us what you think, it goes straight to our team.", { ok: "Send feedback", cancel: "Not now", tone: "info" });
+    if (go) navigate("/feedback");
+  };
 
   const handleLogout = async () => {
     await backend.auth.logout();
@@ -134,7 +143,7 @@ export default function Profile() {
 
         <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-white shadow-card">
           {items.map(({ label, icon: Icon, to, action }) => (
-            <button key={label} onClick={() => (action === "share" ? shareApp() : action === "rate" ? rateApp() : navigate(to))} className="flex w-full items-center gap-3 border-b border-border px-4 py-3.5 text-left">
+            <button key={label} onClick={() => (action === "share" ? onShare() : action === "rate" ? onRate() : navigate(to))} className="flex w-full items-center gap-3 border-b border-border px-4 py-3.5 text-left">
               <Icon className="h-5 w-5 text-navy" />
               <span className="flex-1 text-[14px] font-bold text-navy">{t(label)}</span>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -254,6 +263,7 @@ export default function Profile() {
         </nav>
         <p className="mt-2 text-center text-[10.5px] leading-relaxed text-muted-foreground">{t("DocuFast India is an independent private service, not a government office.")}</p>
       </main>
+      <ShareAppSheet open={shareOpen} onClose={() => setShareOpen(false)} />
       <BottomNav />
     </div>
   );
