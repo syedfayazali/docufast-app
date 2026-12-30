@@ -49,14 +49,14 @@ export default function Privacy() {
         <p>We do not sell your personal information. We share it only:</p>
         <List items={[
           "With the government department or authority that processes your application, to the extent needed for it.",
-          "With service providers who help us run the site, under their own security terms: Supabase (database, login and file storage), Vercel (website hosting), Razorpay (online payment processing), Meta Platforms (WhatsApp and Instagram, to receive and send your chat messages), Brevo and our email delivery provider (sign-in, appointment and application update emails), and the push-notification service built into your phone or browser (only if you turn on phone alerts; we store a notification address for your device, which you can remove any time by turning alerts off) and Google (if you choose Sign in with Google).",
+          "With service providers who help us run the site, under their own security terms: Supabase (database, login and file storage, in Mumbai, India), Cloudflare (website hosting and network security), Razorpay (online payment processing), Meta Platforms (WhatsApp and Instagram, to receive and send your chat messages), Brevo and our email delivery provider (sign-in, appointment and application update emails), and the push-notification service built into your phone or browser (only if you turn on phone alerts; we store a notification address for your device, which you can remove any time by turning alerts off) and Google (if you choose Sign in with Google).",
           "With a print shop, only the files you choose to send to that shop for printing.",
           "With anyone you choose when you use Share on a document (for example on WhatsApp or email). You decide what is shared and with whom.",
           "Where required by law, court order or a lawful request from authorities.",
         ]} />
         <p>
-          Our database and file storage are hosted in India where possible; our hosting providers may process
-          limited data in other countries.
+          Our database and file storage are hosted in Mumbai, India. Our hosting, network, email and notification
+          providers may process limited data, such as web traffic, in other countries.
         </p>
       </Section>
 
@@ -70,7 +70,7 @@ export default function Privacy() {
           "PDF passwords: if your PDF has a password (like an Aadhaar e-PDF), you type it on your own phone to open it. It is never sent to us or saved.",
           "Limits against misuse: only PDF, JPG and PNG files up to 5 MB, and up to 100 saved documents per account.",
           "Signing out removes any files waiting to be printed from your phone.",
-          "If a security incident affects your personal data, we will inform you and the authorities as required by Indian law.",
+          "If a security incident affects your personal data, we will inform you and the Data Protection Board of India as required by Indian law.",
         ]} />
         <p>No system is perfectly secure, but we work to protect your information and review these safeguards regularly.</p>
       </Section>
@@ -78,7 +78,8 @@ export default function Privacy() {
       <Section title="6. How long we keep it">
         <p>
           We keep application and payment records for as long as needed to provide the service, resolve disputes
-          and meet legal, tax and accounting requirements. After that we delete or anonymise them. You can ask us
+          and meet legal, tax and accounting requirements, and at least one year as Indian data-protection law
+          requires. After that we delete or anonymise them. You can ask us
           to delete your account and data at any time (see below), subject to records we must legally retain.
         </p>
         <p>
@@ -100,7 +101,8 @@ export default function Privacy() {
         ]} />
         <p>
           Use the <Link to="/contact" className="font-semibold text-navy underline">Contact page</Link>, or use
-          "Request account deletion" on your Profile page. We aim to respond within 30 days.
+          "Request account deletion" on your Profile page. You can withdraw your consent the same way; this does
+          not affect what was done before. We aim to respond within 30 days.
         </p>
       </Section>
 
@@ -121,7 +123,8 @@ export default function Privacy() {
       <Section title="10. Complaints">
         <p>
           If you have a concern about your data, contact our grievance contact: {b.grievanceOfficer}, {b.email},{" "}
-          {b.phone}. We will acknowledge and work to resolve your complaint promptly.
+          {b.phone}. We will acknowledge your complaint promptly and resolve it within 30 days. If you are not
+          satisfied with our answer, you can complain to the Data Protection Board of India.
         </p>
       </Section>
 
