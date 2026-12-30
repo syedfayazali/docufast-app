@@ -5,9 +5,9 @@
 //   update: id = update id       -> tells the customer about a new (non-private) update
 // The browser only asks; the message is built here from what is really in the database.
 import { adminClient, requireUser, handler, readJson, send, HttpError } from './_lib/core.js';
-import { pushToUser, statusPush, translationPush, updatePush } from './_lib/push.js';
+import { pushToUser, statusPush, translationPush, updatePush, payAskPush } from './_lib/push.js';
 import { waConfigured } from './_lib/whatsapp.js';
-import { sendStatusUpdate, statusUpdateOnInstagram } from './_lib/wa-bot.js';
+import { sendStatusUpdate, statusUpdateOnInstagram, sendPayRequest } from './_lib/wa-bot.js';
 import { igConfigured, sendInstagram } from './_lib/instagram.js';
 import { deliverTranslation } from './_lib/wa-translation.js';
 import { fits, todayIST, fmtDay } from './_lib/opportunities.js';
@@ -22,7 +22,22 @@ export default handler(['POST'], async (req, res) => {
   if (prof?.role !== 'admin') throw new HttpError(403, 'Not allowed');
   if (type === 'broadcast') return send(res, 200, await broadcast(admin, user, await body));
   if (type === 'opportunity') return send(res, 200, await notifyOpportunity(admin, user, id));
-  if (!id || !['status', 'update', 'translation'].includes(type)) throw new HttpError(400, 'Invalid request');
+  if (!id || !['status', 'update', 'translation', 'payask'].includes(type)) throw new HttpError(400, 'Invalid request');
+
+  // Check-first orders: the team checked the documents and now asks the customer to pay.
+  if (type === 'payask') {
+    const { data: app } = await admin.from('applications').select('*').eq('id', id).maybeSingle();
+    if (!app) throw new HttpError(404, 'Application not found');
+    if (app.status !== 'Draft') return send(res, 200, { sent: 0, reason: 'not-awaiting-payment' });
+    if (app.source === 'whatsapp' && waConfigured()) {
+      try { await sendPayRequest(admin, app); } catch (e) { console.error('[wa-payask]', e?.message || e); }
+    }
+    if (app.source === 'instagram' && app.form_data?.instagram && igConfigured()) {
+      try { await statusUpdateOnInstagram(admin, app); } catch (e) { console.error('[ig-payask]', e?.message || e); }
+    }
+    if (!app.created_by_id) return send(res, 200, { sent: 0, reason: 'no-app-account' });
+    return send(res, 200, await pushToUser(admin, app.created_by_id, payAskPush(app)));
+  }
 
   if (type === 'status') {
     const { data: app } = await admin.from('applications').select('*').eq('id', id).maybeSingle();

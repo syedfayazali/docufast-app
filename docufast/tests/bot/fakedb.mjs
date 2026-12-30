@@ -20,6 +20,8 @@ export function fakeDb(tables = {}, rpcs = {}) {
           const list = [].concat(q.values).map((v) => ({ id: v.id || String(seq++), created_date: new Date().toISOString(), created_at: new Date().toISOString(), ...(name === 'payments' ? { total: 500, service_charge: 500, status: 'Pending' } : {}), ...(name === 'appointments' ? { reference: `APT-TEST-${seq}`, slot_end: v.slot_start } : {}), ...v }));
           if (name === 'wa_seen' && list.some((v) => T(name).some((r) => r.message_id === v.message_id))) return { error: { message: 'dup' } };
           if (name === 'wa_sessions' && list.some((v) => T(name).some((r) => r.phone === v.phone))) return { data: null, error: { message: 'duplicate key' } };
+          // Like the database trigger: a check-first service starts as 'Checking' instead of 'Draft'.
+          if (name === 'applications') list.forEach((v) => { if (T('services').find((s) => s.id === v.service_id)?.pay_after_review) v.status = 'Checking'; });
           T(name).push(...list);
           db.log.push(['insert', name, list]);
           return q.single ? { data: list[0], error: null } : { data: list, error: null };

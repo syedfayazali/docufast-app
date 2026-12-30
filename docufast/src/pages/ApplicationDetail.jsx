@@ -76,8 +76,10 @@ export default function ApplicationDetail() {
   const proofSent = awaitingPayment && !!(payment?.utr || payment?.payment_proof_uri);
   const inReview = ["Under Review", "Action Required", "Approved", "Completed"].includes(app.status);
   const approved = ["Approved", "Completed"].includes(app.status);
+  const checking = app.status === "Checking";
   const timeline = [
     { status: "Application created", date: fmtDate(app.created_date), by: "You", done: true },
+    ...(checking || app.form_data?._checked ? [{ status: "Checked by DocuFast", date: checking ? "Checking your documents" : "Done", by: "DocuFast India", done: !checking, current: checking }] : []),
     {
       status: isPaid ? "Payment received" : proofSent ? "Payment proof sent – being verified" : "Payment",
       date: isPaid ? fmtDate(payment?.paid_at || payment?.updated_date) : proofSent ? "Verification pending" : "Waiting for payment",
@@ -106,6 +108,11 @@ export default function ApplicationDetail() {
           <p className="text-xs text-muted-foreground">
             {awaitingPayment ? "Started" : "Submitted"} {fmtDate(app.created_date)}
           </p>
+          {checking && (
+            <div className="mt-3 rounded-xl bg-blue-50 p-3 text-[12.5px] text-blue-900">
+              No payment yet. Our team is checking your documents and details. We will send you a notification when it is time to pay.
+            </div>
+          )}
           {awaitingPayment && (
             <div className="mt-3 rounded-xl bg-amber-50 p-3">
               <p className="text-xs text-amber-800">

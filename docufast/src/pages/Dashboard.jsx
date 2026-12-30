@@ -22,6 +22,7 @@ const quickActions = [
 const nextStep = (status) => {
   switch (status) {
     case "Draft": return "Complete payment to submit";
+    case "Checking": return "We are checking it. Pay when we ask";
     case "Submitted": return "Awaiting review";
     case "Under Review": return "In progress with our team";
     case "Action Required": return "Action needed from you";

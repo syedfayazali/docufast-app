@@ -189,7 +189,15 @@ function ServiceForm({ service, categories, onClose, onSaved }) {
     requirements: (service.requirements || []).join("\n"),
     requirements_te: (service.requirements_te || []).join("\n"),
     ...Object.fromEntries(TE_FIELDS.map((k) => [k, service[k] || ""])),
+    pay_after_review: !!service.pay_after_review,
   }));
+  // Each requirement line is a document to upload (default), a detail to type, or something for the office.
+  const [kinds, setKinds] = useState(() => {
+    const k = {};
+    (service.details_needed || []).forEach((x) => { k[x.trim()] = "type"; });
+    (service.bring_items || []).forEach((x) => { k[x.trim()] = "office"; });
+    return k;
+  });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [te, setTe] = useState(false);
@@ -214,6 +222,9 @@ function ServiceForm({ service, categories, onClose, onSaved }) {
         display_order: Number(form.display_order) || 0, requirements: lines(form.requirements), eligibility: form.eligibility, official_url: url,
         ...Object.fromEntries(TE_FIELDS.map((k) => [k, String(form[k] || "").trim() || null])),
         requirements_te: lines(form.requirements_te).length ? lines(form.requirements_te) : null,
+        details_needed: lines(form.requirements).filter((x) => kinds[x] === "type"),
+        bring_items: lines(form.requirements).filter((x) => kinds[x] === "office"),
+        pay_after_review: !!form.pay_after_review,
       };
       if (isNew) await backend.entities.Service.create(payload); else await backend.entities.Service.update(service.id, payload);
       onSaved(isNew ? "Service added" : "Saved. The app, website and bots now show this.");
@@ -261,7 +272,24 @@ function ServiceForm({ service, categories, onClose, onSaved }) {
           </Section>
 
           <Section title="Documents and details">
-            <Area label="Documents needed (one per line)" value={form.requirements} onChange={(v) => set("requirements", v)} rows={4} />
+            <Area label="What the customer needs (one per line)" value={form.requirements} onChange={(v) => set("requirements", v)} rows={4} />
+            {lines(form.requirements).length > 0 && (
+              <div className="rounded-xl border border-border p-2.5">
+                <p className="mb-1.5 text-[11px] font-semibold text-muted-foreground">How the customer gives each one</p>
+                <ul className="space-y-1.5">
+                  {lines(form.requirements).map((x) => (
+                    <li key={x} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="min-w-0 flex-1 text-foreground">{x}</span>
+                      <select value={kinds[x] || "upload"} onChange={(e) => setKinds((k) => ({ ...k, [x]: e.target.value }))} className="shrink-0 rounded-lg border border-border bg-white px-2 py-1 text-[11px] font-semibold text-navy">
+                        <option value="upload">Upload</option>
+                        <option value="type">Type in form</option>
+                        <option value="office">At the office</option>
+                      </select>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <Field label="Who can apply" value={form.eligibility} onChange={(v) => set("eligibility", v)} />
             <Field label="Processing time" value={form.processing_info} onChange={(v) => set("processing_info", v)} />
             <Field label="Official website (https://…) — needed for government services" value={form.official_url} onChange={(v) => set("official_url", v)} />
@@ -287,6 +315,7 @@ function ServiceForm({ service, categories, onClose, onSaved }) {
           <Section title="Showing">
             <Check2 label="Live in the app, website and bots" checked={form.active} onChange={(v) => set("active", v)} />
             <Check2 label="Needs an office appointment" checked={form.appointment_required} onChange={(v) => set("appointment_required", v)} />
+            <Check2 label="Check first, payment after (customer pays only when you press Ask for payment)" checked={form.pay_after_review} onChange={(v) => set("pay_after_review", v)} />
             <Check2 label="Ask for the customer's address (we post or return something, e.g. PVC card, attested originals)" checked={form.needs_address} onChange={(v) => set("needs_address", v)} />
             <NumField label="Position in its category (lower comes first)" value={form.display_order} onChange={(v) => set("display_order", v)} />
           </Section>

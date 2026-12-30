@@ -11,6 +11,7 @@ import { Tabs, SearchBox, Toolbar, Table, Row, Cell, Badge, Empty } from "@/comp
 const PAID = (a) => a.status !== "Draft";
 const TABS = [
   ["New", isNewOrder],
+  ["To check", (a) => a.status === "Checking"],
   ["WhatsApp", (a) => a.source === "whatsapp"],
   ["Instagram", (a) => a.source === "instagram"],
   ["In progress", (a) => ["Submitted", "Under Review", "Approved"].includes(a.status)],

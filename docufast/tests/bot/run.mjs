@@ -758,6 +758,54 @@ await tr.deliverTranslation(db, { source: 'instagram', form_data: { instagram: '
   assert.match(bodyOf2(r.at(-1)), /photos or PDFs/); ok('PAN (nothing posted): no address question');
 }
 
+// ---- details to type, nothing to upload, and check-first orders ----
+{
+  const tapB = (id) => ({ type: 'interactive', interactive: { type: 'button_reply', button_reply: { id } } });
+  const txB = (b) => ({ type: 'text', text: { body: b } });
+  const bodyB = (m) => m.text?.body || m.interactive?.body?.text || '';
+  db.tables.services.push(
+    { id: 's11', name: 'Affidavit – Lost Document', category: 'Legal Documents', active: true, display_order: 1, short_description: 'Affidavit', service_charge: 150,
+      requirements: ['Aadhaar card', 'Details of the lost document', 'Two witnesses'], details_needed: ['Details of the lost document'], bring_items: ['Two witnesses'] },
+    { id: 's12', name: 'Encumbrance Certificate (EC)', category: 'Property Documents', active: true, display_order: 2, short_description: 'EC', service_charge: 150,
+      requirements: ['Property details', 'Period to search'], details_needed: ['Property details', 'Period to search'] },
+    { id: 's13', name: 'Sale Deed', category: 'Property Documents', active: true, display_order: 3, short_description: 'Deed', service_charge: 1500, government_fee: 0, pay_after_review: true,
+      requirements: ['Aadhaar and PAN cards', 'Two witnesses'], bring_items: ['Two witnesses'] },
+  );
+  const P1 = '919000000901';
+  let r = await say0(P1, tapB('svc:s11'));
+  const card = bodyB(r.at(-1));
+  assert.match(card, /Documents to send[\s\S]*Aadhaar card/); assert.match(card, /Details you type in the chat:\*\n1\. Details of the lost document/); assert.match(card, /At the office[\s\S]*Two witnesses/);
+  ok('service card groups documents, details to type and office items');
+  await say0(P1, tapB('start:s11'));
+  await say0(P1, txB('Ravi Kumar'));
+  await say0(P1, { type: 'image', image: { id: 'm21', mime_type: 'image/jpeg' } });
+  r = await say0(P1, tapB('done'));
+  assert.match(bodyB(r.at(-1)), /type these details/); assert.match(bodyB(r.at(-1)), /Details of the lost document/); ok('after the files, asks for the typed details');
+  r = await say0(P1, txB('ok'));
+  assert.match(bodyB(r.at(-1)), /type the details/); ok('too-short details are refused');
+  r = await say0(P1, txB('Aadhaar 1234, issued 2019 by UIDAI, lost in bus'));
+  const a1 = db.tables.applications.find((x) => x.service_id === 's11');
+  assert.match(a1.form_data.details, /lost in bus/); ok('order keeps the typed details for the team');
+
+  const P2 = '919000000902';
+  await say0(P2, tapB('start:s12'));
+  await say0(P2, txB('Sita Ram'));
+  r = await say0(P2, tapB('done'));
+  assert.match(bodyB(r.at(-1)), /type these details/); ok('nothing to upload: Done goes straight to the details');
+  await say0(P2, txB('Survey 45, Mahabubnagar, last 30 years'));
+  assert.ok(db.tables.applications.find((x) => x.service_id === 's12')); ok('order placed with no files when none are needed');
+
+  const P3 = '919000000903';
+  r = await say0(P3, tapB('svc:s13'));
+  assert.match(bodyB(r.at(-1)), /No payment when you order/); ok('check-first service says so on its card');
+  await say0(P3, tapB('start:s13'));
+  await say0(P3, txB('Anil Kumar'));
+  await say0(P3, { type: 'image', image: { id: 'm31', mime_type: 'image/jpeg' } });
+  r = await say0(P3, tapB('done'));
+  const a3 = db.tables.applications.find((x) => x.service_id === 's13');
+  assert.equal(a3.status, 'Checking'); assert.match(bodyB(r.at(-1)), /No payment now/); assert.ok(!r.some((m) => m.interactive?.type === 'cta_url')); ok('check-first order: no payment link, says we check first');
+}
+
 // ---- Scan at the shop from WhatsApp ----
 {
   const SW = '918374900222';
