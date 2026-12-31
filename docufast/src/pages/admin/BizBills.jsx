@@ -8,6 +8,8 @@ import { useStaffAccess } from "@/lib/staffAccess";
 import { dfAlert, dfConfirm } from "@/lib/dialog";
 import { rupee, rupee2, fmtDate, todayISO, phone10, billTotals, getBusiness, COLS } from "@/lib/biz";
 import InvoiceDoc from "@/components/biz/InvoiceDoc";
+import { CustomerPicker, ServicePicker, CustomerFields, EMPTY_CUSTOMER } from "@/components/biz/Pickers";
+import { GROUPS } from "@/pages/admin/BizServices";
 
 const STATUS_TONE = { paid: "green", draft: "slate", sent: "sky", overdue: "red", cancelled: "slate" };
 const STATUS_LABEL = { paid: "Paid", draft: "Draft", sent: "Sent", overdue: "Overdue", cancelled: "Cancelled" };
@@ -148,51 +150,49 @@ export function BizBillNew() {
   const [doc, setDoc] = useState(params.get("type") === "quotation" ? "quotation" : "invoice");
   const [products, setProducts] = useState([]);
   const [customers, setCustomers] = useState([]);
-  const [cust, setCust] = useState({ id: null, name: "", phone: "", address: "", gst: "" });
+  const [cust, setCust] = useState(null); // picked customer row, or a new one (no id)
   const [items, setItems] = useState([]);
-  const [extra, setExtra] = useState({ discount: 0, advance_payment: 0, govt_fees: 0, printing_charges: 0, postal_charges: 0 });
+  const [extra, setExtra] = useState({ discount: 0, advance_payment: 0, govt_fees: 0, agent_fees: 0, printing_charges: 0, postal_charges: 0 });
   const [pay, setPay] = useState("upi");
   const [delivery, setDelivery] = useState("self_pickup");
   const [notes, setNotes] = useState("");
-  const [pick, setPick] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    supabase.from("biz_products").select("id,name,price,gst_rate,hsn_code,application_fees,unit,status,review_note").eq("status", "active").order("name").then(({ data }) => setProducts(data || []));
-    supabase.from("biz_customers").select("id,name,phone,address,gst_number").order("name").limit(5000).then(({ data }) => {
+    supabase.from("biz_products").select("id,name,category,price,gst_rate,hsn_code,application_fees,unit,status,review_note").eq("status", "active").order("name").then(({ data }) => setProducts(data || []));
+    supabase.from("biz_customers").select("id,name,phone,address,city,state,company,gst_number").order("name").limit(5000).then(({ data }) => {
       setCustomers(data || []);
       const pre = params.get("customer");
       const c = pre && (data || []).find((x) => x.id === pre);
-      if (c && !editId) setCust({ id: c.id, name: c.name, phone: c.phone || "", address: c.address || "", gst: c.gst_number || "" });
+      if (c && !editId) setCust(c);
     });
     getBusiness().then(setBiz);
     if (editId) supabase.from("biz_invoices").select("*").eq("id", editId).maybeSingle().then(({ data: b }) => {
       if (!b) return;
       setOrig(b); setDoc(b.document_type); setDate(b.date || todayISO());
-      setCust({ id: b.customer_id, name: b.customer_name || "", phone: b.customer_phone || "", address: b.customer_address || "", gst: b.customer_gst || "" });
-      setItems((b.items || []).map((it) => ({ product_id: it.product_id || null, product_name: it.product_name, quantity: it.quantity, unit_price: it.unit_price, gst_rate: Number(it.gst_rate || 0), hsn_code: it.hsn_code || "", size_type: it.size_type || "" })));
-      setExtra({ discount: b.discount || 0, advance_payment: b.advance_payment || 0, govt_fees: b.govt_fees || 0, printing_charges: b.printing_charges || 0, postal_charges: b.postal_charges || 0 });
+      setCust({ id: b.customer_id, name: b.customer_name || "", phone: b.customer_phone || "", address: b.customer_address || "", gst_number: b.customer_gst || "" });
+      setItems((b.items || []).map((it) => ({ product_id: it.product_id || null, product_name: it.product_name, quantity: it.quantity, unit_price: it.unit_price, gst_rate: Number(it.gst_rate || 0), hsn_code: it.hsn_code || "", size_type: it.size_type || "", ...(it.govt_fee != null ? { govt_fee: Number(it.govt_fee) } : {}) })));
+      setExtra({ discount: b.discount || 0, advance_payment: b.advance_payment || 0, govt_fees: b.govt_fees || 0, agent_fees: b.agent_fees || 0, printing_charges: b.printing_charges || 0, postal_charges: b.postal_charges || 0 });
       setPay(b.status === "paid" ? b.payment_method || "upi" : "unpaid"); setDelivery(b.delivery_through || "self_pickup"); setNotes(b.notes || "");
     });
   }, [editId]);
   const t = billTotals(items, extra);
-  const svcFees = items.reduce((sum, it) => { const p = products.find((x) => x.id === it.product_id); return sum + (p?.application_fees || []).reduce((a2, f) => a2 + Number(f.amount || 0), 0) * (Number(it.quantity) || 0); }, 0);
-  const matches = cust.phone.length >= 4 && !cust.id ? customers.filter((c) => (c.phone || "").includes(phone10(cust.phone)) || c.name.toLowerCase().includes(cust.phone.toLowerCase())).slice(0, 5) : [];
+  const svcFees = items.reduce((sum, it) => { const p = products.find((x) => x.id === it.product_id); const fee = it.govt_fee != null ? Number(it.govt_fee) || 0 : (p?.application_fees || []).reduce((a2, f) => a2 + Number(f.amount || 0), 0); return sum + fee * (Number(it.quantity) || 0); }, 0);
 
   const addItem = (p) => {
-    setItems((xs) => [...xs, { product_id: p.id, product_name: p.name, quantity: 1, unit_price: Number(p.price), gst_rate: biz.gstin ? Number(p.gst_rate || 0) : 0, hsn_code: p.hsn_code || "", size_type: "" }]);
-    setPick("");
+    const fee = (p.application_fees || []).reduce((a, f) => a + Number(f.amount || 0), 0);
+    setItems((xs) => [...xs, { product_id: p.id, product_name: p.name, quantity: 1, unit_price: Number(p.price), gst_rate: biz.gstin ? Number(p.gst_rate || 0) : 0, hsn_code: p.hsn_code || "", size_type: "", govt_fee: fee }]);
   };
   const upd = (i, k, v) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
 
   const save = async () => {
     if (!items.length) return dfAlert("Add at least one service.");
-    if (!cust.name.trim() && !cust.phone.trim()) return dfAlert("Add the customer's name or phone.");
+    if (!cust || (!String(cust.name || "").trim() && !String(cust.phone || "").trim())) return dfAlert("Choose a customer, or add a new one with a name or phone.");
     setBusy(true);
     try {
       let customerId = cust.id;
       if (!customerId) {
-        const { data, error } = await supabase.from("biz_customers").insert({ name: cust.name.trim() || "Walk-in customer", phone: phone10(cust.phone) || null, address: cust.address || null, gst_number: cust.gst || null }).select("id").single();
+        const { data, error } = await supabase.from("biz_customers").insert({ name: cust.name.trim() || "Walk-in customer", phone: phone10(cust.phone) || null, address: cust.address || null, city: cust.city || null, state: cust.state || null, gst_number: cust.gst_number || null }).select("id").single();
         if (error) throw error;
         customerId = data.id;
       }
@@ -201,10 +201,10 @@ export function BizBillNew() {
       const adv = Number(extra.advance_payment || 0);
       const paidNow = doc === "invoice" && pay !== "unpaid" && (adv === 0 || adv >= t.total_amount);
       const row = {
-        document_type: doc, invoice_number: num, customer_id: customerId, customer_name: cust.name.trim() || "Walk-in customer", customer_phone: phone10(cust.phone) || null,
-        customer_address: cust.address || null, customer_gst: cust.gst || null, date: date || todayISO(),
+        document_type: doc, invoice_number: num, customer_id: customerId, customer_name: String(cust.name || "").trim() || "Walk-in customer", customer_phone: phone10(cust.phone) || null,
+        customer_address: [cust.address, cust.city].filter(Boolean).join(", ") || null, customer_gst: cust.gst_number || null, date: date || todayISO(),
         items: items.map((it) => ({ ...it, quantity: Number(it.quantity) || 0, unit_price: Number(it.unit_price) || 0, gst_amount: (Number(it.quantity) * Number(it.unit_price) * Number(it.gst_rate || 0)) / 100, total: Number(it.quantity) * Number(it.unit_price) })),
-        subtotal: t.subtotal, total_gst: t.total_gst, govt_fees: Number(extra.govt_fees) || 0, printing_charges: Number(extra.printing_charges) || 0, postal_charges: Number(extra.postal_charges) || 0,
+        subtotal: t.subtotal, total_gst: t.total_gst, govt_fees: Number(extra.govt_fees) || 0, agent_fees: Number(extra.agent_fees) || 0, printing_charges: Number(extra.printing_charges) || 0, postal_charges: Number(extra.postal_charges) || 0,
         discount: Number(extra.discount) || 0, total_amount: t.total_amount, advance_payment: Number(extra.advance_payment) || 0, delivery_through: delivery,
         quotation_validity: doc === "quotation" ? 30 : null, status: doc === "quotation" ? "sent" : paidNow ? "paid" : adv > 0 ? "sent" : "draft", payment_method: doc === "invoice" && pay !== "unpaid" ? pay : null, notes: notes || null,
       };
@@ -222,39 +222,31 @@ export function BizBillNew() {
   };
 
   const inp = "h-11 rounded-xl border border-border bg-white px-3 text-base font-medium";
-  const plist = products.filter((p) => !pick || p.name.toLowerCase().includes(pick.toLowerCase())).slice(0, 8);
   return (
-    <AdminLayout title={orig ? `Edit ${orig.invoice_number}` : doc === "quotation" ? "New quotation" : "New bill"} subtitle="Pick services from your list. The customer pays the service prices; your costs go in the yellow box for profit." wide
+    <AdminLayout title={orig ? `Edit ${orig.invoice_number}` : doc === "quotation" ? "New quotation" : "New bill"} subtitle="Pick services from your list. Prices already include government fees, printing and postal; the invoice shows them as included. The agent fee is never shown." wide
       action={orig && <Link to={`/admin-bills/${orig.id}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-white px-3 text-sm font-bold text-navy"><ArrowLeft className="h-4 w-4" /> Back to bill</Link>}>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-4">
           {!orig && <Tabs value={doc} onChange={setDoc} items={[["invoice", "Bill"], ["quotation", "Quotation"]]} />}
           <Card title="Customer">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="relative flex flex-col gap-1 text-xs font-bold text-navy">Phone (search existing)
-                <input className={inp} inputMode="tel" value={cust.phone} onChange={(e) => setCust({ ...cust, id: null, phone: e.target.value })} placeholder="98480 12345" />
-                {matches.length > 0 && (
-                  <ul className="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-xl border border-border bg-white shadow-lg">
-                    {matches.map((c) => <li key={c.id}><button type="button" onClick={() => setCust({ id: c.id, name: c.name, phone: c.phone || "", address: c.address || "", gst: c.gst_number || "" })} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-secondary"><span className="font-bold">{c.name}</span><span className="text-muted-foreground">{c.phone}</span></button></li>)}
-                  </ul>
-                )}
-              </label>
-              <label className="flex flex-col gap-1 text-xs font-bold text-navy">Name<input className={inp} value={cust.name} onChange={(e) => setCust({ ...cust, name: e.target.value })} /></label>
-              <label className="flex flex-col gap-1 text-xs font-bold text-navy">Address (optional)<input className={inp} value={cust.address} onChange={(e) => setCust({ ...cust, address: e.target.value })} /></label>
-              <label className="flex flex-col gap-1 text-xs font-bold text-navy">GSTIN (business customers)<input className={inp} value={cust.gst} onChange={(e) => setCust({ ...cust, gst: e.target.value.toUpperCase() })} /></label>
-            </div>
-            {cust.id && <p className="mt-2 text-xs font-semibold text-emerald-700">Existing customer · <button type="button" className="underline" onClick={() => setCust({ id: null, name: "", phone: "", address: "", gst: "" })}>change</button></p>}
+            <CustomerPicker customers={customers} value={cust?.id ? cust : null}
+              onPick={(c) => setCust({ ...c, address: [c.address, c.city].filter(Boolean).join(", "), city: "" })}
+              onNew={(q) => setCust({ ...EMPTY_CUSTOMER, ...(/\d{4,}/.test(q) ? { phone: q } : { name: q }) })} />
+            {cust && !cust.id && (
+              <div className="mt-3 rounded-xl bg-secondary/50 p-3">
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-navy">New customer · saved with the bill</p>
+                <CustomerFields value={cust} onChange={setCust} compact />
+              </div>
+            )}
+            {cust?.id && (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-xs font-bold text-navy sm:col-span-2">Address on this bill<input className={inp} value={cust.address || ""} onChange={(e) => setCust({ ...cust, address: e.target.value })} placeholder="House no., street, area, town" /></label>
+                <label className="flex flex-col gap-1 text-xs font-bold text-navy">GST number (business customers)<input className={inp} value={cust.gst_number || ""} onChange={(e) => setCust({ ...cust, gst_number: e.target.value.toUpperCase() })} /></label>
+              </div>
+            )}
           </Card>
           <Card title="Services">
-            <div className="relative mb-3">
-              <input className={inp + " w-full"} value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Type to add a service: PAN, xerox, photos…" aria-label="Add a service" />
-              {pick && (
-                <ul className="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-xl border border-border bg-white shadow-lg">
-                  {plist.map((p) => <li key={p.id}><button type="button" onClick={() => addItem(p)} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-secondary"><span className="font-bold">{p.name}</span><span className="text-muted-foreground">{rupee(p.price)}</span></button></li>)}
-                  {plist.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">No service matches. Add it in Counter services.</li>}
-                </ul>
-              )}
-            </div>
+            <div className="mb-3"><ServicePicker products={products} groups={GROUPS} onPick={addItem} /></div>
             {items.length === 0 ? <p className="text-sm text-muted-foreground">No services yet.</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -291,10 +283,11 @@ export function BizBillNew() {
           </Card>
           {doc === "invoice" && (
             <section className="rounded-2xl border border-dashed border-amber-400 bg-amber-50/60 p-4">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-amber-800">Our costs on this bill <span className="font-semibold normal-case tracking-normal text-amber-700">· not printed, not added to the total · taken off for profit</span></p>
-              <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                {[["govt_fees", "Govt + agent fees (₹)"], ["printing_charges", "Printing (₹)"], ["postal_charges", "Postal (₹)"]].map(([k, l]) => (
-                  <label key={k} className="flex flex-col gap-1 text-xs font-bold text-navy">{l}<input className={inp} inputMode="decimal" value={extra[k]} onChange={(e) => setExtra({ ...extra, [k]: e.target.value })} /></label>
+              <p className="text-xs font-extrabold uppercase tracking-wider text-amber-800">Fees and costs on this bill <span className="font-semibold normal-case tracking-normal text-amber-700">· already inside the prices, never added to the total · taken off for profit</span></p>
+              {svcFees > 0 && <p className="mt-2 text-xs font-semibold text-amber-800">Government and official fees from the price list: {rupee2(svcFees)} (added automatically)</p>}
+              <div className="mt-3 grid gap-3 sm:grid-cols-4">
+                {[["govt_fees", "Other govt fees (₹)", "Shown on invoice"], ["printing_charges", "Printing (₹)", "Shown on invoice"], ["postal_charges", "Postal (₹)", "Shown on invoice"], ["agent_fees", "Agent fee (₹)", "Hidden · only for profit"]].map(([k, l, h]) => (
+                  <label key={k} className="flex flex-col gap-1 text-xs font-bold text-navy">{l}<input className={inp} inputMode="decimal" value={extra[k]} onChange={(e) => setExtra({ ...extra, [k]: e.target.value })} /><span className={`text-[11px] font-semibold ${k === "agent_fees" ? "text-red-700" : "text-emerald-700"}`}>{h}</span></label>
                 ))}
               </div>
             </section>

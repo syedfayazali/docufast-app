@@ -9,7 +9,9 @@ import { rupee, getBusiness } from "@/lib/biz";
 
 // The counter's price list (from the old CRM's Products): price, government fees, GST rate, stock.
 // Changing a price asks the Owner for approval when the person isn't allowed to manage prices.
-const CATS = [["form_filling", "Form filling"], ["document_help", "Document help"], ["print_scan", "Print and scan"], ["pdf_services", "PDF services"], ["other", "Other"]];
+const CATS = [["id_cards", "PAN, Aadhaar & ID cards"], ["passport", "Passport & police"], ["certificates", "Certificates & records"], ["business", "Business registrations"], ["legal", "Legal documents"], ["property", "Property documents"], ["abroad", "Abroad & attestation"], ["print_scan", "Printing & scanning"], ["design", "Typing, PDF & design"], ["digital", "Digital & bookings"], ["supplies", "Supplies"], ["other", "Other"], ["form_filling", "Form filling"], ["document_help", "Document help"], ["pdf_services", "PDF services"]];
+const MAIN_CATS = CATS.slice(0, 12);
+export const GROUPS = CATS;
 const pkey = (n) => n.toLowerCase().replace(/a+dh+a+r/g, "aadhar").replace(/[^a-z0-9]/g, "");
 
 export default function BizServices() {
@@ -30,8 +32,12 @@ export default function BizServices() {
   const load = () => supabase.from("biz_products").select("*").order("name").then(({ data }) => setRows(data || []));
   useEffect(() => { load(); }, []);
   const review = (rows || []).filter((r) => r.review_note);
+  const [grp, setGrp] = useState("all");
+  const order = (c) => { const i = CATS.findIndex((x) => x[0] === c); return i < 0 ? 99 : i; };
   const list = (tab === "review" ? review : (rows || []).filter((r) => (tab === "active" ? r.status === "active" : r.status !== "active")))
-    .filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase()));
+    .filter((r) => grp === "all" || r.category === grp)
+    .filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => order(a.category) - order(b.category) || a.name.localeCompare(b.name));
 
   const save = async (r) => {
     const fees = (r.fees_text || "").split(",").map((s) => s.trim()).filter(Boolean).map((s) => { const m = s.match(/^(.*?)[\s:]*₹?\s*([\d.]+)$/); return m ? { name: m[1].trim() || "Government fee", amount: Number(m[2]) } : null; }).filter(Boolean);
@@ -57,10 +63,11 @@ export default function BizServices() {
   const startEdit = (r) => setEdit({ ...r, fees_text: (r.application_fees || []).map((f) => `${f.name} ${f.amount}`).join(", ") });
 
   return (
-    <AdminLayout title="Counter services and prices" subtitle="The price list used on counter bills. Government fees are kept apart and never get GST." wide
+    <AdminLayout title="Counter services and prices" subtitle="The price list for counter bills, by group. Prices are what the customer pays, government fees included." wide
       action={can("crm", "manage") && <button type="button" onClick={() => setEdit({ name: "", category: "other", price: 0, gst_rate: 0, status: "active", fees_text: "" })} className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-white"><Plus className="h-4 w-4" /> Add service</button>}>
       <Toolbar>
         <Tabs value={tab} onChange={setTab} items={[["active", "In use", rows?.filter((r) => r.status === "active").length], ["review", "Needs review", review.length], ["off", "Not in use", rows?.filter((r) => r.status !== "active").length], ...(can("setup", "manage") ? [["details", "Bill details"]] : [])]} />
+        {tab !== "details" && <select aria-label="Group" value={grp} onChange={(e) => setGrp(e.target.value)} className="h-10 rounded-xl border border-border bg-white px-3 text-sm font-semibold text-navy"><option value="all">All groups</option>{MAIN_CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
         <SearchBox value={q} onChange={setQ} placeholder="Search services" />
       </Toolbar>
       {tab === "details" && biz && (
@@ -77,9 +84,9 @@ export default function BizServices() {
         <Card title={edit.id ? `Edit ${edit.name}` : "Add a service"} className="mt-3">
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1 text-xs font-bold text-navy sm:col-span-2">Name<input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} className="h-11 rounded-xl border border-border px-3 text-base" /></label>
-            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Group<select value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })} className="h-11 rounded-xl border border-border bg-white px-3">{CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Our price (₹)<input inputMode="decimal" value={edit.price} onChange={(e) => setEdit({ ...edit, price: e.target.value })} className="h-11 rounded-xl border border-border px-3 text-base" /></label>
-            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Government fees (e.g. "NSDL fee 107")<input value={edit.fees_text} onChange={(e) => setEdit({ ...edit, fees_text: e.target.value })} className="h-11 rounded-xl border border-border px-3 text-base" /></label>
+            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Group<select value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })} className="h-11 rounded-xl border border-border bg-white px-3">{MAIN_CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Customer price (₹), fees included<input inputMode="decimal" value={edit.price} onChange={(e) => setEdit({ ...edit, price: e.target.value })} className="h-11 rounded-xl border border-border px-3 text-base" /></label>
+            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Government / official fees inside the price (e.g. "NSDL fee 107")<input value={edit.fees_text} onChange={(e) => setEdit({ ...edit, fees_text: e.target.value })} className="h-11 rounded-xl border border-border px-3 text-base" /></label>
             <label className="flex flex-col gap-1 text-xs font-bold text-navy">GST % (0 until GST-registered)<input inputMode="decimal" value={edit.gst_rate} onChange={(e) => setEdit({ ...edit, gst_rate: e.target.value })} className="h-11 rounded-xl border border-border px-3 text-base" /></label>
             <label className="flex flex-col gap-1 text-xs font-bold text-navy">SAC/HSN<input value={edit.hsn_code || ""} onChange={(e) => setEdit({ ...edit, hsn_code: e.target.value })} className="h-11 rounded-xl border border-border px-3 text-base" /></label>
             <label className="flex flex-col gap-1 text-xs font-bold text-navy">In use?<select value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value })} className="h-11 rounded-xl border border-border bg-white px-3"><option value="active">Yes</option><option value="inactive">No, hide it</option></select></label>
@@ -93,13 +100,16 @@ export default function BizServices() {
       {tab !== "details" && <Card flush className="mt-3">
         {rows === null ? <p className="p-4 text-sm text-muted-foreground">Loading…</p> : list.length === 0 ? <Empty icon={Package} title="Nothing here" /> : (
           <ul className="divide-y divide-border">
-            {list.map((r) => {
+            {list.map((r, i) => {
+              const head = grp === "all" && tab !== "review" && (i === 0 || list[i - 1].category !== r.category);
               const fee = (r.application_fees || []).reduce((s, f) => s + Number(f.amount || 0), 0);
               const twins = r.review_note ? (rows || []).filter((o) => o.id !== r.id && pkey(o.name) === pkey(r.name)) : [];
               return (
-                <li key={r.id} className="px-4 py-3">
+                <React.Fragment key={r.id}>
+                {head && <li className="bg-secondary/60 px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-navy">{CATS.find((c) => c[0] === r.category)?.[1] || "Other"}</li>}
+                <li className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <div role={can("crm", "act") ? "button" : undefined} tabIndex={can("crm", "act") ? 0 : undefined} onClick={() => can("crm", "act") && startEdit(r)} className={`min-w-0 flex-1 ${can("crm", "act") ? "cursor-pointer" : ""}`}><p className="truncate text-sm font-bold text-navy">{r.name}</p><p className="text-xs text-muted-foreground">{CATS.find((c) => c[0] === r.category)?.[1] || "Other"}{fee ? ` · govt fee ${rupee(fee)}` : ""}{biz?.gstin && Number(r.gst_rate) ? ` · GST ${r.gst_rate}%` : ""}</p></div>
+                    <div role={can("crm", "act") ? "button" : undefined} tabIndex={can("crm", "act") ? 0 : undefined} onClick={() => can("crm", "act") && startEdit(r)} className={`min-w-0 flex-1 ${can("crm", "act") ? "cursor-pointer" : ""}`}><p className="truncate text-sm font-bold text-navy">{r.name}</p><p className="text-xs text-muted-foreground">{CATS.find((c) => c[0] === r.category)?.[1] || "Other"}{fee ? ` · includes govt fee ${rupee(fee)}` : ""}{biz?.gstin && Number(r.gst_rate) ? ` · GST ${r.gst_rate}%` : ""}</p></div>
                     {r.review_note && <Badge tone="amber">Needs review</Badge>}
                     <span className="text-base font-extrabold tabular-nums text-navy">{rupee(r.price)}</span>
                     {can("crm", "act") && <button type="button" onClick={() => startEdit(r)} className="h-9 rounded-lg border border-border px-3 text-xs font-bold text-navy">Edit</button>}
@@ -114,6 +124,7 @@ export default function BizServices() {
                     </div>
                   )}
                 </li>
+                </React.Fragment>
               );
             })}
           </ul>

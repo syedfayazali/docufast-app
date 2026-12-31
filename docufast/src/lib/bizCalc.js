@@ -17,15 +17,16 @@ export function productMap(products) {
 /** The services' own fees on a bill (from each service's application_fees x quantity). */
 export function productFees(bill, pmap) {
   return (bill.items || []).reduce((t, it) => {
+    // New bills keep a snapshot of the service's fees on the line (govt_fee); old ones use the price list.
     const p = pmap.get(it.product_id);
-    const fee = (p?.application_fees || []).reduce((s, f) => s + (Number(f.amount) || 0), 0);
+    const fee = it.govt_fee != null ? Number(it.govt_fee) || 0 : (p?.application_fees || []).reduce((s, f) => s + (Number(f.amount) || 0), 0);
     return t + fee * (Number(it.quantity) || 1);
   }, 0);
 }
 
 /** Everything DocuFast pays out on a bill. */
 export function billCosts(bill, pmap) {
-  const govt = Number(bill.govt_fees) || 0, printing = Number(bill.printing_charges) || 0, postal = Number(bill.postal_charges) || 0;
+  const govt = (Number(bill.govt_fees) || 0) + (Number(bill.agent_fees) || 0), printing = Number(bill.printing_charges) || 0, postal = Number(bill.postal_charges) || 0;
   const pf = productFees(bill, pmap);
   return { govt, printing, postal, productFees: pf, total: govt + printing + postal + pf };
 }
@@ -45,7 +46,7 @@ export function summarize(bills, expenses, pmap) {
   return { revenue, govt, printing, postal, productFees: pf, expenses: exp, profit, margin: revenue > 0 ? Math.round((profit / revenue) * 100) : 0, count: bills.length };
 }
 
-const BILL_COLS = 'id,document_type,invoice_number,customer_id,customer_name,customer_phone,date,total_amount,subtotal,total_gst,discount,advance_payment,status,payment_method,govt_fees,printing_charges,postal_charges,items,delivery_through';
+const BILL_COLS = 'id,document_type,invoice_number,customer_id,customer_name,customer_phone,date,total_amount,subtotal,total_gst,discount,advance_payment,status,payment_method,govt_fees,agent_fees,printing_charges,postal_charges,items,delivery_through';
 /** One load of everything the money pages need (a few hundred rows; fast). */
 export async function loadMoney() {
   const [b, e, p] = await Promise.all([

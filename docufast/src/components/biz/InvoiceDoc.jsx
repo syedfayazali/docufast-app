@@ -17,7 +17,12 @@ export default function InvoiceDoc({ bill, biz }) {
   const gstOn = !!(biz?.gstin && Number(bill.total_gst) > 0);
   const isQuote = bill.document_type === "quotation";
   const items = bill.items || [];
-  // Govt + agent fees, printing and postal are DocuFast's own costs: never printed (same as the old CRM).
+  // Government fees, printing and postal are inside the prices: shown as "includes" under the total.
+  // The agent fee is never shown. Old-CRM bills kept govt + agent as one figure, so their govt line is not shown.
+  const legacy = !!bill.legacy_id;
+  const incGovt = items.reduce((a, it) => a + (Number(it.govt_fee) || 0) * (Number(it.quantity) || 0), 0) + (legacy ? 0 : Number(bill.govt_fees) || 0);
+  const incPrint = Number(bill.printing_charges) || 0, incPost = Number(bill.postal_charges) || 0;
+  const includes = [incGovt > 0 && `government & official fees ${rupee2(incGovt)}`, incPrint > 0 && `printing ${rupee2(incPrint)}`, incPost > 0 && `postal ${rupee2(incPost)}`].filter(Boolean);
   const total = Number(bill.total_amount) || 0;
   const paid = isQuote ? 0 : bill.status === "paid" ? total : Number(bill.advance_payment) || 0;
   const due = Math.max(0, total - paid);
@@ -33,7 +38,7 @@ export default function InvoiceDoc({ bill, biz }) {
   const payLines = isQuote
     ? [`Valid for ${bill.quotation_validity || 30} days`, "Prices may change after that"]
     : bill.status === "paid" ? [`Paid in full${method ? ` by ${method}` : ""}`, "Thank you"]
-      : paid > 0 ? [`Advance ${rupee2(paid)}${method ? ` by ${method}` : ""}`, "Balance at pickup"]
+      : paid > 0 ? [`Advance ${rupee2(paid)}${method ? ` by ${method}` : ""}`, bill.delivery_through && bill.delivery_through !== "self_pickup" ? "Balance on delivery" : "Balance at pickup"]
         : ["Not paid yet", upi ? "Scan the QR below to pay" : "Pay at the counter"];
 
   const cell = "border-b border-[#E3E8F2] px-2 py-2.5 align-top";
@@ -147,6 +152,14 @@ export default function InvoiceDoc({ bill, biz }) {
           </div>
           <div className="flex w-full flex-col gap-[7px] text-[11.5px] sm:w-[262px]">
             <Row k={gstOn ? "Services (taxable)" : "Services"} v={rupee2(bill.subtotal)} />
+            {includes.length > 0 && (
+              <div className="-mt-1 flex flex-col gap-0.5 border-l-2 border-[#E3E8F2] pl-2.5 text-[10.5px] text-[#6B7896]">
+                <span className="text-[9.5px] font-bold uppercase tracking-[0.12em]">Included in the above</span>
+                {incGovt > 0 && <div className="flex justify-between"><span>Government & official fees</span><span className="tabular-nums">{rupee2(incGovt)}</span></div>}
+                {incPrint > 0 && <div className="flex justify-between"><span>Printing</span><span className="tabular-nums">{rupee2(incPrint)}</span></div>}
+                {incPost > 0 && <div className="flex justify-between"><span>Postal</span><span className="tabular-nums">{rupee2(incPost)}</span></div>}
+              </div>
+            )}
             {gstOn && <Row k="CGST" v={rupee2(bill.total_gst / 2)} />}
             {gstOn && <Row k="SGST" v={rupee2(bill.total_gst / 2)} />}
             {Number(bill.discount) > 0 && <Row k="Discount" v={"−" + rupee2(bill.discount)} />}
@@ -154,12 +167,13 @@ export default function InvoiceDoc({ bill, biz }) {
             {!isQuote && paid > 0 && <div className="flex justify-between font-bold text-[#2E7D52]"><span>{due > 0 ? "Advance paid" : "Paid"}</span><span className="tabular-nums">{rupee2(paid)}</span></div>}
             {!isQuote && <div className="flex justify-between rounded-lg bg-[#FFF6DE] px-3 py-2 font-extrabold"><span>Balance due</span><span className="tabular-nums">{rupee2(due)}</span></div>}
             {isQuote && <div className="rounded-lg bg-[#FFF6DE] px-3 py-2 text-center text-[10.5px] font-bold text-[#7A5200]">Valid for {bill.quotation_validity || 30} days. Prices may change after that.</div>}
+
           </div>
         </section>
 
         <section className="mt-auto flex flex-wrap items-end justify-between gap-4 border-t border-[#E3E8F2] py-4">
           <div className="max-w-[480px] text-[9.5px] leading-relaxed text-[#55627F]">
-            <p className="m-0">Government application fees, where they apply, are included in the service price.</p>
+            {incGovt > 0 && <p className="m-0">Government fees are paid to the department on your behalf; GST does not apply to them.</p>}
             <p className="m-0">This is a computer generated {isQuote ? "quotation" : "invoice"} and does not need a signature.</p>
           </div>
           <div className="text-right"><span className="block text-lg italic" style={{ fontFamily: "Georgia, serif", color: NAVY }}>Thank you!</span><span className="text-[9.5px] text-[#55627F]">{biz?.instagram}</span></div>

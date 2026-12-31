@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { useStaffAccess } from "@/lib/staffAccess";
 import { dfAlert, dfConfirm } from "@/lib/dialog";
 import { rupee, fmtDate, phone10 } from "@/lib/biz";
+import { CustomerFields, EMPTY_CUSTOMER } from "@/components/biz/Pickers";
 
 // Counter customers (from the old CRM and new bills): search, open one to see every bill,
 // and fix the duplicates the import marked ("Needs review").
@@ -55,16 +56,19 @@ export default function BizCustomers() {
   const saveEdit = async (e) => {
     e.preventDefault();
     if (!editing.name.trim()) return;
-    const { error } = await supabase.from("biz_customers").update({ name: editing.name.trim(), phone: phone10(editing.phone) || null, address: editing.address || null, notes: editing.notes || null }).eq("id", editing.id);
+    const { error } = await supabase.from("biz_customers").update(clean(editing)).eq("id", editing.id);
     if (error) return dfAlert(error.message);
     setEditing(null); load();
   };
   const [adding, setAdding] = useState(null);
-  const add = () => setAdding({ name: "", phone: "" });
+  const add = () => setAdding({ ...EMPTY_CUSTOMER });
+  const clean = (c) => ({ name: c.name.trim(), phone: phone10(c.phone) || null, email: c.email || null, company: c.company || null, address: c.address || null, city: c.city || null, state: c.state || null, gst_number: c.gst_number || null, status: c.status || "active", notes: c.notes || null });
   const saveNew = async (e) => {
     e.preventDefault();
-    if (!adding.name.trim()) return;
-    const { error } = await supabase.from("biz_customers").insert({ name: adding.name.trim(), phone: phone10(adding.phone) || null });
+    if (!adding.name.trim()) return dfAlert("Add the customer's name.");
+    const dup = phone10(adding.phone) && (rows || []).find((r) => phone10(r.phone) === phone10(adding.phone));
+    if (dup && !(await dfConfirm(`${dup.name} already has this phone number. Add another customer with it anyway?`))) return;
+    const { error } = await supabase.from("biz_customers").insert(clean(adding));
     if (error) return dfAlert(error.message);
     setAdding(null); load();
   };
@@ -78,11 +82,9 @@ export default function BizCustomers() {
       </Toolbar>
       {adding && (
         <Card title="Add a customer" className="mt-3">
-          <form onSubmit={saveNew} className="flex flex-wrap items-end gap-3">
-            <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-xs font-bold text-navy">Name<input autoFocus required value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value })} className="h-11 rounded-xl border border-border px-3 text-base" /></label>
-            <label className="flex min-w-[160px] flex-col gap-1 text-xs font-bold text-navy">Phone<input inputMode="tel" value={adding.phone} onChange={(e) => setAdding({ ...adding, phone: e.target.value })} className="h-11 rounded-xl border border-border px-3 text-base" /></label>
-            <button type="button" onClick={() => setAdding(null)} className="h-11 rounded-xl border border-border px-4 text-sm font-bold text-navy">Cancel</button>
-            <button className="h-11 rounded-xl bg-navy px-4 text-sm font-bold text-white">Save</button>
+          <form onSubmit={saveNew}>
+            <CustomerFields value={adding} onChange={setAdding} />
+            <div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => setAdding(null)} className="h-11 rounded-xl border border-border px-4 text-sm font-bold text-navy">Cancel</button><button className="h-11 rounded-xl bg-navy px-4 text-sm font-bold text-white">Save customer</button></div>
           </form>
         </Card>
       )}
@@ -116,19 +118,17 @@ export default function BizCustomers() {
                         </div>
                       )}
                       {editing?.id === r.id && (
-                        <form onSubmit={saveEdit} className="grid gap-2 rounded-lg bg-white p-3 sm:grid-cols-2">
-                          {[["name", "Name"], ["phone", "Phone"], ["address", "Address"], ["notes", "Notes"]].map(([k, l]) => (
-                            <label key={k} className="flex flex-col gap-1 text-xs font-bold text-navy">{l}<input value={editing[k]} onChange={(e) => setEditing({ ...editing, [k]: e.target.value })} className="h-10 rounded-lg border border-border px-3 text-sm" /></label>
-                          ))}
-                          <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" onClick={() => setEditing(null)} className="h-9 rounded-lg border border-border px-3 text-xs font-bold text-navy">Cancel</button><button className="h-9 rounded-lg bg-navy px-3 text-xs font-bold text-white">Save</button></div>
+                        <form onSubmit={saveEdit} className="rounded-lg bg-white p-3">
+                          <CustomerFields value={editing} onChange={setEditing} />
+                          <div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => setEditing(null)} className="h-9 rounded-lg border border-border px-3 text-xs font-bold text-navy">Cancel</button><button className="h-9 rounded-lg bg-navy px-3 text-xs font-bold text-white">Save</button></div>
                         </form>
                       )}
-                      {r.address && <p className="text-sm text-muted-foreground">{r.address}</p>}
+                      {(r.address || r.city) && <p className="text-sm text-muted-foreground">{[r.address, r.city, r.state].filter(Boolean).join(", ")}</p>}{r.email && <p className="text-sm text-muted-foreground">{r.email}</p>}
                       {r.notes && <p className="text-sm text-navy">{r.notes}</p>}
                       {b.length > 0 && <p className="text-xs text-muted-foreground">Last bill {fmtDate(b[0].date)} · {b.length} bill{b.length === 1 ? "" : "s"} · {rupee(spent)} in all</p>}
                       <div className="flex flex-wrap gap-2">
                         <Link to={`/admin-bills/new?customer=${r.id}`} className="inline-flex h-9 items-center rounded-lg bg-navy px-3 text-xs font-bold text-white">New bill</Link>
-                        {can("crm", "act") && <button type="button" onClick={() => setEditing({ id: r.id, name: r.name, phone: r.phone || "", address: r.address || "", notes: r.notes || "" })} className="inline-flex h-9 items-center rounded-lg border border-border bg-white px-3 text-xs font-bold text-navy">Edit details</button>}
+                        {can("crm", "act") && <button type="button" onClick={() => setEditing({ ...EMPTY_CUSTOMER, ...Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v ?? ""])) })} className="inline-flex h-9 items-center rounded-lg border border-border bg-white px-3 text-xs font-bold text-navy">Edit details</button>}
                         {!hidePhone && r.phone && <a href={`https://wa.me/91${phone10(r.phone)}`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white"><MessageCircle className="h-3.5 w-3.5" /> WhatsApp</a>}
                       </div>
                       {b.length > 0 && (

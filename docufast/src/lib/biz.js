@@ -28,7 +28,8 @@ export function amountInWords(amount) {
 }
 
 /** Totals for a bill, the same as the old CRM: services (qty x rate) + GST - discount.
- *  Govt + agent fees, printing and postal are DocuFast's own costs: kept on the bill for profit, never added here. */
+ *  Government fees, printing and postal are already inside the prices (shown on the invoice as "includes");
+ *  with the hidden agent fee they're taken off for profit, never added here. */
 export function billTotals(items, extra = {}) {
   let subtotal = 0, gst = 0, qty = 0;
   for (const it of items) {
@@ -39,7 +40,7 @@ export function billTotals(items, extra = {}) {
   }
   const raw = subtotal + gst - (Number(extra.discount) || 0);
   const total = Math.round(raw);
-  const costs = (Number(extra.govt_fees) || 0) + (Number(extra.printing_charges) || 0) + (Number(extra.postal_charges) || 0);
+  const costs = (Number(extra.govt_fees) || 0) + (Number(extra.agent_fees) || 0) + (Number(extra.printing_charges) || 0) + (Number(extra.postal_charges) || 0);
   return { subtotal: round2(subtotal), total_gst: round2(gst), round_off: round2(total - raw), total_amount: total, qty, costs: round2(costs) };
 }
 
