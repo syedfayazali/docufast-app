@@ -167,7 +167,7 @@ export function BizBillView() {
       </div>
       {bill.status === "cancelled" && <p className="mb-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700 print:hidden">This bill is cancelled.</p>}
       <div className="print-area"><InvoiceDoc bill={bill} biz={biz} /></div>
-      <style>{`@media print { body * { visibility: hidden; } .print-area, .print-area * { visibility: visible; } .print-area { position: absolute; left: 0; top: 0; width: 210mm; } .print-area .invoice-doc { width: 210mm; min-height: 297mm; box-shadow: none; } @page { size: A4; margin: 0; } html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`}</style>
+      <style>{`@media print { body * { visibility: hidden; } .print-area, .print-area * { visibility: visible; } .print-area { position: absolute; left: 6mm; top: 5mm; width: 210mm; zoom: 0.94; } .print-area .invoice-doc { width: 210mm; min-height: 297mm; height: 297mm; overflow: hidden; box-shadow: none; break-inside: avoid; page-break-after: avoid; } html, body { height: 297mm; overflow: hidden; } @page { size: A4; margin: 0; } html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`}</style>
     </AdminLayout>
   );
 }
