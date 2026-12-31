@@ -105,6 +105,7 @@
     "node": ">=18"
   },
   "overrides": {
-    "@vercel/cli-config": "^0.5.0"
+    "@vercel/cli-config": "^0.5.0",
+    "ws": "^8.23.4"
   }
 }
