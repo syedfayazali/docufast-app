@@ -17,19 +17,27 @@ const STATUS_LABEL = { paid: "Paid", draft: "Draft", sent: "Sent", overdue: "Ove
 /* ---------------------------- list ---------------------------- */
 export default function BizBills() {
   const [rows, setRows] = useState(null);
-  const [tab, setTab] = useState("invoice");
+  const [tab, setTab] = useState("all");
   const [q, setQ] = useState("");
-  const [st, setSt] = useState("all");
+  const [remind, setRemind] = useState(false);
+  const [reminded, setReminded] = useState([]);
   const navigate = useNavigate();
   const { can } = useStaffAccess();
   useEffect(() => {
     supabase.from("biz_invoices").select(COLS.invoices).order("date", { ascending: false }).order("invoice_number", { ascending: false }).limit(2000)
       .then(({ data }) => setRows(data || []));
   }, []);
-  const list = useMemo(() => (rows || []).filter((r) => r.document_type === tab).filter((r) => st === "all" || (st === "unpaid" ? !["paid", "cancelled"].includes(r.status) : r.status === st)).filter((r) => {
+  const today = todayISO();
+  // Overdue = an issued bill not yet paid whose due date has passed (or marked overdue).
+  const isOverdue = (r) => r.document_type === "invoice" && !["paid", "cancelled", "draft"].includes(r.status) && (r.status === "overdue" || (r.due_date && r.due_date < today));
+  const statusOf = (r) => (isOverdue(r) ? "overdue" : r.status);
+  const TABS = { all: () => true, invoice: (r) => r.document_type === "invoice", quotation: (r) => r.document_type === "quotation", draft: (r) => r.document_type === "invoice" && r.status === "draft", sent: (r) => r.document_type === "invoice" && r.status === "sent" && !isOverdue(r), paid: (r) => r.document_type === "invoice" && r.status === "paid", overdue: isOverdue, cancelled: (r) => r.status === "cancelled" };
+  const list = useMemo(() => (rows || []).filter(TABS[tab]).filter((r) => {
     const s = q.trim().toLowerCase();
-    return !s || [r.invoice_number, r.customer_name, r.customer_phone].some((x) => String(x || "").toLowerCase().includes(s));
-  }), [rows, tab, q, st]);
+    return !s || [r.invoice_number, r.customer_name, r.customer_phone, r.customer_company].some((x) => String(x || "").toLowerCase().includes(s));
+  }), [rows, tab, q]);
+  const unpaid = (rows || []).filter((r) => r.document_type === "invoice" && !["paid", "cancelled"].includes(r.status) && Number(r.total_amount) - Number(r.advance_payment || 0) > 0);
+  const remindText = (r) => { const bal = Number(r.total_amount) - Number(r.advance_payment || 0); return `Hello ${r.customer_name || ""}, this is a friendly reminder from DocuFast India. Bill ${r.invoice_number} dated ${fmtDate(r.date)} has a balance of ${rupee2(bal)}${r.due_date ? `, due on ${fmtDate(r.due_date)}` : ""}. You can pay by UPI or at our counter. Thank you!`; };
   const month = todayISO().slice(0, 7);
   const bills = (rows || []).filter((r) => r.document_type === "invoice" && r.status !== "cancelled");
   const thisMonth = bills.filter((r) => String(r.date).startsWith(month));
@@ -37,7 +45,13 @@ export default function BizBills() {
 
   return (
     <AdminLayout title="Bills and quotations" subtitle="Counter bills for walk-in and phone customers. Same numbering as the old CRM (DF-…)." wide
-      action={can("crm", "act") && <Link to="/admin-bills/new" className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-white"><Plus className="h-4 w-4" /> New bill</Link>}>
+      action={can("crm", "act") && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setRemind(!remind)} className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-white px-4 text-sm font-bold text-emerald-800"><MessageCircle className="h-4 w-4" /> Send reminders{unpaid.length ? ` (${unpaid.length})` : ""}</button>
+          <Link to="/admin-bills/new?type=quotation" className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-white px-4 text-sm font-bold text-navy"><FileText className="h-4 w-4" /> New quotation</Link>
+          <Link to="/admin-bills/new" className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-white"><Plus className="h-4 w-4" /> New bill</Link>
+        </div>
+      )}>
       <StatGrid className="mb-4">
         <Stat label="Bills this month" value={rows ? thisMonth.length : "…"} icon={FileText} />
         <Stat label="Billed this month" value={rows ? rupee(thisMonth.reduce((s, r) => s + Number(r.total_amount), 0)) : "…"} tone="green" icon={Receipt} />
@@ -45,13 +59,32 @@ export default function BizBills() {
         <Stat label="Still to collect" value={rows ? rupee(due) : "…"} tone={due > 0 ? "red" : "slate"} />
       </StatGrid>
       <Toolbar>
-        <Tabs value={tab} onChange={setTab} items={[["invoice", "Bills", rows?.filter((r) => r.document_type === "invoice").length], ["quotation", "Quotations", rows?.filter((r) => r.document_type === "quotation").length]]} />
-        {tab === "invoice" && <select aria-label="Filter by status" value={st} onChange={(e) => setSt(e.target.value)} className="h-10 rounded-xl border border-border bg-white px-3 text-sm font-semibold text-navy"><option value="all">All statuses</option><option value="paid">Paid</option><option value="unpaid">Not paid yet</option><option value="cancelled">Cancelled</option></select>}
-        <SearchBox value={q} onChange={setQ} placeholder="Bill number, name or phone" />
+        <Tabs value={tab} onChange={setTab} items={[["all", "All", rows?.length], ["invoice", "Bills"], ["quotation", "Quotations", rows?.filter(TABS.quotation).length], ["draft", "Draft", rows?.filter(TABS.draft).length], ["sent", "Sent", rows?.filter(TABS.sent).length], ["paid", "Paid"], ["overdue", "Overdue", rows?.filter(isOverdue).length], ["cancelled", "Cancelled"]]} />
+        <SearchBox value={q} onChange={setQ} placeholder="Bill number, name, company or phone" />
       </Toolbar>
+      {remind && (
+        <Card title={`Payment reminders · ${unpaid.length} bill${unpaid.length === 1 ? "" : "s"} with money still owed`} subtitle="Tap Send: WhatsApp opens with a polite reminder ready to send." className="mt-3"
+          action={<button type="button" onClick={() => setRemind(false)} className="h-9 rounded-lg border border-border px-3 text-xs font-bold text-navy">Close</button>}>
+          {unpaid.length === 0 ? <p className="text-sm text-muted-foreground">Nobody owes you money. 🎉</p> : (
+            <ul className="max-h-80 divide-y divide-border overflow-y-auto rounded-xl border border-border">
+              {unpaid.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+                  <span className="w-20 font-bold text-blue-700">{r.invoice_number}</span>
+                  <span className="min-w-0 flex-1 truncate font-semibold text-navy">{r.customer_company || r.customer_name}{isOverdue(r) && <span className="ml-2 rounded bg-red-50 px-1.5 text-[11px] font-bold text-red-700">Overdue</span>}</span>
+                  <span className="font-bold tabular-nums">{rupee(Number(r.total_amount) - Number(r.advance_payment || 0))}</span>
+                  {r.customer_phone ? (
+                    <a href={`https://wa.me/91${phone10(r.customer_phone)}?text=${encodeURIComponent(remindText(r))}`} target="_blank" rel="noopener" onClick={() => setReminded((x) => [...x, r.id])}
+                      className={`inline-flex h-8 items-center gap-1 rounded-lg px-3 text-xs font-bold ${reminded.includes(r.id) ? "border border-border text-muted-foreground" : "bg-emerald-700 text-white"}`}><MessageCircle className="h-3.5 w-3.5" />{reminded.includes(r.id) ? "Sent" : "Send"}</a>
+                  ) : <span className="text-xs text-muted-foreground">No phone</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
       <Card flush className="mt-3">
         {rows === null ? <p className="p-4 text-sm text-muted-foreground">Loading…</p> : list.length === 0 ? (
-          <Empty icon={FileText} title={tab === "invoice" ? "No bills found" : "No quotations yet"} text="Make one with New bill." />
+          <Empty icon={FileText} title="Nothing here" text={q ? "Try a different search." : "Make one with New bill."} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -60,10 +93,10 @@ export default function BizBills() {
                 {list.slice(0, 300).map((r) => (
                   <tr key={r.id} onClick={() => navigate(`/admin-bills/${r.id}`)} className="cursor-pointer border-t border-border hover:bg-secondary/50">
                     <td className="px-4 py-2.5"><Link to={`/admin-bills/${r.id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-blue-700 hover:underline">{r.invoice_number}</Link></td>
-                    <td className="px-2 py-2.5"><span className="font-semibold text-navy">{r.customer_name || "Walk-in"}</span>{r.customer_phone && <span className="block text-xs text-muted-foreground">{r.customer_phone}</span>}</td>
+                    <td className="px-2 py-2.5"><span className="font-semibold text-navy">{r.customer_company || r.customer_name || "Walk-in"}</span>{r.customer_type === "business" && <span className="ml-1.5 rounded bg-[#FFF4DC] px-1 text-[10px] font-extrabold text-[#9A5B00]">B2B</span>}{r.customer_phone && <span className="block text-xs text-muted-foreground">{r.customer_phone}</span>}</td>
                     <td className="px-2 py-2.5 whitespace-nowrap text-muted-foreground">{fmtDate(r.date)}</td>
                     <td className="px-2 py-2.5 text-right font-bold tabular-nums">{rupee(r.total_amount)}</td>
-                    <td className="px-2 py-2.5"><Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status] || r.status}</Badge></td>
+                    <td className="px-2 py-2.5"><Badge tone={STATUS_TONE[statusOf(r)]}>{r.document_type === "quotation" ? "Quotation" : STATUS_LABEL[statusOf(r)] || r.status}</Badge></td>
                     <td className="px-2 py-2.5 text-muted-foreground">{String(r.payment_method || "—").replace("_", " ")}</td>
                   </tr>
                 ))}

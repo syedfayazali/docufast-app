@@ -89,7 +89,7 @@ const BizExpenses = page(() => import('@/pages/admin/BizMoney').then((m) => ({ d
 const BizProfit = page(() => import('@/pages/admin/BizInsights').then((m) => ({ default: m.BizProfit })));
 const BizReports = page(() => import('@/pages/admin/BizInsights').then((m) => ({ default: m.BizReports })));
 const BizCounterDashboard = page(() => import('@/pages/admin/BizInsights').then((m) => ({ default: m.BizCounterDashboard })));
-const BizParcels = page(() => import('@/pages/admin/BizMoney').then((m) => ({ default: m.BizParcels })));
+const BizParcels = page(() => import('@/pages/admin/BizShipments'));
 const AdminAppointments = page(() => import('@/pages/admin/AdminAppointments'));
 const AdminOrders = page(() => import('@/pages/admin/AdminOrders'));
 const AdminOrderDetail = page(() => import('@/pages/admin/AdminOrderDetail'));

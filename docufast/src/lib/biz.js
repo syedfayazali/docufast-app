@@ -52,4 +52,4 @@ export async function getBusiness() {
   return v;
 }
 
-export const COLS = { invoices: 'id,document_type,invoice_number,customer_id,customer_name,customer_phone,date,total_amount,status,payment_method,advance_payment' };
+export const COLS = { invoices: 'id,document_type,invoice_number,customer_id,customer_name,customer_phone,customer_company,customer_type,date,due_date,total_amount,status,payment_method,advance_payment' };

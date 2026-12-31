@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import AdminLayout from "@/components/AdminLayout";
-import { Card, Badge, StatGrid, Stat, Empty } from "@/components/admin/ui";
-import { Wallet, Plus, Truck } from "lucide-react";
+import { Card, StatGrid, Stat, Empty } from "@/components/admin/ui";
+import { Wallet, Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useStaffAccess } from "@/lib/staffAccess";
 import { dfAlert, dfConfirm } from "@/lib/dialog";
@@ -66,71 +66,6 @@ export function BizExpenses() {
                 {can("money", "manage") && <button type="button" onClick={() => del(r)} className="h-9 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700">Delete</button>}
               </li>
             ))}
-          </ul>
-        )}
-      </Card>
-    </AdminLayout>
-  );
-}
-
-/* ---------------------------- Courier parcels ---------------------------- */
-const COURIERS = [["india_post", "India Post"], ["dtdc", "DTDC"], ["bluedart", "Blue Dart"], ["delhivery", "Delhivery"], ["professional_couriers", "Professional"], ["other", "Other"]];
-const SHIP = [["booked", "Booked", "sky"], ["in_transit", "On the way", "amber"], ["out_for_delivery", "Out for delivery", "violet"], ["delivered", "Delivered", "green"], ["returned", "Returned", "red"]];
-export function BizParcels() {
-  const { can } = useStaffAccess();
-  const [rows, setRows] = useState(null);
-  const [f, setF] = useState(null);
-  useEffect(() => { if (f) window.scrollTo({ top: 0, behavior: "smooth" }); }, [f?.id, !!f]);
-  const load = () => supabase.from("biz_shipments").select("*").order("created_date", { ascending: false }).limit(2000).then(({ data }) => setRows(data || []));
-  useEffect(() => { load(); }, []);
-  const save = async (e) => {
-    e.preventDefault();
-    const row = { courier: f.courier, tracking_number: f.tracking_number || null, customer_name: f.customer_name || null, customer_phone: f.customer_phone || null, invoice_number: f.invoice_number || null, status: f.status, booked_date: f.booked_date || todayISO(), notes: f.notes || null };
-    if (!f.id) row.dfi_barcode = "DFI" + Date.now().toString(36).toUpperCase();
-    const { error } = f.id ? await supabase.from("biz_shipments").update(row).eq("id", f.id) : await supabase.from("biz_shipments").insert(row);
-    if (error) return dfAlert(error.message);
-    setF(null); load();
-  };
-  const setStatus = async (r, status) => {
-    const { error } = await supabase.from("biz_shipments").update({ status, delivered_date: status === "delivered" ? todayISO() : r.delivered_date }).eq("id", r.id);
-    if (error) return dfAlert(error.message);
-    load();
-  };
-  return (
-    <AdminLayout title="Courier parcels" subtitle="Documents sent by India Post and couriers from the counter." wide
-      action={can("orders", "act") && <button type="button" onClick={() => setF({ courier: "india_post", status: "booked", booked_date: todayISO() })} className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-white"><Plus className="h-4 w-4" /> Book a parcel</button>}>
-      {f && (
-        <Card title={f.id ? "Edit parcel" : "Book a parcel"} className="mb-4">
-          <form onSubmit={save} className="grid gap-3 sm:grid-cols-3">
-            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Courier<select className={inp} value={f.courier} onChange={(e) => setF({ ...f, courier: e.target.value })}>{COURIERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Tracking number<input className={inp} value={f.tracking_number || ""} onChange={(e) => setF({ ...f, tracking_number: e.target.value.toUpperCase() })} /></label>
-            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Bill number (optional)<input className={inp} value={f.invoice_number || ""} onChange={(e) => setF({ ...f, invoice_number: e.target.value.toUpperCase() })} placeholder="DF-0142" /></label>
-            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Customer<input className={inp} value={f.customer_name || ""} onChange={(e) => setF({ ...f, customer_name: e.target.value })} /></label>
-            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Phone<input className={inp} inputMode="tel" value={f.customer_phone || ""} onChange={(e) => setF({ ...f, customer_phone: e.target.value })} /></label>
-            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Booked on<input type="date" className={inp} value={f.booked_date || ""} onChange={(e) => setF({ ...f, booked_date: e.target.value })} /></label>
-            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Status<select className={inp} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>{SHIP.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-            <label className="flex flex-col gap-1 text-xs font-bold text-navy sm:col-span-2">Notes<input className={inp} value={f.notes || ""} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
-            <div className="flex justify-end gap-2 sm:col-span-3"><button type="button" onClick={() => setF(null)} className="h-10 rounded-xl border border-border px-4 text-sm font-bold text-navy">Cancel</button><button className="h-10 rounded-xl bg-navy px-4 text-sm font-bold text-white">Save</button></div>
-          </form>
-        </Card>
-      )}
-      <Card flush>
-        {rows === null ? <p className="p-4 text-sm text-muted-foreground">Loading…</p> : rows.length === 0 ? <Empty icon={Truck} title="No parcels yet" /> : (
-          <ul className="divide-y divide-border">
-            {rows.map((r) => {
-              const st = SHIP.find((s) => s[0] === r.status) || SHIP[0];
-              return (
-                <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-secondary/50">
-                  <div onClick={() => can("orders", "act") && setF({ ...r })} className={`min-w-0 flex-1 ${can("orders", "act") ? "cursor-pointer" : ""}`}><p className="truncate text-sm font-bold text-navy">{r.customer_name || "Parcel"} {r.invoice_number && <span className="text-xs font-semibold text-muted-foreground">· {r.invoice_number}</span>}</p><p className="text-xs text-muted-foreground">{COURIERS.find((c) => c[0] === r.courier)?.[1] || r.courier} · {r.tracking_number || "no tracking number"} · booked {fmtDate(r.booked_date)}</p></div>
-                  <Badge tone={st[2]}>{st[1]}</Badge>
-                  {can("orders", "act") && r.status !== "delivered" && r.status !== "returned" && (
-                    <select aria-label="Change status" value={r.status} onChange={(e) => setStatus(r, e.target.value)} className="h-9 rounded-lg border border-border bg-white px-2 text-xs font-bold">{SHIP.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-                  )}
-                  {can("orders", "act") && <button type="button" onClick={() => setF({ ...r })} className="h-9 rounded-lg border border-border px-3 text-xs font-bold text-navy">Edit</button>}
-                  {r.courier === "india_post" && r.tracking_number && <a className="text-xs font-bold text-blue-700 underline" href={`https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx`} target="_blank" rel="noopener">Track</a>}
-                </li>
-              );
-            })}
           </ul>
         )}
       </Card>
