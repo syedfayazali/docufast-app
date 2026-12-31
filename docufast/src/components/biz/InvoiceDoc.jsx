@@ -141,13 +141,10 @@ export default function InvoiceDoc({ bill, biz }) {
               </table>
             )}
             {(() => {
-              // Owed: pay by UPI. Paid (or a quotation): ask for a Google rating if the link is saved, else the DocuFast app.
-              const review = String(biz?.review_url || "").trim();
+              // Owed: pay by UPI. Paid (or a quotation): the DocuFast app. The Google review QR has its own place below.
               const qr = upi
                 ? { v: upi, t: `Scan to pay ${rupee2(due)}`, l: [`UPI: ${upiId}`, "Any UPI app · the amount fills in"] }
-                : review
-                  ? { v: review, t: "Happy with our service? Rate us on Google", l: ["Scan with your phone camera.", "Your review helps others find DocuFast."] }
-                  : { v: biz?.app_url || "https://app.docufastindia.com", t: "Get the DocuFast app", l: ["Track your orders, reorder in one tap,", "and keep your documents safe."] };
+                : { v: biz?.app_url || "https://app.docufastindia.com", t: "Get the DocuFast app", l: ["Track your orders, reorder in one tap,", "and keep your documents safe."] };
               return (
                 <div className="flex items-center gap-3.5 rounded-[6px] border border-[#D5DCE8] p-3">
                   <QRCodeSVG value={qr.v} size={84} level="M" fgColor={NAVY} className="shrink-0 bg-white" />
@@ -193,6 +190,16 @@ export default function InvoiceDoc({ bill, biz }) {
                 {isQuote && <tr><td className="py-0.5 pr-4 text-[#6B7896]">Valid for</td><td className="font-semibold">{bill.quotation_validity || 30} days</td></tr>}
               </tbody></table>
             </div>
+            {String(biz?.review_url || "").trim() && (
+              <div className="mt-4 flex items-center gap-3 rounded-[6px] border border-[#D5DCE8] p-2.5 pr-4">
+                <QRCodeSVG value={String(biz.review_url).trim()} size={64} level="M" fgColor="#0F1B3D" className="shrink-0" />
+                <div className="text-[10.5px] leading-snug text-[#3B4A6B]">
+                  <p className="m-0 text-[12px] font-bold text-[#0F1B3D]">Write us a review on <span className="font-extrabold"><span className="text-[#4285F4]">G</span><span className="text-[#EA4335]">o</span><span className="text-[#FBBC05]">o</span><span className="text-[#4285F4]">g</span><span className="text-[#34A853]">l</span><span className="text-[#EA4335]">e</span></span></p>
+                  <p className="m-0 text-[13px] tracking-[2px] text-[#F5A623]">★★★★★</p>
+                  <p className="m-0">Scan with your phone camera. It takes a minute and helps others find us.</p>
+                </div>
+              </div>
+            )}
           </div>
           <div className="flex flex-col items-center text-center">
             <span className="text-[10px] font-semibold text-[#3B4A6B]">For {biz?.name ? biz.name.replace(/^DocuFast/, "DocuFast™") : "DocuFast™ India"}</span>
