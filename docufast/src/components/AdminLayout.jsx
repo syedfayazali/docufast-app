@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Megaphone, LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon, Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles, ShieldCheck, ChevronDown, FileText, Wallet, TrendingUp, ClipboardList, BarChart3, CalendarDays } from "lucide-react";
 import { useStaffAccess } from "@/lib/staffAccess";
@@ -74,16 +74,50 @@ const isOn = (pathname, to) => to && (pathname === to || pathname.startsWith(to 
  * Every admin page uses this frame: sidebar on a computer, top bar + bottom tabs on a phone,
  * and the same page heading (title, one line of help, and the page's main button).
  */
+// Each admin page mounts its own layout, so the sidebar is rebuilt on every click.
+// Keep where it was scrolled (this tab only) and put it back before the browser paints.
+// The menu can fill in a moment later (staff access loads), so restore again when it grows,
+// and only save scrolls the user made after the restore.
+let navScroll = (() => { try { return Number(sessionStorage.getItem("df_admin_nav_scroll")) || 0; } catch { return 0; } })();
+function useKeptScroll(ref, itemCount) {
+  const ready = useRef(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !itemCount) return;
+    ready.current = false;
+    el.scrollTop = navScroll;
+    const active = el.querySelector('[aria-current="page"]');
+    if (active) {
+      const a = active.getBoundingClientRect(), b = el.getBoundingClientRect();
+      if (a.top < b.top || a.bottom > b.bottom) active.scrollIntoView({ block: "nearest" });
+    }
+    requestAnimationFrame(() => { ready.current = true; });
+  }, [ref, itemCount]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const save = () => {
+      if (!ready.current) return;
+      navScroll = el.scrollTop;
+      try { sessionStorage.setItem("df_admin_nav_scroll", String(navScroll)); } catch { /* private mode */ }
+    };
+    el.addEventListener("scroll", save, { passive: true });
+    return () => el.removeEventListener("scroll", save);
+  }, [ref]);
+}
+
 export default function AdminLayout({ title, subtitle, action, children, wide = false }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const viewAsCustomer = useViewAsCustomer();
   const [more, setMore] = useState(false);
+  const navRef = useRef(null);
   useBackClose(more, () => setMore(false));
   const { can, access } = useStaffAccess();
   const nav = navFor(can);
   const mine = nav.flatMap((g) => g.items);
   const tabs = mine.filter((i) => i.tab);
+  useKeptScroll(navRef, mine.length);
   const moreActive = mine.some((m) => !m.tab && isOn(pathname, m.to));
   // Every group starts open so nothing looks missing. Tap a group's name to fold it; folded groups are remembered.
   const [closedGroups, setClosedGroups] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem("df_admin_closed_groups") || "[]")); } catch { return new Set(); } });
@@ -98,7 +132,7 @@ export default function AdminLayout({ title, subtitle, action, children, wide = 
           <Logo variant="light" />
           <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-navy">Admin</span>
         </button>
-        <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Admin">
+        <nav ref={navRef} className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Admin">
           {nav.map((g) => {
             const open = openGroups.has(g.group) || nav.length <= 3;
             return (
