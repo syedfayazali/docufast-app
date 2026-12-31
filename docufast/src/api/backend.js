@@ -274,6 +274,15 @@ const Core = {
     return { file_url: data.publicUrl };
   },
 
+  /** Admin only: a short banner video (MP4/WebM, up to 10 MB), public so the home screen can play it. */
+  async UploadBannerVideo({ file }) {
+    const path = `${uid()}-${safeName(file.name)}`;
+    const { error } = await supabase.storage.from('banner-videos').upload(path, file, { contentType: file.type, cacheControl: '31536000' });
+    if (error) fail(error);
+    const { data } = supabase.storage.from('banner-videos').getPublicUrl(path);
+    return { file_url: data.publicUrl };
+  },
+
   /** Private file stored under the signed-in user's own folder. */
   async UploadPrivateFile({ file, folder = 'uploads' }) {
     const { data: s } = await supabase.auth.getSession();

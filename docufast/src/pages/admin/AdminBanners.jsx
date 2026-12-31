@@ -8,7 +8,7 @@ import { liveNow } from "@/lib/banners";
 import { SkeletonList, DocSpinner } from "@/components/loaders";
 
 // Home screen promotions. Every active banner (inside its dates) slides on the customer home, in this order.
-const BLANK = { title: "", subtitle: "", image_url: "", cta_label: "", cta_link: "", bg_color: "#0A1D4D", active: true, starts_at: null, ends_at: null };
+const BLANK = { title: "", subtitle: "", image_url: "", video_url: "", cta_label: "", cta_link: "", bg_color: "#0A1D4D", active: true, starts_at: null, ends_at: null };
 const COLORS = ["#0A1D4D", "#9A5B00", "#0E6B6B", "#6D28D9", "#B42318", "#0F7A4F"];
 const toLocal = (d) => (d ? new Date(new Date(d).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "");
 const fromLocal = (v) => (v ? new Date(v).toISOString() : null);
@@ -24,12 +24,14 @@ function stateOf(b) {
 function Preview({ b }) {
   return (
     <div className="relative h-[148px] overflow-hidden rounded-2xl p-5 text-white" style={{ backgroundColor: b.bg_color || "#0A1D4D" }}>
-      {b.image_url && (<><img src={b.image_url} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />{(b.title || b.subtitle) && <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent" />}</>)}
+      {b.video_url ? <video src={b.video_url} poster={b.image_url || undefined} muted loop playsInline autoPlay preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
+        : b.image_url && <img src={b.image_url} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />}
+      {(b.image_url || b.video_url) && (b.title || b.subtitle) && <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent" />}
       <div className="relative flex h-full flex-col justify-center pr-6">
         {b.title && <p className="font-heading text-lg font-bold leading-snug">{b.title}</p>}
         {b.subtitle && <p className="mt-1 line-clamp-2 text-sm text-white/85">{b.subtitle}</p>}
         {b.cta_label && <span className="mt-3 inline-flex w-fit rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-navy">{b.cta_label}</span>}
-        {!b.title && !b.subtitle && !b.image_url && <p className="text-sm text-white/70">Your banner preview</p>}
+        {!b.title && !b.subtitle && !b.image_url && !b.video_url && <p className="text-sm text-white/70">Your banner preview</p>}
       </div>
     </div>
   );
@@ -62,16 +64,23 @@ export default function AdminBanners() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (file.size > 3 * 1024 * 1024) { setMsg("Pick a picture under 3 MB."); return; }
+    const isVideo = file.type.startsWith("video/");
+    if (isVideo) {
+      if (!["video/mp4", "video/webm"].includes(file.type)) { setMsg("Use an MP4 or WebM video."); return; }
+      if (file.size > 10 * 1024 * 1024) { setMsg("Pick a video under 10 MB. Short clips (5 to 15 seconds) work best."); return; }
+    } else if (!file.type.startsWith("image/")) { setMsg("Pick a picture or a video."); return; }
+    else if (file.size > 3 * 1024 * 1024) { setMsg("Pick a picture under 3 MB."); return; }
     setUploading(true); setMsg("");
-    try { const { file_url } = await backend.integrations.Core.UploadFile({ file }); set("image_url", file_url); }
-    catch { setMsg("Upload failed. Try again."); }
+    try {
+      if (isVideo) { const { file_url } = await backend.integrations.Core.UploadBannerVideo({ file }); set("video_url", file_url); }
+      else { const { file_url } = await backend.integrations.Core.UploadFile({ file }); set("image_url", file_url); }
+    } catch (err) { setMsg(/size|exceed/i.test(err?.message || "") ? "That file is too big." : "Upload failed. Try again."); }
     setUploading(false);
   };
 
   const save = async () => {
     setMsg("");
-    if (!edit.title?.trim() && !edit.image_url) return setMsg("Add a title or a picture.");
+    if (!edit.title?.trim() && !edit.image_url && !edit.video_url) return setMsg("Add a title, a picture or a video.");
     if (edit.cta_label && !edit.cta_link?.trim()) return setMsg("Add where the button goes, e.g. /print or /services.");
     if (edit.starts_at && edit.ends_at && new Date(edit.ends_at) <= new Date(edit.starts_at)) return setMsg("The end must be after the start.");
     setBusy(true);
@@ -148,14 +157,15 @@ export default function AdminBanners() {
               <button type="button" onClick={() => setEdit(null)} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F1F3F8] text-navy"><X className="h-4 w-4" /></button>
             </div>
             <Preview b={edit} />
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <label className="flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-slate-400 text-sm font-bold text-navy">
-                {uploading ? <DocSpinner className="h-4 w-4" /> : <Upload className="h-4 w-4" />}{edit.image_url ? "Change picture" : "Add picture"}
-                <input type="file" accept="image/*" className="hidden" onChange={onFile} />
+                {uploading ? <DocSpinner className="h-4 w-4" /> : <Upload className="h-4 w-4" />}{edit.image_url || edit.video_url ? "Change picture or video" : "Add picture or video"}
+                <input type="file" accept="image/*,video/mp4,video/webm" className="hidden" onChange={onFile} disabled={uploading} />
               </label>
-              {edit.image_url && <button type="button" onClick={() => set("image_url", "")} className="h-11 rounded-xl bg-[#F1F3F8] px-4 text-sm font-semibold text-navy">Remove</button>}
+              {edit.video_url && <button type="button" onClick={() => set("video_url", "")} className="h-11 rounded-xl bg-[#F1F3F8] px-4 text-sm font-semibold text-navy">Remove video</button>}
+              {edit.image_url && <button type="button" onClick={() => set("image_url", "")} className="h-11 rounded-xl bg-[#F1F3F8] px-4 text-sm font-semibold text-navy">{edit.video_url ? "Remove cover" : "Remove"}</button>}
             </div>
-            <p className="-mt-2 text-[11px] text-muted-foreground">Best size: 1200 × 450 px (wide). Text is drawn on top of the picture.</p>
+            <p className="-mt-2 text-[11px] text-muted-foreground">Picture: 1200 × 450 px (wide), under 3 MB. Video: MP4, 5 to 15 seconds, under 10 MB; it plays silently on a loop. With a video, a picture is used as its cover while it loads.</p>
             <Field label="Title"><input className={inp} value={edit.title || ""} maxLength={60} onChange={(e) => set("title", e.target.value)} placeholder="e.g. 20% off colour prints" /></Field>
             <Field label="Line under the title"><input className={inp} value={edit.subtitle || ""} maxLength={110} onChange={(e) => set("subtitle", e.target.value)} placeholder="e.g. At any DocuFast shop till Sunday" /></Field>
             <div className="grid grid-cols-2 gap-3">

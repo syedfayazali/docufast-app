@@ -6,16 +6,32 @@ import { cachedBanners, loadBanners } from "@/lib/banners";
 // Home promotions: slides one by one every few seconds; swipe to move; pauses while touched.
 const EVERY_MS = 4500;
 
+// A silent looping clip. Plays only while on screen (saves data and battery); phones that ask
+// for less motion or data saving get the still cover instead.
+function BannerVideo({ src, poster }) {
+  const ref = useRef(null);
+  const still = typeof window !== "undefined" && (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || still || !("IntersectionObserver" in window)) return undefined;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting && e.intersectionRatio > 0.5) v.play().catch(() => {}); else v.pause(); }, { threshold: [0, 0.5, 1] });
+    io.observe(v);
+    return () => io.disconnect();
+  }, [still]);
+  if (still && poster) return <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover" />;
+  return <video ref={ref} src={src} poster={poster || undefined} muted loop playsInline preload="metadata" disablePictureInPicture className="pointer-events-none absolute inset-0 h-full w-full object-cover" />;
+}
+
 function Slide({ b, eager }) {
   const inner = (
     <div className="relative h-full overflow-hidden rounded-2xl p-5 text-white" style={{ backgroundColor: b.bg_color || "#0A1D4D" }}>
-      {b.image_url && (
-        <>
-          <Image src={b.image_url} fittingType="fill" alt="" loading={eager ? "eager" : "lazy"} className="absolute inset-0 h-full w-full" />
-          {(b.title || b.subtitle) && <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent" />}
-        </>
+      {b.video_url ? (
+        <BannerVideo src={b.video_url} poster={b.image_url} />
+      ) : b.image_url && (
+        <Image src={b.image_url} fittingType="fill" alt="" loading={eager ? "eager" : "lazy"} className="absolute inset-0 h-full w-full" />
       )}
-      <div className={`relative flex h-full flex-col justify-center ${b.image_url ? "max-w-[64%]" : "pr-6"}`}>
+      {(b.image_url || b.video_url) && (b.title || b.subtitle) && <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent" />}
+      <div className={`relative flex h-full flex-col justify-center ${b.image_url || b.video_url ? "max-w-[64%]" : "pr-6"}`}>
         {b.title && <h2 className="font-heading text-lg font-bold leading-snug">{b.title}</h2>}
         {b.subtitle && <p className="mt-1 line-clamp-2 text-sm text-white/85">{b.subtitle}</p>}
         {b.cta_label && (
