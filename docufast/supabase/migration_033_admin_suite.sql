@@ -102,6 +102,14 @@ create table if not exists public.staff_approvals (
   created_date timestamptz not null default now()
 );
 alter table public.staff_approvals enable row level security;
+create or replace function public.staff_approvals_stamp() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status is distinct from old.status then new.decided_by := auth.uid(); new.decided_at := now(); end if;
+  return new;
+end $$;
+drop trigger if exists staff_approvals_stamp on public.staff_approvals;
+create trigger staff_approvals_stamp before update on public.staff_approvals for each row execute function public.staff_approvals_stamp();
 drop policy if exists approvals_read on public.staff_approvals;
 create policy approvals_read on public.staff_approvals for select to authenticated using (asked_by = auth.uid() or public.is_admin());
 drop policy if exists approvals_ask on public.staff_approvals;

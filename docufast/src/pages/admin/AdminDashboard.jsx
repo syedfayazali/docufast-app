@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import AdminLayout, { MORE, useViewAsCustomer } from "@/components/AdminLayout";
+import { useStaffAccess } from "@/lib/staffAccess";
 import StatusBadge from "@/components/StatusBadge";
 import {
   FileText, AlertCircle, Calendar, CreditCard, Sparkles, Eye, Truck, CheckCircle2, Inbox, Package,
@@ -19,6 +20,7 @@ const hello = () => { const h = new Date().getHours(); return h < 12 ? "Good mor
 export default function AdminDashboard() {
   const { user } = useAuth();
   const viewAsCustomer = useViewAsCustomer();
+  const { can } = useStaffAccess();
   const [apps, setApps] = useState(null);
   const [payments, setPayments] = useState([]);
   const [appts, setAppts] = useState([]);
@@ -144,7 +146,7 @@ export default function AdminDashboard() {
           </Card>
 
           <Card title="Quick links" flush>
-            {MORE.map((m, i) => (
+            {MORE.filter((m) => can(m.section || "today", "see")).map((m, i) => (
               <ListRow key={m.label} first={i === 0} to={m.to} href={m.href} icon={m.icon} tone={toneOf(m.tile)} title={m.label} sub={m.note} />
             ))}
           </Card>

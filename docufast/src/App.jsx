@@ -79,6 +79,7 @@ const ServiceEditor = page(() => import('@/pages/admin/ServiceEditor'));
 const AdminUsers = page(() => import('@/pages/admin/AdminUsers'));
 const AdminEnquiries = page(() => import('@/pages/admin/AdminEnquiries'));
 const AdminPayments = page(() => import('@/pages/admin/AdminPayments'));
+const AdminTeam = page(() => import('@/pages/admin/AdminTeam'));
 const AdminAppointments = page(() => import('@/pages/admin/AdminAppointments'));
 const AdminOrders = page(() => import('@/pages/admin/AdminOrders'));
 const AdminOrderDetail = page(() => import('@/pages/admin/AdminOrderDetail'));
@@ -187,6 +188,7 @@ const AuthenticatedApp = () => {
           <Route path="/admin-updates" element={<AdminUpdates />} />
           <Route path="/admin-print" element={<AdminPrintNetwork />} />
           <Route path="/admin-payments" element={<AdminPayments />} />
+          <Route path="/admin-team" element={<AdminTeam />} />
           <Route path="/admin-appointments" element={<AdminAppointments />} />
           <Route path="/admin-orders" element={<AdminOrders />} />
           <Route path="/admin-orders/:id" element={<AdminOrderDetail />} />

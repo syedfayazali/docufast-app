@@ -2,8 +2,9 @@ import React, { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Megaphone,
   LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon,
-  Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles,
+  Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles, ShieldCheck, ChevronDown,
 } from "lucide-react";
+import { useStaffAccess } from "@/lib/staffAccess";
 import Logo from "@/components/Logo";
 import { cn } from "@/lib/utils";
 import { setCustomerView } from "@/lib/adminMode";
@@ -13,31 +14,45 @@ import useBackClose from "@/lib/useBackClose";
 // More sheet (phone) and the dashboard's Tools grid are all built from it, so they never disagree.
 export const NAV = [
   { group: "Today", items: [
-    { to: "/admin-dashboard", label: "Home", note: "What needs you today", icon: LayoutDashboard, tab: true, tile: "bg-navy/5 text-navy" },
+    { to: "/admin-dashboard", label: "Home", note: "What needs you today", icon: LayoutDashboard, tab: true, tile: "bg-navy/5 text-navy", section: "today" },
+  ] },
+  { group: "Support", items: [
+    { to: "/admin-whatsapp-chats", label: "WhatsApp chats", note: "Read chats and reply from the bot number", icon: MessagesSquare, tile: "bg-emerald-50 text-emerald-700", section: "support" },
+    { to: "/admin-enquiries", label: "Enquiries", note: "Call-back requests from the website", icon: Inbox, tile: "bg-amber-50 text-amber-700", section: "support" },
   ] },
   { group: "Orders", items: [
-    { to: "/admin-orders", label: "Orders", note: "Service applications from the app", icon: Package, tab: true, tile: "bg-[#FFF4DC] text-[#9A5B00]" },
-    { to: "/admin-whatsapp", label: "WhatsApp & Instagram", note: "Service and print orders from the bots", icon: MessageCircle, tile: "bg-emerald-50 text-emerald-700" },
-    { to: "/admin-shipments", label: "Delivery", note: "Parcels to send and track", icon: Truck, tab: true, tile: "bg-sky-50 text-sky-700" },
-    { to: "/admin-appointments", label: "Bookings", note: "Office visits and call backs", icon: Calendar, tab: true, tile: "bg-violet-50 text-violet-700" },
+    { to: "/admin-orders", label: "Orders", note: "Service applications from the app", icon: Package, tab: true, tile: "bg-[#FFF4DC] text-[#9A5B00]", section: "orders" },
+    { to: "/admin-whatsapp", label: "WhatsApp & Instagram", note: "Service and print orders from the bots", icon: MessageCircle, tile: "bg-emerald-50 text-emerald-700", section: "orders" },
+    { to: "/admin-shipments", label: "Delivery", note: "Parcels to send and track", icon: Truck, tab: true, tile: "bg-sky-50 text-sky-700", section: "orders" },
+    { to: "/admin-appointments", label: "Bookings", note: "Office visits and call backs", icon: Calendar, tab: true, tile: "bg-violet-50 text-violet-700", section: "orders" },
   ] },
   { group: "Customers", items: [
-    { to: "/admin-enquiries", label: "Enquiries", note: "Call-back requests from the website", icon: Inbox, tile: "bg-amber-50 text-amber-700" },
-    { to: "/admin-updates", label: "Updates", note: "Jobs, scholarships, exams and schemes", icon: Megaphone, tile: "bg-[#FFF4DC] text-[#9A5B00]" },
-    { to: "/admin-notifications", label: "Notifications", note: "Send a message to customers' phones", icon: BellRing, tile: "bg-rose-50 text-rose-700" },
-    { to: "/admin-whatsapp-chats", label: "WhatsApp chats", note: "Read chats and reply from the bot number", icon: MessagesSquare, tile: "bg-emerald-50 text-emerald-700" },
-    { to: "/admin-users", label: "Users", note: "Customers and admins", icon: Users, tile: "bg-violet-50 text-violet-700" },
+    { to: "/admin-users", label: "People", note: "Customers and their orders", icon: Users, tile: "bg-violet-50 text-violet-700", section: "customers" },
+  ] },
+  { group: "Print network", items: [
+    { to: "/admin-print", label: "Print network", note: "Shops, print orders, scans, payouts", icon: Store, tile: "bg-[#FFF4DC] text-[#9A5B00]", section: "network" },
   ] },
   { group: "Money", items: [
-    { to: "/admin-payments", label: "Payments", note: "Verify UPI payments, refunds", icon: CreditCard, tile: "bg-emerald-50 text-emerald-700" },
+    { to: "/admin-payments", label: "Payments", note: "Verify UPI payments, refunds", icon: CreditCard, tile: "bg-emerald-50 text-emerald-700", section: "money" },
+  ] },
+  { group: "Marketing", items: [
+    { to: "/admin-notifications", label: "Notifications", note: "Send a message to customers' phones", icon: BellRing, tile: "bg-rose-50 text-rose-700", section: "marketing" },
+    { to: "/admin-banners", label: "Banners", note: "Home screen promotions", icon: ImageIcon, tile: "bg-rose-50 text-rose-700", section: "marketing" },
+    { to: "/admin-home-looks", label: "Home looks", note: "Festival dates and Home screen effects", icon: Sparkles, tile: "bg-[#FFF4DC] text-[#9A5B00]", section: "marketing" },
+    { to: "/admin-updates", label: "Updates", note: "Jobs, scholarships, exams and schemes", icon: Megaphone, tile: "bg-[#FFF4DC] text-[#9A5B00]", section: "marketing" },
+  ] },
+  { group: "Team", items: [
+    { to: "/admin-team", label: "Team and security", note: "People, roles, approvals, two-step sign-in", icon: ShieldCheck, tile: "bg-navy/5 text-navy", section: "team" },
   ] },
   { group: "Setup", items: [
-    { to: "/service-editor", label: "Services & prices", note: "One list for app, website, WhatsApp and Instagram", icon: Settings, tile: "bg-sky-50 text-sky-700" },
-    { to: "/admin-banners", label: "Banners", note: "Home screen promotions", icon: ImageIcon, tile: "bg-rose-50 text-rose-700" },
-    { to: "/admin-home-looks", label: "Home looks", note: "Festival dates and Home screen effects", icon: Sparkles, tile: "bg-[#FFF4DC] text-[#9A5B00]" },
-    { to: "/admin-print", label: "Print network", note: "Shops, print orders, scans, payouts", icon: Store, tile: "bg-[#FFF4DC] text-[#9A5B00]" },
+    { to: "/service-editor", label: "Services & prices", note: "One list for app, website, WhatsApp and Instagram", icon: Settings, tile: "bg-sky-50 text-sky-700", section: "setup" },
   ] },
 ];
+
+/** The menu this person may see: groups with only the pages their role allows. */
+export function navFor(can) {
+  return NAV.map((g) => ({ ...g, items: g.items.filter((m) => can(m.section || "today", "see")) })).filter((g) => g.items.length);
+}
 const ALL = NAV.flatMap((g) => g.items);
 const TABS = ALL.filter((i) => i.tab);
 /** Everything that isn't a bottom tab (used by the More sheet and the dashboard's Tools). */
@@ -60,7 +75,14 @@ export default function AdminLayout({ title, subtitle, action, children, wide = 
   const viewAsCustomer = useViewAsCustomer();
   const [more, setMore] = useState(false);
   useBackClose(more, () => setMore(false));
-  const moreActive = MORE.some((m) => isOn(pathname, m.to));
+  const { can, access } = useStaffAccess();
+  const nav = navFor(can);
+  const mine = nav.flatMap((g) => g.items);
+  const tabs = mine.filter((i) => i.tab);
+  const moreActive = mine.some((m) => !m.tab && isOn(pathname, m.to));
+  // Groups fold: the group you're in, and Today, stay open; tap a group's name to open or close it.
+  const [openGroups, setOpenGroups] = useState(() => new Set(["Today", ...nav.filter((g) => g.items.some((m) => isOn(pathname, m.to))).map((g) => g.group)]));
+  const toggle = (name) => setOpenGroups((s) => { const n = new Set(s); n.has(name) ? n.delete(name) : n.add(name); return n; });
 
   return (
     <div className="min-h-screen bg-secondary/40 pb-20 lg:pb-0 lg:pl-64 print:bg-white print:pb-0 print:pl-0">
@@ -71,22 +93,29 @@ export default function AdminLayout({ title, subtitle, action, children, wide = 
           <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-navy">Admin</span>
         </button>
         <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Admin">
-          {NAV.map((g) => (
-            <div key={g.group} className="mt-4 first:mt-1">
-              <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/45">{g.group}</p>
-              {g.items.map((m) => m.href ? (
-                <a key={m.label} href={m.href} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white">
-                  <m.icon className="h-4 w-4" /><span className="flex-1">{m.label}</span><ExternalLink className="h-3.5 w-3.5 opacity-60" />
-                </a>
-              ) : (
-                <NavLink key={m.to} to={m.to} className={() => cn("flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold", isOn(pathname, m.to) ? "bg-white text-navy" : "text-white/80 hover:bg-white/10 hover:text-white")}>
-                  <m.icon className="h-4 w-4" />{m.label}
-                </NavLink>
-              ))}
-            </div>
-          ))}
+          {nav.map((g) => {
+            const open = openGroups.has(g.group) || nav.length <= 3;
+            return (
+              <div key={g.group} className="mt-3 first:mt-1">
+                <button type="button" onClick={() => toggle(g.group)} aria-expanded={open} className="flex w-full items-center justify-between px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50 hover:text-white/80">
+                  <span>{g.group}</span>
+                  {open ? <ChevronDown className="h-3.5 w-3.5" /> : <span className="normal-case tracking-normal font-semibold">{g.items.length} ›</span>}
+                </button>
+                {open && g.items.map((m) => m.href ? (
+                  <a key={m.label} href={m.href} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white">
+                    <m.icon className="h-4 w-4" /><span className="flex-1">{m.label}</span><ExternalLink className="h-3.5 w-3.5 opacity-60" />
+                  </a>
+                ) : (
+                  <NavLink key={m.to} to={m.to} className={() => cn("flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold", isOn(pathname, m.to) ? "bg-gold text-navy" : "text-white/80 hover:bg-white/10 hover:text-white")}>
+                    <m.icon className="h-4 w-4" />{m.label}
+                  </NavLink>
+                ))}
+              </div>
+            );
+          })}
         </nav>
         <div className="border-t border-white/10 p-3">
+          {access && <p className="mb-2 px-1 text-xs text-white/60">Signed in as <span className="font-bold text-white">{access.name}</span></p>}
           <button type="button" onClick={viewAsCustomer} className="flex w-full items-center justify-center gap-2 rounded-xl bg-white/10 py-2.5 text-sm font-semibold hover:bg-white/20">
             <Eye className="h-4 w-4" /> View as customer
           </button>
@@ -122,7 +151,7 @@ export default function AdminLayout({ title, subtitle, action, children, wide = 
       {/* Phone: bottom tabs */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-white pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden">
         <div className="mx-auto flex max-w-xl">
-          {TABS.map(({ to, label, icon: Icon }) => {
+          {tabs.map(({ to, label, icon: Icon }) => {
             const on = isOn(pathname, to);
             return (
               <NavLink key={to} to={to} className={cn("flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold", on ? "text-navy" : "text-muted-foreground")}>
@@ -144,7 +173,7 @@ export default function AdminLayout({ title, subtitle, action, children, wide = 
               <h2 className="text-lg font-extrabold text-navy">More</h2>
               <button type="button" onClick={() => setMore(false)} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F1F3F8] text-navy"><X className="h-4 w-4" /></button>
             </div>
-            {NAV.map((g) => {
+            {nav.map((g) => {
               const items = g.items.filter((m) => !m.tab);
               if (!items.length) return null;
               return (
