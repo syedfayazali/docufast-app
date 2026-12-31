@@ -525,3 +525,4 @@ revoke all on function public.biz_merge_customers(uuid, uuid) from public, anon;
 revoke all on function public.biz_merge_products(uuid, uuid) from public, anon;
 grant execute on function public.biz_merge_customers(uuid, uuid) to authenticated;
 grant execute on function public.biz_merge_products(uuid, uuid) to authenticated;
+revoke all on function public.biz_protect(text, text) from public, anon, authenticated;
