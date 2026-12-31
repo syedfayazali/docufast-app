@@ -1,6 +1,18 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>
+      // The DocuFast Android app keeps its sign-in on docufast-app.vercel.app. A link to
+      // app.docufastindia.com (invoice QR, WhatsApp updates) opened inside the app would load
+      // a different site with no sign-in, so send it to the app's own address, same page.
+      (function () {
+        try {
+          if (location.hostname === "app.docufastindia.com" && /DocuFastApp\/[^ ]+ \(customer\)/.test(navigator.userAgent)) {
+            location.replace("https://docufast-app.vercel.app" + location.pathname + location.search + location.hash);
+          }
+        } catch (e) { /* stay on this page */ }
+      })();
+    </script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
