@@ -73,7 +73,7 @@ export default function BizServices() {
       {tab === "details" && biz && (
         <Card title="Details printed on every bill" subtitle="Leave GSTIN empty until you're GST-registered: bills then say INVOICE with no GST lines." className="mt-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            {[["name", "Business name"], ["branch", "Branch name (big on every bill)"], ["tagline", "Tagline"], ["address", "Address"], ["phone", "Phone"], ["email", "Email"], ["website", "Website"], ["instagram", "Instagram"], ["upi_id", "UPI ID (for the QR on bills)"], ["gstin", "GSTIN"]].map(([k, l]) => (
+            {[["name", "Business name"], ["branch", "Branch name (big on every bill)"], ["tagline", "Tagline"], ["address", "Address"], ["phone", "Phone"], ["email", "Email"], ["website", "Website"], ["instagram", "Instagram"], ["upi_id", "UPI ID (for the QR on bills)"], ["review_url", "Google review link (QR on paid bills)"], ["app_url", "App link (QR on paid bills if no review link)"], ["gstin", "GSTIN"]].map(([k, l]) => (
               <label key={k} className="flex flex-col gap-1 text-xs font-bold text-navy">{l}<input value={biz[k] || ""} onChange={(e) => setBiz({ ...biz, [k]: k === "gstin" ? e.target.value.toUpperCase() : e.target.value })} className="h-11 rounded-xl border border-border px-3 text-base" /></label>
             ))}
           </div>

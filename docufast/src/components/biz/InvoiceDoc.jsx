@@ -140,17 +140,25 @@ export default function InvoiceDoc({ bill, biz }) {
                 <tbody><tr className="border-t border-[#E3E8F2] text-right"><td className="py-1.5 text-left">All</td><td>{Number(bill.subtotal).toFixed(2)}</td><td>{(bill.total_gst / 2).toFixed(2)}</td><td>{(bill.total_gst / 2).toFixed(2)}</td></tr></tbody>
               </table>
             )}
-            {(upi || bill.notes) && (
-              <div className="flex items-center gap-3.5 rounded-[6px] border border-[#D5DCE8] p-3">
-                {upi && <QRCodeSVG value={upi} size={84} level="M" fgColor={NAVY} className="shrink-0 bg-white" />}
-                <div className="flex flex-col gap-0.5 text-[10.5px] leading-relaxed text-[#3B4A6B]">
-                  {upi && <b className="text-[12px] text-[#0F1B3D]">Scan to pay {rupee2(due)}</b>}
-                  {upi && <span>UPI: {upiId}</span>}
-                  {upi && <span>Any UPI app · the amount fills in</span>}
-                  {bill.notes && <span className={upi ? "mt-1" : ""}>{bill.notes}</span>}
+            {(() => {
+              // Owed: pay by UPI. Paid (or a quotation): ask for a Google rating if the link is saved, else the DocuFast app.
+              const review = String(biz?.review_url || "").trim();
+              const qr = upi
+                ? { v: upi, t: `Scan to pay ${rupee2(due)}`, l: [`UPI: ${upiId}`, "Any UPI app · the amount fills in"] }
+                : review
+                  ? { v: review, t: "Happy with our service? Rate us on Google", l: ["Scan with your phone camera.", "Your review helps others find DocuFast."] }
+                  : { v: biz?.app_url || "https://app.docufastindia.com", t: "Get the DocuFast app", l: ["Track your orders, reorder in one tap,", "and keep your documents safe."] };
+              return (
+                <div className="flex items-center gap-3.5 rounded-[6px] border border-[#D5DCE8] p-3">
+                  <QRCodeSVG value={qr.v} size={84} level="M" fgColor={NAVY} className="shrink-0 bg-white" />
+                  <div className="flex flex-col gap-0.5 text-[10.5px] leading-relaxed text-[#3B4A6B]">
+                    <b className="text-[12px] text-[#0F1B3D]">{qr.t}</b>
+                    {qr.l.map((x) => <span key={x}>{x}</span>)}
+                    {bill.notes && <span className="mt-1 font-semibold text-[#0F1B3D]">Note: {bill.notes}</span>}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
           <div className="flex w-full flex-col gap-[7px] text-[11.5px] sm:w-[262px]">
             <Row k={gstOn ? "Services (taxable)" : "Services"} v={rupee2(bill.subtotal)} />
