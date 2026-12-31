@@ -31,8 +31,13 @@ export default function InvoiceDoc({ bill, biz }) {
       <div className="flex flex-1 flex-col gap-5 px-6 pb-4 pt-6 sm:px-10">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-0.5">
-            <span className="text-2xl font-extrabold leading-none" style={{ fontFamily: "Poppins, Inter, sans-serif" }}>Docu<span className="text-[#D99A00]">Fast</span> <span className="text-xs tracking-[3px] text-[#1A2E5A]">INDIA</span></span>
-            {biz?.tagline && <span className="text-[11px] text-[#55627F]">{biz.tagline}</span>}
+            <span className="flex items-center gap-2.5">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#E3E8F2] bg-white p-1"><img src="/logo-256.webp" alt="DocuFast" className="h-full w-full rounded-full object-contain" /></span>
+              <span className="flex flex-col">
+                <span className="text-2xl font-bold leading-none tracking-tight text-[#0B2A5B]" style={{ fontFamily: "Poppins, Inter, sans-serif" }}>DocuFast<sup className="ml-0.5 text-sm text-[#F5A623]">™</sup></span>
+                {biz?.tagline && <span className="mt-1 text-[11px] text-[#55627F]">{biz.tagline}</span>}
+              </span>
+            </span>
             <span className="mt-1 text-[10.5px] text-[#55627F]">{biz?.address}</span>
             <span className="text-[10.5px] text-[#55627F]">{[biz?.gstin && `GSTIN ${biz.gstin}`, biz?.phone, biz?.website].filter(Boolean).join(" · ")}</span>
           </div>
@@ -149,7 +154,7 @@ export default function InvoiceDoc({ bill, biz }) {
           <div className="text-right"><span className="block text-lg italic text-[#1A2E5A]" style={{ fontFamily: "Georgia, serif" }}>Thank you!</span><span className="text-[9.5px] text-[#55627F]">{biz?.instagram}</span></div>
         </section>
       </div>
-      <footer className="flex justify-between bg-[#1A2E5A] px-6 py-2.5 text-[9.5px] text-[#C7D0E8] sm:px-10"><span>{[biz?.name, biz?.phone, biz?.email].filter(Boolean).join(" · ")}</span><span>{bill.invoice_number}</span></footer>
+      <footer className="flex justify-between bg-[#1A2E5A] px-6 py-2.5 text-[9.5px] text-[#C7D0E8] sm:px-10"><span>{[biz?.name ? biz.name.replace(/^DocuFast/, "DocuFast™") : "", biz?.phone, biz?.email].filter(Boolean).join(" · ")}</span><span>{bill.invoice_number}</span></footer>
     </div>
   );
 }
