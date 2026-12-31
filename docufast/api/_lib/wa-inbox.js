@@ -10,6 +10,7 @@ export const WINDOW_MS = 24 * 3600 * 1000;    // WhatsApp: free replies only wit
 export function summarize(m) {
   if (!m) return '';
   if (m.type === 'text') return m.text?.body || '';
+  if (m.type === 'ig_follow') return `${m.body || ''}\n[Follow on Instagram | ${(m.chips || []).map((c) => c.title).join(' | ')}]`;
   if (m.type === 'interactive') {
     const i = m.interactive || {};
     if (i.type === 'button_reply' || i.button_reply) return `[tapped] ${i.button_reply?.title || i.button_reply?.id || ''}`;

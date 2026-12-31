@@ -44,6 +44,9 @@ globalThis.fetch = async (url, init = {}) => {
 };
 
 const bot = await import(`${APP}/api/_lib/wa-bot.js`);
+// Instagram follow check: say "follows" unless a test sets something else.
+const follow = { answer: new Map(), asked: [] };
+bot.followHooks.check = async (key) => { follow.asked.push(key); return follow.answer.has(key) ? follow.answer.get(key) : true; };
 const wp = await import(`${APP}/api/_lib/wa-print.js`);
 wp.hooks.oidc = async () => 'oidc'; wp.hooks.put = async (p) => ({ url: `https://blob.test/${p}` });
 const inbox = await import(`${APP}/api/_lib/wa-inbox.js`);
@@ -884,6 +887,78 @@ await tr.deliverTranslation(db, { source: 'instagram', form_data: { instagram: '
   assert.equal(L.greetingFor('evening', 'Syed', { greetings: { evening: { named: 'Shubh sandhya, {name}' } } }), 'Shubh sandhya, Syed');
   assert.equal(L.greetingFor('evening', '', { greetings: { evening: { named: 'x' } } }), 'Good evening! What do you need?');
   ok('Home look: festival by India date, season fallback, switches, picked look, custom wording');
+}
+
+// ---- Instagram: "please follow us" (Skip allowed) ----
+{
+  const igm = await import(`${APP}/api/_lib/instagram.js`);
+  const fsess = (k) => db.tables.wa_sessions.find((x) => x.phone === k);
+  const age = (k, ms) => { fsess(k).updated_at = new Date(Date.now() - ms).toISOString(); };
+  const H13 = 13 * 3600e3, D31 = 31 * 24 * 3600e3;
+  const chipIds = (m) => (m.chips || []).map((c) => c.id);
+  // 1. new customer who already follows: welcome, then the menu with a thank-you
+  r = await say('ig:7001', t('Hi'));
+  assert.equal(r.length, 2); assert.match(bodyOf(r[1]), /Thanks for following us/); assert.ok(ids(r[1]).includes('orders'));
+  assert.equal(fsess('ig:7001').follow.followed, true); ok('follow: new customer who follows gets the menu with thanks');
+  // 2. new customer who doesn't follow: welcome, then the ask (card + I've followed / Skip for now)
+  follow.answer.set('ig:7002', false);
+  r = await say('ig:7002', t('hello'));
+  assert.equal(r[1].type, 'ig_follow'); assert.match(r[1].body, /Before we start, please follow us/);
+  assert.deepEqual(chipIds(r[1]), ['fl_done', 'fl_skip']); assert.ok(fsess('ig:7002').follow.asked); ok('follow: non-follower is asked, with Skip');
+  // 3. follows after being asked
+  follow.answer.set('ig:7002', true);
+  r = await say('ig:7002', tap('fl_done'));
+  assert.match(bodyOf(r[0]), /Thank you for following/); assert.ok(ids(r[0]).includes('print_help'));
+  assert.equal(fsess('ig:7002').follow.followed, true); assert.equal(fsess('ig:7002').follow.believed, false); ok('follow: "I\'ve followed" checked and thanked');
+  // 4. says followed, Meta says no: asked once more, then believed on the 2nd tap
+  follow.answer.set('ig:7003', false);
+  r = await say('ig:7003', t('hi'));
+  r = await say('ig:7003', tap('fl_done'));
+  assert.equal(r[0].type, 'ig_follow'); assert.match(r[0].body, /can't see your follow yet/);
+  const before = follow.asked.length;
+  r = await say('ig:7003', tap('fl_done'));
+  assert.equal(follow.asked.length, before, '2nd tap is not checked'); assert.match(bodyOf(r[0]), /Thank you for following/);
+  assert.equal(fsess('ig:7003').follow.believed, true); ok('follow: 2nd "I\'ve followed" is believed, nobody stuck');
+  // 5. Skip for now: menu; not asked again within 30 days; asked again after
+  follow.answer.set('ig:7004', false);
+  r = await say('ig:7004', t('hi')); r = await say('ig:7004', tap('fl_skip'));
+  assert.match(bodyOf(r[0]), /^No problem!/); assert.ok(ids(r[0]).includes('orders')); assert.ok(fsess('ig:7004').follow.skipped);
+  age('ig:7004', H13);
+  r = await say('ig:7004', t('hi')); assert.equal(r.length, 2); assert.notEqual(r[1].type, 'ig_follow'); assert.ok(ids(r[1]).includes('orders'));
+  fsess('ig:7004').follow.asked = new Date(Date.now() - D31).toISOString(); age('ig:7004', H13);
+  r = await say('ig:7004', t('hi')); assert.equal(r[1].type, 'ig_follow'); assert.match(r[1].body, /^Please follow us/); ok('follow: Skip, quiet for 30 days, then asked once more');
+  // 6. a photo first: no question now; asked once after the first order update (with "No thanks")
+  follow.answer.set('ig:7005', false);
+  r = await say('ig:7005', { type: 'image', image: { id: 'https://ig/p.jpg', mime_type: 'image/jpeg', file_size: 100 } });
+  assert.ok(!r.some((m) => m.type === 'ig_follow')); assert.equal(fsess('ig:7005').follow.after, true);
+  process.env.INSTAGRAM_TOKEN = 'igt'; process.env.INSTAGRAM_ACCOUNT_ID = '1784';
+  const c0 = calls.length;
+  await bot.printUpdateOnInstagram(db, 'ig:7005', { title: 'Payment received', body: 'Paid' });
+  const igSent = calls.slice(c0).filter(([u]) => u.includes('/1784/messages')).map(([, b]) => b.message);
+  assert.ok(igSent.some((m) => m.attachment?.payload?.elements?.[0]?.buttons?.[0]?.title === 'Follow on Instagram'));
+  assert.ok(igSent.some((m) => (m.quick_replies || []).map((q) => q.title).join('|') === "I've followed|No thanks"));
+  assert.ok(fsess('ig:7005').follow.asked && !fsess('ig:7005').follow.after);
+  const c1 = calls.length; await bot.printUpdateOnInstagram(db, 'ig:7005', { title: 'Ready', body: 'Ready' });
+  assert.equal(calls.slice(c1).filter(([u]) => u.includes('/1784/messages')).length, 1, 'asked only once'); ok('follow: came to order, asked once after the first update');
+  // 7. returning follower: no check, no question, plain menu
+  age('ig:7001', H13); const b7 = follow.asked.length;
+  r = await say('ig:7001', t('hi'));
+  assert.equal(follow.asked.length, b7); assert.doesNotMatch(bodyOf(r[1]), /Thanks for following/); assert.ok(ids(r[1]).includes('orders')); ok('follow: returning follower goes straight to the menu');
+  // 8. follower checked 30+ days ago who unfollowed: asked again
+  fsess('ig:7001').follow.checked = new Date(Date.now() - D31).toISOString(); age('ig:7001', H13); follow.answer.set('ig:7001', false);
+  r = await say('ig:7001', t('hi')); assert.equal(r[1].type, 'ig_follow'); ok('follow: unfollowed (checked after 30 days) is asked again');
+  // 9. Meta doesn't answer: asked anyway, the tap is believed at once
+  follow.answer.set('ig:7006', null);
+  r = await say('ig:7006', t('hi')); assert.equal(r[1].type, 'ig_follow');
+  r = await say('ig:7006', tap('fl_done')); assert.match(bodyOf(r[0]), /Thank you for following/); assert.equal(fsess('ig:7006').follow.believed, true); ok('follow: status unknown, tap believed');
+  // the Instagram shape: card with the Follow button, then the question with its 2 taps
+  const shaped = igm.toInstagram({ type: 'ig_follow', body: 'Please follow', chips: [{ id: 'fl_done', title: "I've followed" }, { id: 'fl_skip', title: 'Skip for now' }] });
+  assert.equal(shaped.length, 2); assert.equal(shaped[0].attachment.payload.elements[0].buttons[0].url, 'https://www.instagram.com/docufast.india/');
+  assert.deepEqual(shaped[1].quick_replies.map((q) => q.payload), ['fl_done', 'fl_skip']); ok('follow: Instagram card + quick replies');
+  // WhatsApp: a brand-new customer's welcome ends with our Instagram link; nobody is asked or checked
+  const nw = '918374900555'; const b10 = follow.asked.length;
+  r = await say(nw, t('hi')); assert.match(bodyOf(r[0]), /instagram\.com\/docufast\.india/); assert.equal(follow.asked.length, b10);
+  age(nw, H13); r = await say(nw, t('hi')); assert.doesNotMatch(bodyOf(r[0]), /instagram\.com/); ok('WhatsApp: Instagram link once, in a new customer\'s welcome');
 }
 
 console.log(`\nall ${n} checks passed`);

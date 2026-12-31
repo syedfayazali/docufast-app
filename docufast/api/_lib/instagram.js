@@ -26,6 +26,8 @@ let foundHost = null;   // the host that accepted our token (per server instance
 const version = () => process.env.INSTAGRAM_API_VERSION || 'v24.0';
 const appSecret = () => String(process.env.INSTAGRAM_APP_SECRET || process.env.WHATSAPP_APP_SECRET || '').trim();
 export const IG_PREFIX = 'ig:';
+/** DocuFast India's own Instagram profile (the follow step's button opens it). */
+export const IG_PROFILE_URL = 'https://www.instagram.com/docufast.india/';
 export const isIg = (key) => String(key || '').startsWith(IG_PREFIX);
 export const igKey = (igsid) => `${IG_PREFIX}${igsid}`;
 export const igId = (key) => String(key || '').slice(IG_PREFIX.length);
@@ -178,6 +180,16 @@ export function toInstagram(m) {
       ];
     }
   }
+  // Instagram only: the follow step. A card with a Follow button (opens our profile), then the question with its taps.
+  if (m.type === 'ig_follow') {
+    return [
+      { attachment: { type: 'template', payload: { template_type: 'generic', elements: [{
+        title: 'DocuFast India', subtitle: '@docufast.india · Documents and printing',
+        buttons: [{ type: 'web_url', url: IG_PROFILE_URL, title: 'Follow on Instagram' }],
+      }] } } },
+      ...textWithReplies(m.body || '', m.chips || []),
+    ];
+  }
   // WhatsApp templates (status updates) have no Instagram version: the caller falls back to WhatsApp.
   const err = new Error(`Cannot send a WhatsApp "${m.type}" message on Instagram`);
   err.unsupported = true;
@@ -251,6 +263,20 @@ export async function igProfileName(key, fetchImpl) {
     const p = await graph(`/${encodeURIComponent(igId(key))}?fields=name,username`, {}, fetchImpl);
     return p.name || (p.username ? `@${p.username}` : '');
   } catch { return ''; }
+}
+
+/**
+ * Does this customer follow @docufast.india? true / false, or null when Meta doesn't say (an error, a missing
+ * permission, a customer who blocked us). Meta answers only after the customer has messaged us.
+ */
+export async function igFollows(key, fetchImpl) {
+  try {
+    const p = await graph(`/${encodeURIComponent(igId(key))}?fields=is_user_follow_business`, {}, fetchImpl);
+    return typeof p?.is_user_follow_business === 'boolean' ? p.is_user_follow_business : null;
+  } catch (e) {
+    console.warn('[instagram] follow check', e?.code || '', String(e?.message || '').slice(0, 160));
+    return null;
+  }
 }
 
 // ---------- set once by the owner from the admin ----------

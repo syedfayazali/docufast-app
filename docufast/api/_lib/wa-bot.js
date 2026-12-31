@@ -21,7 +21,7 @@ import { TRANSLATION_WORDS, myTranslations } from './wa-translation.js';
 import { businessInfo } from '../../src/lib/businessInfo.js';
 import { periodOf, resolveLook, greetingFor, owlLine } from '../../src/lib/homeLookCore.js';
 import { needsPassword, unlockPdf } from './pdf-unlock.js';
-import { isIg, igId, igKey, newLinkCode, LINK_TTL_MS, LINK_WORDS, whatsappBotNumber, igLinkedPhone, sendInstagram } from './instagram.js';
+import { isIg, igId, igKey, newLinkCode, LINK_TTL_MS, LINK_WORDS, whatsappBotNumber, igLinkedPhone, sendInstagram, igFollows, IG_PROFILE_URL } from './instagram.js';
 
 // Built-in categories, used only if the database can't be read.
 // The real list (order, Telugu name, hidden ones) is the categories table, edited in the app's Service Editor.
@@ -149,6 +149,14 @@ const IG = {
   linkOffer: (code) => `📲 *Get order updates on WhatsApp*\nInstagram lets us message you only within 24 hours of your last message. To hear from us later (payment received, ready to collect), tap the button below and send the message that opens in WhatsApp.\n\nYour code: ${code} (works for 2 days).`,
   linkBtn: 'Link WhatsApp',
   linkNoBot: 'Sorry, WhatsApp linking is not available right now. Please try again later.',
+  // The follow step (Skip allowed): asked at the start of a chat, or once after a customer's first order.
+  followAsk: "Before we start, please follow us on Instagram 🙏\nYou'll see our offers, new services and shop updates first. Tap Follow on Instagram above, then tap I've followed.",
+  followAskAgain: "Please follow us on Instagram 🙏 You'll see our offers and new services first. Tap Follow on Instagram above, then tap I've followed.",
+  followAfter: "One more thing: follow us on Instagram to see our offers and new services first 🙏 Tap Follow on Instagram above.",
+  followNotYet: "We can't see your follow yet. Please open our profile with the button above, tap Follow, then tap I've followed again.",
+  followThanks: 'Thank you for following! 🎉',
+  followedHi: 'Thanks for following us 💙',
+  followSkip: 'No problem!',
   linkedAlready: (last4) => `Your WhatsApp number ending ${last4} is already linked ✅. To link a different number, tap the button below.`,
 };
 // Sent on WhatsApp when a customer links their Instagram.
@@ -215,6 +223,58 @@ const SEARCH_STOP = new Set(['the', 'for', 'and', 'how', 'much', 'price', 'cost'
 const TEXT_STATES = ['ask_name', 'ask_mobile', 'ask_address', 'appt_name', 'appt_mobile', 'print_dl_addr', 'feedback_text'];
 const WELCOME = 'Welcome to *DocuFast India* 👋\nWe help you with passports, PAN, certificates, property and legal documents, and business registrations.';
 const WELCOME_GAP_MS = 12 * 3600 * 1000;   // a customer quiet this long gets the welcome again
+// A brand-new WhatsApp customer's welcome ends with our Instagram (WhatsApp can't see follows, so a link, once).
+const WA_IG_LINE = `\n\n📸 Follow us on Instagram for offers and new services: ${IG_PROFILE_URL}`;
+
+// ---------- Instagram: "please follow us" (with Skip) ----------
+// Kept in wa_sessions.follow (migration 032), which "menu" and orders never clear:
+//   { asked, followed, checked, taps, skipped, after }  (times as ISO strings)
+const FOLLOW_AGAIN_MS = 30 * 24 * 3600 * 1000;    // a customer who skipped is asked again after 30 days
+const FOLLOW_RECHECK_MS = 30 * 24 * 3600 * 1000;  // a follower is checked again after 30 days (unfollowed?)
+/** The follow check, swappable in tests. */
+export const followHooks = { check: (key) => igFollows(key) };
+const followDue = (f, now = Date.now()) => !f.followed && (!f.asked || now - Date.parse(f.asked) > FOLLOW_AGAIN_MS);
+const followAskMsg = (body, after = false) => ({ type: 'ig_follow', body,
+  chips: [{ id: 'fl_done', title: "I've followed" }, { id: 'fl_skip', title: after ? 'No thanks' : 'Skip for now' }] });
+/** Saves only the follow column, so a missing column (migration not applied) never breaks the chat. */
+async function saveFollow(admin, key, f) {
+  try {
+    const { error } = await admin.from('wa_sessions').update({ follow: f }).eq('phone', key);
+    if (error) console.warn('[ig-follow] save', error.message);
+  } catch (e) { console.warn('[ig-follow] save', e?.message); }
+}
+/** "I've followed" or "Skip for now". A second "I've followed", or one we can't check, is believed. */
+async function followTap(admin, s, reply) {
+  const f = { ...(s.follow || {}) };
+  const now = new Date().toISOString();
+  delete f.after;
+  if (reply === 'fl_skip') {
+    f.skipped = now; f.asked = f.asked || now;
+    s.follow = f; await saveFollow(admin, s.phone, f);
+    return menuWith(`${IG.followSkip} ${IG.menu}`, 'en', true);
+  }
+  const follows = f.taps ? null : await followHooks.check(s.phone).catch(() => null);
+  if (follows === false) {
+    f.taps = (f.taps || 0) + 1;
+    s.follow = f; await saveFollow(admin, s.phone, f);
+    return followAskMsg(IG.followNotYet);
+  }
+  Object.assign(f, { followed: true, checked: now, believed: follows !== true });
+  s.follow = f; await saveFollow(admin, s.phone, f);
+  return menuWith(`${IG.followThanks}\n${IG.menu}`, 'en', true);
+}
+/** After an Instagram customer's order update: the follow question, once, for one who came straight to order. */
+async function followAfterOrder(admin, key) {
+  const { data } = await admin.from('wa_sessions').select('follow').eq('phone', key).maybeSingle();
+  const f = data?.follow || {};
+  if (!f.after || f.followed || f.asked) return;
+  const m = followAskMsg(IG.followAfter, true);
+  await sendInstagram(key, m);
+  logMessage(admin, key, 'out', summarize(m), 'bot');
+  const nf = { ...f, asked: new Date().toISOString(), taps: 0 };
+  delete nf.after;
+  await saveFollow(admin, key, nf);
+}
 // The welcome opens like the app's Home screen: the greeting for the time in India and the festival badge,
 // both as set in Admin › Home looks, and the night owl line after midnight.
 let lookCache = { at: 0, rows: [], settings: {} };
@@ -696,7 +756,37 @@ export async function handleIncoming(admin, msg, contactName, rawSend = (m) => s
   // every order and "menu" clears).
   const lastSeen = s.updated_at ? new Date(s.updated_at).getTime() : 0;
   const greeted = (!TELUGU() || ig) && !!body && !reply && Date.now() - lastSeen > WELCOME_GAP_MS && !TEXT_STATES.includes(s.state);
-  if (greeted) { const hl = await homeLooks(admin); await send(text(welcomeText(s.name, hl.rows, Date.now(), hl.settings))); }
+  if (greeted) { const hl = await homeLooks(admin); await send(text(welcomeText(s.name, hl.rows, Date.now(), hl.settings) + (!ig && !s.updated_at ? WA_IG_LINE : ''))); }
+
+  // Instagram: "please follow us" (Skip allowed). Asked when a chat starts with a greeting; a customer who
+  // came straight to order (a photo, a question, a button) is asked once after their first order update.
+  if (ig && (reply === 'fl_done' || reply === 'fl_skip')) return send(await followTap(admin, s, reply));
+  if (ig) {
+    const f = s.follow || {};
+    const hello = greeted && MENU_WORDS.test(body);
+    if (hello && (followDue(f) || (f.followed && (!f.checked || Date.now() - Date.parse(f.checked) > FOLLOW_RECHECK_MS)))) {
+      const follows = await followHooks.check(wa).catch(() => null);
+      const nf = { ...f, checked: new Date().toISOString() };
+      delete nf.after;
+      if (follows === true) nf.followed = true;
+      if (follows === false) nf.followed = false;   // never followed, or unfollowed since
+      s.state = 'menu'; s.data = {}; s.follow = nf;
+      await saveSession(admin, s);
+      if (followDue(nf)) {
+        const again = !!f.asked;
+        nf.asked = new Date().toISOString(); nf.taps = 0;
+        await saveFollow(admin, wa, nf);
+        return send(followAskMsg(again ? IG.followAskAgain : IG.followAsk));
+      }
+      await saveFollow(admin, wa, nf);
+      return send(follows === true && !f.followed ? menuWith(`${IG.followedHi}\n${IG.menu}`, s.lang, true) : mainMenu(s.lang, true));
+    }
+    if (!hello && !f.asked && !f.followed && !f.after) {
+      s.follow = { ...f, after: true };
+      await saveSession(admin, s);
+      await saveFollow(admin, wa, s.follow);
+    }
+  }
 
   // Language first.
   if (TELUGU() && !ig && (reply === 'lang_en' || reply === 'lang_te')) {
@@ -2126,6 +2216,7 @@ export async function printUpdateOnWhatsApp(phone, msg, send = sendMessage, uplo
 export async function updateInstagramCustomer(admin, key, msg, { viaWhatsApp } = {}) {
   try {
     await sendInstagram(key, msg);
+    await followAfterOrder(admin, key).catch((e) => console.warn('[ig-follow] after order', e?.message));
     return { sent: 1, via: 'instagram' };
   } catch (e) {
     console.warn('[ig-update] instagram', e?.status || '', e?.message);
