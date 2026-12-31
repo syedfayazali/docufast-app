@@ -1,5 +1,6 @@
 import React from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { ShieldCheck, Printer, Zap, Truck, Lock, Instagram } from "lucide-react";
 import { rupee2, fmtDate, amountInWords } from "@/lib/biz";
 
 /**
@@ -27,8 +28,9 @@ export default function InvoiceDoc({ bill, biz }) {
   const paid = isQuote ? 0 : bill.status === "paid" ? total : Number(bill.advance_payment) || 0;
   const due = Math.max(0, total - paid);
   const method = bill.payment_method ? String(bill.payment_method).replace("_", " ").toUpperCase() : "";
-  const upi = biz?.upi_id && due > 0 && !isQuote
-    ? `upi://pay?pa=${encodeURIComponent(biz.upi_id)}&pn=${encodeURIComponent(biz.name || "DocuFast India")}&am=${due.toFixed(2)}&cu=INR&tn=${encodeURIComponent(bill.invoice_number)}`
+  const upiId = String(biz?.upi_id || "").trim();
+  const upi = upiId && due > 0 && !isQuote
+    ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(biz.name || "DocuFast India")}&am=${due.toFixed(2)}&cu=INR&tn=${encodeURIComponent(bill.invoice_number)}`
     : null;
   const title = isQuote ? "QUOTATION" : gstOn ? "TAX INVOICE" : "INVOICE";
   const tagline = biz?.tagline || "";
@@ -143,7 +145,7 @@ export default function InvoiceDoc({ bill, biz }) {
                 {upi && <QRCodeSVG value={upi} size={84} level="M" fgColor={NAVY} className="shrink-0 rounded-md bg-white p-1" />}
                 <div className="flex flex-col gap-0.5 text-[10.5px] leading-relaxed text-[#3B4A6B]">
                   {upi && <b className="text-[12px] text-[#0F1B3D]">Scan to pay {rupee2(due)}</b>}
-                  {upi && <span>UPI: {biz.upi_id}</span>}
+                  {upi && <span>UPI: {upiId}</span>}
                   {upi && <span>Any UPI app · the amount fills in</span>}
                   {bill.notes && <span className={upi ? "mt-1" : ""}>{bill.notes}</span>}
                 </div>
@@ -171,19 +173,72 @@ export default function InvoiceDoc({ bill, biz }) {
           </div>
         </section>
 
-        <section className="mt-auto flex flex-wrap items-end justify-between gap-4 border-t border-[#E3E8F2] py-4">
-          <div className="max-w-[480px] text-[9.5px] leading-relaxed text-[#55627F]">
-            {incGovt > 0 && <p className="m-0">Government fees are paid to the department on your behalf; GST does not apply to them.</p>}
-            <p className="m-0">This is a computer generated {isQuote ? "quotation" : "invoice"} and does not need a signature.</p>
+        {/* Order summary · signature */}
+        <section className="mt-6 grid gap-4 px-2 sm:grid-cols-[1fr_262px]">
+          <div className="rounded-xl border border-[#E3E8F2] p-3.5">
+            <div className={L}>{isQuote ? "Quotation summary" : "Order summary"}</div>
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[10.5px]">
+              <dt className="text-[#6B7896]">Services</dt><dd className="font-semibold">{items.length}</dd>
+              <dt className="text-[#6B7896]">Total quantity</dt><dd className="font-semibold">{items.reduce((t, it) => t + (Number(it.quantity) || 0), 0)}</dd>
+              <dt className="text-[#6B7896]">Delivery</dt><dd className="font-semibold">{DELIVERY[bill.delivery_through] || "Self pickup"}</dd>
+              {bill.due_date && <><dt className="text-[#6B7896]">Ready by</dt><dd className="font-semibold">{fmtDate(bill.due_date)}</dd></>}
+              {!isQuote && method && <><dt className="text-[#6B7896]">Paid by</dt><dd className="font-semibold">{method}</dd></>}
+            </dl>
+            {bill.delivery_through && bill.delivery_through !== "self_pickup" && (bill.customer_address || bill.customer_phone) && (
+              <div className="mt-2.5 border-t border-dashed border-[#E3E8F2] pt-2 text-[10.5px]">
+                <span className={L}>Deliver to</span>
+                <p className="m-0 mt-0.5 font-semibold">{bill.customer_name}</p>
+                <p className="m-0 text-[#3B4A6B]">{[bill.customer_address, bill.customer_phone && `+91 ${bill.customer_phone}`].filter(Boolean).join(" · ")}</p>
+              </div>
+            )}
           </div>
-          <div className="text-right"><span className="block text-lg italic" style={{ fontFamily: "Georgia, serif", color: NAVY }}>Thank you!</span><span className="text-[9.5px] text-[#55627F]">{biz?.instagram}</span></div>
+          <div className="flex items-center gap-3">
+            <Seal />
+            <div className="text-[10px] leading-relaxed text-[#3B4A6B]">
+              {!isQuote && due === 0 && total > 0 && <span className="mb-1 inline-block rounded-md border-2 border-[#2E7D52] px-2 py-0.5 text-[11px] font-extrabold tracking-wider text-[#2E7D52]">PAID IN FULL</span>}
+              <p className="m-0">Digitally signed by the authorised signatory of {biz?.name || "DocuFast India"}. No physical signature needed.</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-auto pt-6">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-t border-[#E3E8F2] pt-4">
+            <div className="max-w-[440px] text-[9.5px] leading-relaxed text-[#55627F]">
+              {incGovt > 0 && <p className="m-0">Government fees are paid to the department on your behalf; GST does not apply to them. Approval and timelines depend on the department.</p>}
+              <p className="m-0">This is a computer generated {isQuote ? "quotation" : "invoice"}. Please keep it for your records.</p>
+            </div>
+            <div className="text-right"><span className="block text-xl italic" style={{ fontFamily: "Georgia, serif", color: NAVY }}>Thank you!</span><span className="text-[10px] text-[#55627F]">We appreciate your trust in {biz?.name || "DocuFast India"}.</span></div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-[#F6F8FC] px-4 py-3">
+            {[[ShieldCheck, "Trusted handling"], [Printer, "Quality printing"], [Zap, "Fast processing"], [Truck, "Doorstep delivery"], [Lock, "Secure & private"]].map(([I, t]) => (
+              <span key={t} className="flex items-center gap-1.5 text-[10px] font-semibold text-[#0F1B3D]"><I className="h-3.5 w-3.5" style={{ color: NAVY }} />{t}</span>
+            ))}
+            {biz?.instagram && <span className="flex items-center gap-1.5 text-[10px] font-bold" style={{ color: NAVY }}><Instagram className="h-3.5 w-3.5" />{biz.instagram}</span>}
+          </div>
         </section>
       </div>
-      <footer className="flex justify-between px-6 py-2.5 text-[9.5px] text-[#C7D0E8] sm:px-10" style={{ background: NAVY }}>
-        <span>{[biz?.name ? biz.name.replace(/^DocuFast/, "DocuFast™") : "", biz?.phone, biz?.email].filter(Boolean).join(" · ")}</span>
+      <footer className="mt-4 flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-[10px] text-[#C7D0E8] sm:px-10" style={{ background: NAVY }}>
+        <span>{[biz?.phone, biz?.email, biz?.website].filter(Boolean).join(" · ")}</span>
+        <span className="text-[12px] font-bold italic text-white">Documents Made Easy, <span className="text-[#F5A623]">Delivered To You.</span></span>
         <span>{bill.invoice_number}</span>
       </footer>
     </div>
   );
 }
 const Row = ({ k, v }) => <div className="flex justify-between text-[#3B4A6B]"><span>{k}</span><span className="tabular-nums">{v}</span></div>;
+
+/** DocuFast's own round seal (drawn, not a scan): name around the edge, logo in the middle. */
+function Seal() {
+  return (
+    <svg viewBox="0 0 120 120" className="h-[86px] w-[86px] shrink-0 -rotate-6" aria-label="DocuFast India seal">
+      <defs><path id="sealRing" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" /></defs>
+      <circle cx="60" cy="60" r="57" fill="none" stroke="#1F3F8A" strokeWidth="2.5" />
+      <circle cx="60" cy="60" r="34" fill="none" stroke="#1F3F8A" strokeWidth="1.2" />
+      <text fontSize="10.5" fontWeight="800" letterSpacing="2.2" fill="#1F3F8A" fontFamily="Inter, sans-serif">
+        <textPath href="#sealRing" startOffset="0">DOCUFAST INDIA ★ MAHABUBNAGAR ★</textPath>
+      </text>
+      <image href="/logo-256.webp" x="40" y="34" width="40" height="40" />
+      <text x="60" y="86" textAnchor="middle" fontSize="7.5" fontWeight="800" letterSpacing="1.5" fill="#1F3F8A" fontFamily="Inter, sans-serif">VERIFIED</text>
+    </svg>
+  );
+}

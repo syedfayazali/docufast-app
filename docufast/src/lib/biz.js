@@ -46,7 +46,10 @@ export function billTotals(items, extra = {}) {
 
 export async function getBusiness() {
   const { data } = await supabase.from('biz_settings').select('value').eq('key', 'business').maybeSingle();
-  return data?.value || { name: 'DocuFast India' };
+  const DEFAULT = { name: 'DocuFast India', tagline: 'Documents Made Easy, Delivered To You.', address: 'SRYN086, B.K. Reddy Colony, Mahabubnagar, Telangana 509001', phone: '83749 68022', email: 'docufast.india@gmail.com', website: 'docufastindia.com', instagram: '@docufast.india' };
+  const v = { ...DEFAULT, ...Object.fromEntries(Object.entries(data?.value || {}).filter(([, x]) => x !== '' && x != null)) };
+  if (v.upi_id) v.upi_id = String(v.upi_id).trim();
+  return v;
 }
 
 export const COLS = { invoices: 'id,document_type,invoice_number,customer_id,customer_name,customer_phone,date,total_amount,status,payment_method,advance_payment' };
