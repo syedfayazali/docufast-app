@@ -147,6 +147,9 @@ export function BizBillNew() {
   const [orig, setOrig] = useState(null);
   const [biz, setBiz] = useState({});
   const [date, setDate] = useState(todayISO());
+  const [po, setPo] = useState("");
+  const [terms, setTerms] = useState("Due on receipt");
+  const [dueDate, setDueDate] = useState("");
   const [doc, setDoc] = useState(params.get("type") === "quotation" ? "quotation" : "invoice");
   const [products, setProducts] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -160,7 +163,7 @@ export function BizBillNew() {
 
   useEffect(() => {
     supabase.from("biz_products").select("id,name,category,price,gst_rate,hsn_code,application_fees,unit,status,review_note").eq("status", "active").order("name").then(({ data }) => setProducts(data || []));
-    supabase.from("biz_customers").select("id,name,phone,address,city,state,company,gst_number").order("name").limit(5000).then(({ data }) => {
+    supabase.from("biz_customers").select("id,name,phone,address,city,state,company,gst_number,customer_type,payment_terms").order("name").limit(5000).then(({ data }) => {
       setCustomers(data || []);
       const pre = params.get("customer");
       const c = pre && (data || []).find((x) => x.id === pre);
@@ -170,13 +173,21 @@ export function BizBillNew() {
     if (editId) supabase.from("biz_invoices").select("*").eq("id", editId).maybeSingle().then(({ data: b }) => {
       if (!b) return;
       setOrig(b); setDoc(b.document_type); setDate(b.date || todayISO());
-      setCust({ id: b.customer_id, name: b.customer_name || "", phone: b.customer_phone || "", address: b.customer_address || "", gst_number: b.customer_gst || "" });
+      setCust({ id: b.customer_id, name: b.customer_name || "", phone: b.customer_phone || "", address: b.customer_address || "", gst_number: b.customer_gst || "", customer_type: b.customer_type || "individual", company: b.customer_company || "" });
+      setPo(b.po_number || ""); setTerms(b.payment_terms || "Due on receipt"); setDueDate(b.due_date || "");
       setItems((b.items || []).map((it) => ({ product_id: it.product_id || null, product_name: it.product_name, quantity: it.quantity, unit_price: it.unit_price, gst_rate: Number(it.gst_rate || 0), hsn_code: it.hsn_code || "", size_type: it.size_type || "", ...(it.govt_fee != null ? { govt_fee: Number(it.govt_fee) } : {}) })));
       setExtra({ discount: b.discount || 0, advance_payment: b.advance_payment || 0, govt_fees: b.govt_fees || 0, agent_fees: b.agent_fees || 0, printing_charges: b.printing_charges || 0, postal_charges: b.postal_charges || 0 });
       setPay(b.status === "paid" ? b.payment_method || "upi" : "unpaid"); setDelivery(b.delivery_through || "self_pickup"); setNotes(b.notes || "");
     });
   }, [editId]);
   const t = billTotals(items, extra);
+  const isB2B = cust?.customer_type === "business";
+  const termDays = (x) => Number((String(x).match(/(\d+)/) || [0, 0])[1]);
+  useEffect(() => { // business bills: due date follows the payment terms
+    if (!isB2B) return;
+    const d = new Date((date || todayISO()) + "T00:00:00"); d.setDate(d.getDate() + termDays(terms));
+    setDueDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+  }, [isB2B, terms, date]);
   const svcFees = items.reduce((sum, it) => { const p = products.find((x) => x.id === it.product_id); const fee = it.govt_fee != null ? Number(it.govt_fee) || 0 : (p?.application_fees || []).reduce((a2, f) => a2 + Number(f.amount || 0), 0); return sum + fee * (Number(it.quantity) || 0); }, 0);
 
   const addItem = (p) => {
@@ -188,11 +199,12 @@ export function BizBillNew() {
   const save = async () => {
     if (!items.length) return dfAlert("Add at least one service.");
     if (!cust || (!String(cust.name || "").trim() && !String(cust.phone || "").trim())) return dfAlert("Choose a customer, or add a new one with a name or phone.");
+    if (isB2B && !String(cust.company || "").trim()) return dfAlert("Add the business name for a business bill.");
     setBusy(true);
     try {
       let customerId = cust.id;
       if (!customerId) {
-        const { data, error } = await supabase.from("biz_customers").insert({ name: cust.name.trim() || "Walk-in customer", phone: phone10(cust.phone) || null, address: cust.address || null, city: cust.city || null, state: cust.state || null, gst_number: cust.gst_number || null }).select("id").single();
+        const { data, error } = await supabase.from("biz_customers").insert({ name: cust.name.trim() || "Walk-in customer", phone: phone10(cust.phone) || null, address: cust.address || null, city: cust.city || null, state: cust.state || null, gst_number: cust.gst_number || null, customer_type: isB2B ? "business" : "individual", company: cust.company || null, payment_terms: isB2B ? terms : null }).select("id").single();
         if (error) throw error;
         customerId = data.id;
       }
@@ -202,7 +214,7 @@ export function BizBillNew() {
       const paidNow = doc === "invoice" && pay !== "unpaid" && (adv === 0 || adv >= t.total_amount);
       const row = {
         document_type: doc, invoice_number: num, customer_id: customerId, customer_name: String(cust.name || "").trim() || "Walk-in customer", customer_phone: phone10(cust.phone) || null,
-        customer_address: [cust.address, cust.city].filter(Boolean).join(", ") || null, customer_gst: cust.gst_number || null, date: date || todayISO(),
+        customer_address: [cust.address, cust.city].filter(Boolean).join(", ") || null, customer_gst: cust.gst_number || null, customer_type: isB2B ? "business" : "individual", customer_company: isB2B ? cust.company || null : null, po_number: isB2B ? po || null : null, payment_terms: isB2B ? terms : null, due_date: isB2B ? dueDate || null : orig?.due_date || null, date: date || todayISO(),
         items: items.map((it) => ({ ...it, quantity: Number(it.quantity) || 0, unit_price: Number(it.unit_price) || 0, gst_amount: (Number(it.quantity) * Number(it.unit_price) * Number(it.gst_rate || 0)) / 100, total: Number(it.quantity) * Number(it.unit_price) })),
         subtotal: t.subtotal, total_gst: t.total_gst, govt_fees: Number(extra.govt_fees) || 0, agent_fees: Number(extra.agent_fees) || 0, printing_charges: Number(extra.printing_charges) || 0, postal_charges: Number(extra.postal_charges) || 0,
         discount: Number(extra.discount) || 0, total_amount: t.total_amount, advance_payment: Number(extra.advance_payment) || 0, delivery_through: delivery,
@@ -230,12 +242,22 @@ export function BizBillNew() {
           {!orig && <Tabs value={doc} onChange={setDoc} items={[["invoice", "Bill"], ["quotation", "Quotation"]]} />}
           <Card title="Customer">
             <CustomerPicker customers={customers} value={cust?.id ? cust : null}
-              onPick={(c) => setCust({ ...c, address: [c.address, c.city].filter(Boolean).join(", "), city: "" })}
+              onPick={(c) => { setCust({ ...c, address: [c.address, c.city].filter(Boolean).join(", "), city: "" }); setTerms(c.payment_terms || "Due on receipt"); setPo(""); }}
               onNew={(q) => setCust({ ...EMPTY_CUSTOMER, ...(/\d{4,}/.test(q) ? { phone: q } : { name: q }) })} />
             {cust && !cust.id && (
               <div className="mt-3 rounded-xl bg-secondary/50 p-3">
                 <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-navy">New customer · saved with the bill</p>
                 <CustomerFields value={cust} onChange={setCust} compact />
+              </div>
+            )}
+            {isB2B && (
+              <div className="mt-3 rounded-xl border border-[#E8C977] bg-[#FFF9E8] p-3">
+                <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#7A5200]">Business bill{cust?.company ? ` · ${cust.company}` : ""}</p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <label className="flex flex-col gap-1 text-xs font-bold text-navy">PO number (optional)<input className={inp} value={po} onChange={(e) => setPo(e.target.value)} placeholder="PO/2026/118" /></label>
+                  <label className="flex flex-col gap-1 text-xs font-bold text-navy">Payment terms<select className={inp} value={terms} onChange={(e) => setTerms(e.target.value)}>{["Due on receipt", "Net 7 days", "Net 15 days", "Net 30 days"].map((x) => <option key={x}>{x}</option>)}</select></label>
+                  <label className="flex flex-col gap-1 text-xs font-bold text-navy">Due date<input type="date" className={inp} value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></label>
+                </div>
               </div>
             )}
             {cust?.id && (

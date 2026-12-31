@@ -57,7 +57,7 @@ export function CustomerPicker({ customers, value, onPick, onNew }) {
       {list.length === 0 ? <p className="px-3 py-3 text-sm text-muted-foreground">No customer matches.</p> : list.map((c) => (
         <button key={c.id} type="button" onClick={() => pick(c)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-secondary">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy/5 text-[11px] font-extrabold text-navy">{c.name.slice(0, 2).toUpperCase()}</span>
-          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-navy">{c.name}</span><span className="block truncate text-xs text-muted-foreground">{[c.phone, c.company, c.city].filter(Boolean).join(" · ") || "No phone"}</span></span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-navy">{c.customer_type === "business" && c.company ? c.company : c.name}{c.customer_type === "business" && <span className="ml-1.5 rounded bg-[#FFF4DC] px-1 py-px text-[10px] font-extrabold text-[#9A5B00]">B2B</span>}</span><span className="block truncate text-xs text-muted-foreground">{[c.phone, c.company, c.city].filter(Boolean).join(" · ") || "No phone"}</span></span>
           {value?.id === c.id && <Check className="h-4 w-4 text-emerald-700" />}
         </button>
       ))}
@@ -94,23 +94,36 @@ export function ServicePicker({ products, groups, onPick }) {
 }
 
 /** The customer details form, the same fields as the old CRM. */
-export const EMPTY_CUSTOMER = { name: "", phone: "", email: "", company: "", address: "", city: "", state: "Telangana", gst_number: "", status: "active", notes: "" };
+export const EMPTY_CUSTOMER = { customer_type: "individual", name: "", phone: "", email: "", company: "", address: "", city: "", state: "Telangana", gst_number: "", status: "active", notes: "" };
 export function CustomerFields({ value, onChange, compact = false }) {
   const set = (k) => (e) => onChange({ ...value, [k]: k === "gst_number" ? e.target.value.toUpperCase() : e.target.value });
   const inp = "h-11 rounded-xl border border-border bg-white px-3 text-base";
   const F = ({ k, l, span, ...rest }) => (
     <label className={`flex flex-col gap-1 text-xs font-bold text-navy ${span ? "sm:col-span-2" : ""}`}>{l}<input className={inp} value={value[k] || ""} onChange={set(k)} {...rest} /></label>
   );
+  const biz = value.customer_type === "business";
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      {F({ k: "name", l: "Name *", required: true })}
+      <div className="flex gap-2 sm:col-span-2" role="radiogroup" aria-label="Customer type">
+        {[["individual", "Individual"], ["business", "Business (B2B)"]].map(([k, l]) => (
+          <button key={k} type="button" role="radio" aria-checked={(value.customer_type || "individual") === k} onClick={() => onChange({ ...value, customer_type: k })}
+            className={`h-10 rounded-lg px-4 text-sm font-bold ${(value.customer_type || "individual") === k ? "border-2 border-navy bg-[#FFF6DE] text-navy" : "border border-border bg-white text-navy"}`}>{l}</button>
+        ))}
+      </div>
+      {biz && F({ k: "company", l: "Company / Business name *", span: true, placeholder: "Sri Sai Tutorials Pvt Ltd" })}
+      {biz && F({ k: "gst_number", l: "GSTIN", placeholder: "36ABCDE1234F1Z5" })}
+      {biz && (
+        <label className="flex flex-col gap-1 text-xs font-bold text-navy">Payment terms
+          <select className={inp} value={value.payment_terms || "Due on receipt"} onChange={set("payment_terms")}>{["Due on receipt", "Net 7 days", "Net 15 days", "Net 30 days"].map((t) => <option key={t}>{t}</option>)}</select>
+        </label>
+      )}
+      {F({ k: "name", l: biz ? "Contact person *" : "Name *", required: true })}
       {F({ k: "phone", l: "Phone *", inputMode: "tel", placeholder: "98480 12345" })}
       {F({ k: "address", l: "Address", span: true, placeholder: "House no., street, area" })}
       {F({ k: "city", l: "City / Town", placeholder: "Mahabubnagar" })}
       {F({ k: "state", l: "State" })}
       {!compact && F({ k: "email", l: "Email", type: "email" })}
-      {!compact && F({ k: "company", l: "Company / Business" })}
-      {F({ k: "gst_number", l: "GST number (business customers)" })}
+      {!biz && F({ k: "gst_number", l: "GST number (if any)" })}
       {!compact && (
         <label className="flex flex-col gap-1 text-xs font-bold text-navy">Status
           <select className={inp} value={value.status || "active"} onChange={set("status")}><option value="active">Active</option><option value="inactive">Inactive</option></select>

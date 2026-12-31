@@ -36,6 +36,8 @@ export default function InvoiceDoc({ bill, biz }) {
   const tagGold = (tagline.match(/Delivered.*$/) || [""])[0];
   const cols = gstOn ? 7 : 5;
 
+  // Business (B2B) bills: company first, GSTIN, PO number and payment terms; a "Business" tag by the title.
+  const b2b = !!(bill.customer_company || bill.customer_type === "business");
   const delivers = bill.delivery_through && bill.delivery_through !== "self_pickup";
   const payStatus = isQuote ? "" : bill.status === "paid" || (due === 0 && total > 0) ? "Paid in full" : paid > 0 ? (delivers ? "Part paid · balance on delivery" : "Part paid · balance at pickup") : "Not paid yet";
 
@@ -60,11 +62,14 @@ export default function InvoiceDoc({ bill, biz }) {
           </div>
           <div className="flex flex-col items-end">
             {biz?.branch && <span className="mb-2 rounded-[4px] px-3 py-1.5 text-[12px] font-extrabold uppercase tracking-[0.16em] text-white" style={{ background: NAVY, borderBottom: "3px solid #F5A623" }}>{/branch/i.test(biz.branch) ? biz.branch : `${biz.branch} Branch`}</span>}
-            <span className="text-[11px] font-extrabold tracking-[0.28em] text-[#8A6400]">{title}</span>
+            <span className="flex items-center gap-2">
+              {b2b && <span className="rounded-[3px] border border-[#8A6400] px-1.5 py-px text-[9px] font-extrabold tracking-[0.18em] text-[#8A6400]">BUSINESS</span>}
+              <span className="text-[11px] font-extrabold tracking-[0.28em] text-[#8A6400]">{title}</span>
+            </span>
             <span className="text-[26px] font-bold leading-tight" style={POP}>{bill.invoice_number}</span>
             <table className="mt-1.5 text-[10.5px]"><tbody>
               <tr><td className="pr-2.5 text-[#6B7896]">Date</td><td className="text-right font-bold">{fmtDate(bill.date)}</td></tr>
-              {bill.due_date && !isQuote && <tr><td className="pr-2.5 text-[#6B7896]">Ready by</td><td className="text-right font-bold">{fmtDate(bill.due_date)}</td></tr>}
+              {bill.due_date && !isQuote && !b2b && <tr><td className="pr-2.5 text-[#6B7896]">Ready by</td><td className="text-right font-bold">{fmtDate(bill.due_date)}</td></tr>}
               {gstOn && <tr><td className="pr-2.5 text-[#6B7896]">Supply</td><td className="text-right font-bold">Telangana ({biz.state_code || "36"})</td></tr>}
             </tbody></table>
           </div>
@@ -74,25 +79,52 @@ export default function InvoiceDoc({ bill, biz }) {
         <section className="mt-6 grid overflow-hidden rounded-[6px] border border-[#D5DCE8] sm:grid-cols-[1fr_1fr_240px]">
           <div className="p-3.5 px-4">
             <div className={L}>{isQuote ? "Prepared for" : "Billed to"}</div>
-            <div className="mt-1.5 text-[14px] font-bold">{bill.customer_name || "Walk-in customer"}</div>
-            <div className="mt-0.5 text-[10.5px] leading-relaxed text-[#3B4A6B]">
-              {bill.customer_phone && <>+91 {bill.customer_phone}<br /></>}
-              {bill.customer_address && <>{bill.customer_address}<br /></>}
-              {bill.customer_gst && <>GSTIN {bill.customer_gst}</>}
-            </div>
+            {b2b ? (
+              <>
+                <div className="mt-1.5 text-[14px] font-bold leading-tight">{bill.customer_company || bill.customer_name}</div>
+                {bill.customer_gst && <div className="mt-1 inline-block rounded-[3px] bg-[#F1F4FA] px-1.5 py-0.5 text-[10.5px] font-bold tracking-wide">GSTIN {bill.customer_gst}</div>}
+                <div className="mt-1 text-[10.5px] leading-relaxed text-[#3B4A6B]">
+                  {bill.customer_address && <>{bill.customer_address}<br /></>}
+                  {bill.customer_company && bill.customer_name && <>Attn: {bill.customer_name}</>}{bill.customer_phone && <> · +91 {bill.customer_phone}</>}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mt-1.5 text-[14px] font-bold">{bill.customer_name || "Walk-in customer"}</div>
+                <div className="mt-0.5 text-[10.5px] leading-relaxed text-[#3B4A6B]">
+                  {bill.customer_phone && <>+91 {bill.customer_phone}<br /></>}
+                  {bill.customer_address && <>{bill.customer_address}<br /></>}
+                  {bill.customer_gst && <>GSTIN {bill.customer_gst}</>}
+                </div>
+              </>
+            )}
           </div>
           <div className="border-t border-[#E3E8F2] p-3.5 px-4 sm:border-l sm:border-t-0">
-            <div className={L}>Delivery</div>
-            <div className="mt-1.5 text-[10.5px] leading-relaxed text-[#3B4A6B]">
-              <span className="block text-[12px] font-semibold text-[#0F1B3D]">{delivers ? DELIVERY[bill.delivery_through] : "Collect from our counter"}</span>
-              {delivers ? "To the billing address" : biz?.address}
-              {bill.due_date && <><br />Ready by {fmtDate(bill.due_date)}</>}
-            </div>
+            {b2b ? (
+              <>
+                <div className={L}>Order details</div>
+                <table className="mt-1.5 text-[10.5px]"><tbody>
+                  {bill.po_number && <tr><td className="pr-3 text-[#6B7896]">PO number</td><td className="font-semibold">{bill.po_number}</td></tr>}
+                  <tr><td className="pr-3 text-[#6B7896]">Terms</td><td className="font-semibold">{bill.payment_terms || "Due on receipt"}</td></tr>
+                  {bill.due_date && !isQuote && <tr><td className="pr-3 text-[#6B7896]">Due date</td><td className="font-semibold">{fmtDate(bill.due_date)}</td></tr>}
+                  <tr><td className="pr-3 text-[#6B7896]">Delivery</td><td className="font-semibold">{delivers ? DELIVERY[bill.delivery_through] : "Counter pickup"}</td></tr>
+                </tbody></table>
+              </>
+            ) : (
+              <>
+                <div className={L}>Delivery</div>
+                <div className="mt-1.5 text-[10.5px] leading-relaxed text-[#3B4A6B]">
+                  <span className="block text-[12px] font-semibold text-[#0F1B3D]">{delivers ? DELIVERY[bill.delivery_through] : "Collect from our counter"}</span>
+                  {delivers ? "To the billing address" : biz?.address}
+                  {bill.due_date && <><br />Ready by {fmtDate(bill.due_date)}</>}
+                </div>
+              </>
+            )}
           </div>
           <div className="p-3.5 px-4 text-white" style={{ background: NAVY }}>
             <div className={L + " !text-[#AFC0E6]"}>{isQuote ? "Quotation total" : due > 0 ? "Balance due" : "Amount paid"}</div>
             <div className="mt-1 text-[26px] font-bold leading-tight tabular-nums" style={POP}>{rupee2(isQuote ? total : due > 0 ? due : total)}</div>
-            <div className="text-[10px] text-[#C7D0E8]">{isQuote ? "Estimate" : due > 0 ? `of ${rupee2(total)} total` : "Thank you"}</div>
+            <div className="text-[10px] text-[#C7D0E8]">{isQuote ? "Estimate" : due > 0 ? (b2b && bill.due_date ? `Pay by ${fmtDate(bill.due_date)}` : `of ${rupee2(total)} total`) : "Thank you"}</div>
           </div>
         </section>
 

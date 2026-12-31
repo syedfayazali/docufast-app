@@ -62,10 +62,11 @@ export default function BizCustomers() {
   };
   const [adding, setAdding] = useState(null);
   const add = () => setAdding({ ...EMPTY_CUSTOMER });
-  const clean = (c) => ({ name: c.name.trim(), phone: phone10(c.phone) || null, email: c.email || null, company: c.company || null, address: c.address || null, city: c.city || null, state: c.state || null, gst_number: c.gst_number || null, status: c.status || "active", notes: c.notes || null });
+  const clean = (c) => ({ name: c.name.trim(), phone: phone10(c.phone) || null, email: c.email || null, company: c.company || null, address: c.address || null, city: c.city || null, state: c.state || null, gst_number: c.gst_number || null, status: c.status || "active", notes: c.notes || null, customer_type: c.customer_type === "business" ? "business" : "individual", payment_terms: c.customer_type === "business" ? c.payment_terms || "Due on receipt" : null });
   const saveNew = async (e) => {
     e.preventDefault();
-    if (!adding.name.trim()) return dfAlert("Add the customer's name.");
+    if (!adding.name.trim()) return dfAlert(adding.customer_type === "business" ? "Add the contact person's name." : "Add the customer's name.");
+    if (adding.customer_type === "business" && !String(adding.company || "").trim()) return dfAlert("Add the business name.");
     const dup = phone10(adding.phone) && (rows || []).find((r) => phone10(r.phone) === phone10(adding.phone));
     if (dup && !(await dfConfirm(`${dup.name} already has this phone number. Add another customer with it anyway?`))) return;
     const { error } = await supabase.from("biz_customers").insert(clean(adding));
@@ -102,7 +103,8 @@ export default function BizCustomers() {
                 <li key={r.id} className="px-4 py-3">
                   <button type="button" onClick={() => setOpen(open === r.id ? null : r.id)} className="flex w-full flex-wrap items-center gap-3 text-left" aria-expanded={open === r.id}>
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy/5 text-xs font-extrabold text-navy">{r.name.slice(0, 2).toUpperCase()}</span>
-                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-navy">{r.name}</span><span className="block text-xs text-muted-foreground">{hidePhone ? "Phone hidden" : r.phone || "No phone"}{r.company ? ` · ${r.company}` : ""}</span></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-navy">{r.customer_type === "business" && r.company ? r.company : r.name}</span><span className="block text-xs text-muted-foreground">{r.customer_type === "business" && r.company ? `${r.name} · ` : ""}{hidePhone ? "Phone hidden" : r.phone || "No phone"}{r.customer_type !== "business" && r.company ? ` · ${r.company}` : ""}</span></span>
+                    {r.customer_type === "business" && <Badge tone="gold">B2B</Badge>}
                     {r.review_note && <Badge tone="amber">Needs review</Badge>}
                     <span className="text-right text-sm"><span className="block font-bold tabular-nums">{rupee(spent)}</span><span className="block text-xs text-muted-foreground">{b.length} bill{b.length === 1 ? "" : "s"}</span></span>
                   </button>
