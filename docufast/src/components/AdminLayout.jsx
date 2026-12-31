@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Megaphone,
   LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon,
-  Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles, ShieldCheck, ChevronDown,
+  Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles, ShieldCheck, ChevronDown, FileText, Wallet, TrendingUp, ClipboardList,
 } from "lucide-react";
 import { useStaffAccess } from "@/lib/staffAccess";
 import Logo from "@/components/Logo";
@@ -23,17 +23,22 @@ export const NAV = [
   { group: "Orders", items: [
     { to: "/admin-orders", label: "Orders", note: "Service applications from the app", icon: Package, tab: true, tile: "bg-[#FFF4DC] text-[#9A5B00]", section: "orders" },
     { to: "/admin-whatsapp", label: "WhatsApp & Instagram", note: "Service and print orders from the bots", icon: MessageCircle, tile: "bg-emerald-50 text-emerald-700", section: "orders" },
-    { to: "/admin-shipments", label: "Delivery", note: "Parcels to send and track", icon: Truck, tab: true, tile: "bg-sky-50 text-sky-700", section: "orders" },
+    { to: "/admin-shipments", label: "Delivery", note: "Parcels to send and track", icon: Truck, tile: "bg-sky-50 text-sky-700", section: "orders" },
+    { to: "/admin-parcels", label: "Courier parcels", note: "India Post and courier parcels from the counter", icon: Truck, tile: "bg-sky-50 text-sky-700", section: "orders" },
     { to: "/admin-appointments", label: "Bookings", note: "Office visits and call backs", icon: Calendar, tab: true, tile: "bg-violet-50 text-violet-700", section: "orders" },
   ] },
   { group: "Customers", items: [
-    { to: "/admin-users", label: "People", note: "Customers and their orders", icon: Users, tile: "bg-violet-50 text-violet-700", section: "customers" },
+    { to: "/admin-customers", label: "Counter customers", note: "Everyone billed at the counter (old CRM + new)", icon: Users, tile: "bg-violet-50 text-violet-700", section: "crm" },
+    { to: "/admin-users", label: "App users", note: "People with a DocuFast app account", icon: Users, tile: "bg-violet-50 text-violet-700", section: "customers" },
   ] },
   { group: "Print network", items: [
     { to: "/admin-print", label: "Print network", note: "Shops, print orders, scans, payouts", icon: Store, tile: "bg-[#FFF4DC] text-[#9A5B00]", section: "network" },
   ] },
   { group: "Money", items: [
-    { to: "/admin-payments", label: "Payments", note: "Verify UPI payments, refunds", icon: CreditCard, tile: "bg-emerald-50 text-emerald-700", section: "money" },
+    { to: "/admin-bills", label: "Bills and quotations", note: "Counter bills, DF- numbering, WhatsApp PDF", icon: FileText, tab: true, tile: "bg-[#FFF4DC] text-[#9A5B00]", section: "crm" },
+    { to: "/admin-payments", label: "App payments", note: "Verify UPI payments, refunds", icon: CreditCard, tile: "bg-emerald-50 text-emerald-700", section: "money" },
+    { to: "/admin-expenses", label: "Expenses", note: "Rent, bills, supplies", icon: Wallet, tile: "bg-rose-50 text-rose-700", section: "money" },
+    { to: "/admin-profit", label: "Profit and reports", note: "Billed minus government fees and expenses", icon: TrendingUp, tile: "bg-emerald-50 text-emerald-700", section: "money" },
   ] },
   { group: "Marketing", items: [
     { to: "/admin-notifications", label: "Notifications", note: "Send a message to customers' phones", icon: BellRing, tile: "bg-rose-50 text-rose-700", section: "marketing" },
@@ -45,6 +50,7 @@ export const NAV = [
     { to: "/admin-team", label: "Team and security", note: "People, roles, approvals, two-step sign-in", icon: ShieldCheck, tile: "bg-navy/5 text-navy", section: "team" },
   ] },
   { group: "Setup", items: [
+    { to: "/admin-counter-services", label: "Counter services", note: "Counter price list, government fees, bill details", icon: ClipboardList, tile: "bg-sky-50 text-sky-700", section: "crm" },
     { to: "/service-editor", label: "Services & prices", note: "One list for app, website, WhatsApp and Instagram", icon: Settings, tile: "bg-sky-50 text-sky-700", section: "setup" },
   ] },
 ];

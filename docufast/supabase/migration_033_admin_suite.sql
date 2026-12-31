@@ -106,6 +106,16 @@ create or replace function public.staff_approvals_stamp() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if new.status is distinct from old.status then new.decided_by := auth.uid(); new.decided_at := now(); end if;
+  -- An approved price change is applied straight away (only the Owner can approve).
+  if new.status = 'approved' and old.status = 'pending' and new.kind = 'price_change'
+     and new.payload ->> 'table' = 'biz_products' and (new.payload ->> 'id') is not null then
+    update public.biz_products set
+      price = coalesce((new.payload -> 'patch' ->> 'price')::numeric, price),
+      name = coalesce(new.payload -> 'patch' ->> 'name', name),
+      gst_rate = coalesce((new.payload -> 'patch' ->> 'gst_rate')::numeric, gst_rate),
+      application_fees = coalesce(new.payload -> 'patch' -> 'application_fees', application_fees)
+     where id = (new.payload ->> 'id')::uuid;
+  end if;
   return new;
 end $$;
 drop trigger if exists staff_approvals_stamp on public.staff_approvals;
@@ -465,3 +475,53 @@ revoke all on function public.next_bill_number(text) from public, anon;
 grant execute on function public.next_bill_number(text) to authenticated;
 revoke all on function public.my_staff_access() from public, anon;
 grant execute on function public.my_staff_access() to authenticated;
+
+-- ---------- business settings for bills (name, address, UPI, GSTIN) ----
+create table if not exists public.biz_settings (
+  key   text primary key,
+  value jsonb not null default '{}'::jsonb,
+  updated_date timestamptz not null default now()
+);
+alter table public.biz_settings enable row level security;
+drop policy if exists biz_settings_read on public.biz_settings;
+create policy biz_settings_read on public.biz_settings for select to authenticated using (public.staff_can('today', 'see'));
+drop policy if exists biz_settings_write on public.biz_settings;
+create policy biz_settings_write on public.biz_settings for all to authenticated using (public.staff_can('setup', 'manage')) with check (public.staff_can('setup', 'manage'));
+insert into public.biz_settings (key, value) values ('business', jsonb_build_object(
+  'name', 'DocuFast India', 'tagline', 'Documents Made Easy, Delivered To You.',
+  'address', 'SRYN086, B.K. Reddy Colony, Mahabubnagar, Telangana 509001',
+  'phone', '83749 68022', 'email', 'docufast.india@gmail.com', 'website', 'docufastindia.com', 'instagram', '@docufast.india',
+  'gstin', '', 'upi_id', '', 'state_code', '36'))
+on conflict (key) do nothing;
+
+-- ---------- merging duplicates found by the import ----------------------
+create or replace function public.biz_merge_customers(keep_id uuid, drop_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.staff_can('crm', 'manage') then raise exception 'not allowed'; end if;
+  if keep_id = drop_id then return; end if;
+  update public.biz_invoices set customer_id = keep_id where customer_id = drop_id;
+  update public.biz_customers k set
+    notes = nullif(concat_ws(' · ', k.notes, d.notes), ''),
+    email = coalesce(k.email, d.email), address = coalesce(k.address, d.address), gst_number = coalesce(k.gst_number, d.gst_number),
+    review_note = null
+    from public.biz_customers d where k.id = keep_id and d.id = drop_id;
+  delete from public.biz_customers where id = drop_id;
+end $$;
+
+create or replace function public.biz_merge_products(keep_id uuid, drop_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.staff_can('crm', 'manage') then raise exception 'not allowed'; end if;
+  if keep_id = drop_id then return; end if;
+  update public.biz_invoices i set items = (
+    select coalesce(jsonb_agg(case when it->>'product_id' = drop_id::text then jsonb_set(it, '{product_id}', to_jsonb(keep_id::text)) else it end), '[]'::jsonb)
+      from jsonb_array_elements(i.items) it)
+   where i.items @> jsonb_build_array(jsonb_build_object('product_id', drop_id::text));
+  update public.biz_products set review_note = null where id = keep_id;
+  delete from public.biz_products where id = drop_id;
+end $$;
+revoke all on function public.biz_merge_customers(uuid, uuid) from public, anon;
+revoke all on function public.biz_merge_products(uuid, uuid) from public, anon;
+grant execute on function public.biz_merge_customers(uuid, uuid) to authenticated;
+grant execute on function public.biz_merge_products(uuid, uuid) to authenticated;

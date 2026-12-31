@@ -80,6 +80,14 @@ const AdminUsers = page(() => import('@/pages/admin/AdminUsers'));
 const AdminEnquiries = page(() => import('@/pages/admin/AdminEnquiries'));
 const AdminPayments = page(() => import('@/pages/admin/AdminPayments'));
 const AdminTeam = page(() => import('@/pages/admin/AdminTeam'));
+const BizBills = page(() => import('@/pages/admin/BizBills'));
+const BizBillView = page(() => import('@/pages/admin/BizBills').then((m) => ({ default: m.BizBillView })));
+const BizBillNew = page(() => import('@/pages/admin/BizBills').then((m) => ({ default: m.BizBillNew })));
+const BizCustomers = page(() => import('@/pages/admin/BizCustomers'));
+const BizServices = page(() => import('@/pages/admin/BizServices'));
+const BizExpenses = page(() => import('@/pages/admin/BizMoney').then((m) => ({ default: m.BizExpenses })));
+const BizProfit = page(() => import('@/pages/admin/BizMoney').then((m) => ({ default: m.BizProfit })));
+const BizParcels = page(() => import('@/pages/admin/BizMoney').then((m) => ({ default: m.BizParcels })));
 const AdminAppointments = page(() => import('@/pages/admin/AdminAppointments'));
 const AdminOrders = page(() => import('@/pages/admin/AdminOrders'));
 const AdminOrderDetail = page(() => import('@/pages/admin/AdminOrderDetail'));
@@ -189,6 +197,14 @@ const AuthenticatedApp = () => {
           <Route path="/admin-print" element={<AdminPrintNetwork />} />
           <Route path="/admin-payments" element={<AdminPayments />} />
           <Route path="/admin-team" element={<AdminTeam />} />
+          <Route path="/admin-bills" element={<BizBills />} />
+          <Route path="/admin-bills/new" element={<BizBillNew />} />
+          <Route path="/admin-bills/:id" element={<BizBillView />} />
+          <Route path="/admin-customers" element={<BizCustomers />} />
+          <Route path="/admin-counter-services" element={<BizServices />} />
+          <Route path="/admin-expenses" element={<BizExpenses />} />
+          <Route path="/admin-profit" element={<BizProfit />} />
+          <Route path="/admin-parcels" element={<BizParcels />} />
           <Route path="/admin-appointments" element={<AdminAppointments />} />
           <Route path="/admin-orders" element={<AdminOrders />} />
           <Route path="/admin-orders/:id" element={<AdminOrderDetail />} />
