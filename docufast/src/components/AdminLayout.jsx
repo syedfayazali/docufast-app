@@ -86,9 +86,10 @@ export default function AdminLayout({ title, subtitle, action, children, wide = 
   const mine = nav.flatMap((g) => g.items);
   const tabs = mine.filter((i) => i.tab);
   const moreActive = mine.some((m) => !m.tab && isOn(pathname, m.to));
-  // Groups fold: the group you're in, and Today, stay open; tap a group's name to open or close it.
-  const [openGroups, setOpenGroups] = useState(() => new Set(["Today", ...nav.filter((g) => g.items.some((m) => isOn(pathname, m.to))).map((g) => g.group)]));
-  const toggle = (name) => setOpenGroups((s) => { const n = new Set(s); n.has(name) ? n.delete(name) : n.add(name); return n; });
+  // Every group starts open so nothing looks missing. Tap a group's name to fold it; folded groups are remembered.
+  const [closedGroups, setClosedGroups] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem("df_admin_closed_groups") || "[]")); } catch { return new Set(); } });
+  const openGroups = { has: (g) => !closedGroups.has(g) || nav.some((x) => x.group === g && x.items.some((m) => isOn(pathname, m.to))) };
+  const toggle = (name) => setClosedGroups((s) => { const n = new Set(s); n.has(name) ? n.delete(name) : n.add(name); try { localStorage.setItem("df_admin_closed_groups", JSON.stringify([...n])); } catch { /* private mode */ } return n; });
 
   return (
     <div className="min-h-screen bg-secondary/40 pb-20 lg:pb-0 lg:pl-64 print:bg-white print:pb-0 print:pl-0">

@@ -18,6 +18,7 @@ export default function BizServices() {
   const [tab, setTab] = useState("active");
   const [q, setQ] = useState("");
   const [edit, setEdit] = useState(null);
+  useEffect(() => { if (edit) window.scrollTo({ top: 0, behavior: "smooth" }); }, [edit?.id, !!edit]);
 
   const [biz, setBiz] = useState(null);
   useEffect(() => { getBusiness().then(setBiz); }, []);
@@ -98,7 +99,7 @@ export default function BizServices() {
               return (
                 <li key={r.id} className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-navy">{r.name}</p><p className="text-xs text-muted-foreground">{CATS.find((c) => c[0] === r.category)?.[1] || "Other"}{fee ? ` · govt fee ${rupee(fee)}` : ""}{Number(r.gst_rate) ? ` · GST ${r.gst_rate}%` : ""}</p></div>
+                    <div role={can("crm", "act") ? "button" : undefined} tabIndex={can("crm", "act") ? 0 : undefined} onClick={() => can("crm", "act") && startEdit(r)} className={`min-w-0 flex-1 ${can("crm", "act") ? "cursor-pointer" : ""}`}><p className="truncate text-sm font-bold text-navy">{r.name}</p><p className="text-xs text-muted-foreground">{CATS.find((c) => c[0] === r.category)?.[1] || "Other"}{fee ? ` · govt fee ${rupee(fee)}` : ""}{biz?.gstin && Number(r.gst_rate) ? ` · GST ${r.gst_rate}%` : ""}</p></div>
                     {r.review_note && <Badge tone="amber">Needs review</Badge>}
                     <span className="text-base font-extrabold tabular-nums text-navy">{rupee(r.price)}</span>
                     {can("crm", "act") && <button type="button" onClick={() => startEdit(r)} className="h-9 rounded-lg border border-border px-3 text-xs font-bold text-navy">Edit</button>}

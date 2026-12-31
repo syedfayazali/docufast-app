@@ -12,6 +12,9 @@ export default function InvoiceDoc({ bill, biz }) {
   const gstOn = !!(biz?.gstin && Number(bill.total_gst) > 0);
   const isQuote = bill.document_type === "quotation";
   const items = bill.items || [];
+  // Bills from the old CRM already include government fees and printing/postal in the item prices;
+  // there those amounts are only shown as "includes", so the sums on the page add up.
+  const included = !!bill.legacy_id;
   const govt = items.reduce((s, it) => s + (Number(it.govt_fee) || 0) * (Number(it.quantity) || 0), 0) || Number(bill.govt_fees) || 0;
   const charges = (Number(bill.printing_charges) || 0) + (Number(bill.postal_charges) || 0);
   const paid = isQuote ? 0 : (bill.status === "paid" ? Number(bill.total_amount) : Number(bill.advance_payment) || 0);
@@ -23,9 +26,9 @@ export default function InvoiceDoc({ bill, biz }) {
   const L = "text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#6B7896]";
 
   return (
-    <div className="invoice-doc mx-auto w-full max-w-[794px] bg-white text-[#0F1B3D] shadow-card print:max-w-none print:shadow-none" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div className="invoice-doc mx-auto flex w-full max-w-[210mm] flex-col bg-white text-[#0F1B3D] shadow-card print:max-w-none print:shadow-none" style={{ fontFamily: "Inter, system-ui, sans-serif", minHeight: "297mm" }}>
       <div className="flex h-1.5"><span className="flex-[3] bg-[#1A2E5A]" /><span className="flex-1 bg-[#F5B000]" /></div>
-      <div className="flex flex-col gap-5 px-6 pb-4 pt-6 sm:px-10">
+      <div className="flex flex-1 flex-col gap-5 px-6 pb-4 pt-6 sm:px-10">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-0.5">
             <span className="text-2xl font-extrabold leading-none" style={{ fontFamily: "Poppins, Inter, sans-serif" }}>Docu<span className="text-[#D99A00]">Fast</span> <span className="text-xs tracking-[3px] text-[#1A2E5A]">INDIA</span></span>
@@ -123,20 +126,22 @@ export default function InvoiceDoc({ bill, biz }) {
             )}
           </div>
           <div className="flex w-full flex-col gap-1.5 text-[11px] sm:w-[270px]">
-            <Row k={gstOn ? "Our fees (taxable)" : "Our fees"} v={rupee2(bill.subtotal)} />
+            <Row k={included ? "Services" : gstOn ? "Our fees (taxable)" : "Our fees"} v={rupee2(bill.subtotal)} />
             {gstOn && <Row k="CGST" v={rupee2(bill.total_gst / 2)} />}
             {gstOn && <Row k="SGST" v={rupee2(bill.total_gst / 2)} />}
-            {govt > 0 && <Row k="Government fees" v={rupee2(govt)} />}
-            {charges > 0 && <Row k="Printing and postal" v={rupee2(charges)} />}
+            {!included && govt > 0 && <Row k="Government fees" v={rupee2(govt)} />}
+            {!included && charges > 0 && <Row k="Printing and postal" v={rupee2(charges)} />}
             {Number(bill.discount) > 0 && <Row k="Discount" v={"−" + rupee2(bill.discount)} />}
             <div className="mt-0.5 flex items-baseline justify-between border-t-2 border-[#0F1B3D] pt-2.5"><span className="text-xs font-extrabold">Total</span><span className="text-xl font-bold" style={{ fontFamily: "Poppins, Inter, sans-serif" }}>{rupee2(bill.total_amount)}</span></div>
             {!isQuote && paid > 0 && <div className="flex justify-between font-bold text-[#2E7D52]"><span>Paid</span><span>{rupee2(paid)}</span></div>}
             {!isQuote && <div className="flex justify-between rounded-lg bg-[#FFF6DE] px-3 py-2 font-extrabold"><span>Balance due</span><span>{rupee2(due)}</span></div>}
+            {included && govt > 0 && <p className="m-0 text-[10px] text-[#6B7896]">Includes government fees of {rupee2(govt)}.</p>}
+            {included && charges > 0 && <p className="m-0 text-[10px] text-[#6B7896]">Includes printing and postal of {rupee2(charges)}.</p>}
             {isQuote && <div className="rounded-lg bg-[#FFF6DE] px-3 py-2 text-center text-[10.5px] font-bold text-[#7A5200]">Valid for {bill.quotation_validity || 30} days. Prices may change after that.</div>}
           </div>
         </section>
 
-        <section className="mt-4 flex flex-wrap items-end justify-between gap-4 pb-2">
+        <section className="mt-auto flex flex-wrap items-end justify-between gap-4 pb-2 pt-4">
           <div className="max-w-[440px] text-[9.5px] leading-relaxed text-[#55627F]">
             {govt > 0 && <p className="m-0">Government fees are collected on your behalf and paid to the department; GST does not apply to them. Approval and timelines depend on the department.</p>}
             <p className="m-0">This is a computer generated {isQuote ? "quotation" : "invoice"} and does not need a signature.</p>

@@ -39,7 +39,9 @@ export function billTotals(items, extra = {}) {
     qty += q;
   }
   const charges = (Number(extra.printing_charges) || 0) + (Number(extra.postal_charges) || 0);
-  const raw = subtotal + gst + govt + charges - (Number(extra.discount) || 0);
+  // Old-CRM bills: government fees and printing/postal are already inside the item prices.
+  if (extra.included) govt = Number(extra.govt_fees_included) || 0;
+  const raw = subtotal + gst + (extra.included ? 0 : govt + charges) - (Number(extra.discount) || 0);
   const total = Math.round(raw);
   return { subtotal: round2(subtotal), total_gst: round2(gst), govt_fees: round2(govt), charges: round2(charges), round_off: round2(total - raw), total_amount: total, qty };
 }

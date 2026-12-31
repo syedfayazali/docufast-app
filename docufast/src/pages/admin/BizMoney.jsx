@@ -16,6 +16,7 @@ export function BizExpenses() {
   const { can } = useStaffAccess();
   const [rows, setRows] = useState(null);
   const [f, setF] = useState(null);
+  useEffect(() => { if (f) window.scrollTo({ top: 0, behavior: "smooth" }); }, [f?.id, !!f]);
   const load = () => supabase.from("biz_expenses").select("*").order("date", { ascending: false }).limit(2000).then(({ data }) => setRows(data || []));
   useEffect(() => { load(); }, []);
   const month = todayISO().slice(0, 7);
@@ -59,8 +60,8 @@ export function BizExpenses() {
         {rows === null ? <p className="p-4 text-sm text-muted-foreground">Loading…</p> : rows.length === 0 ? <Empty icon={Wallet} title="No expenses yet" /> : (
           <ul className="divide-y divide-border">
             {rows.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-navy">{r.title}</p><p className="text-xs text-muted-foreground">{fmtDate(r.date)} · {EXP_CATS.find((c) => c[0] === r.category)?.[1] || "Other"} · {String(r.payment_method || "").replace("_", " ")}</p></div>
+              <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-secondary/50">
+                <div onClick={() => can("money", "act") && setF({ ...r })} className={`min-w-0 flex-1 ${can("money", "act") ? "cursor-pointer" : ""}`}><p className="truncate text-sm font-bold text-navy">{r.title}</p><p className="text-xs text-muted-foreground">{fmtDate(r.date)} · {EXP_CATS.find((c) => c[0] === r.category)?.[1] || "Other"} · {String(r.payment_method || "").replace("_", " ")}</p></div>
                 <span className="font-extrabold tabular-nums text-red-700">−{rupee(r.amount)}</span>
                 {can("money", "act") && <button type="button" onClick={() => setF({ ...r })} className="h-9 rounded-lg border border-border px-3 text-xs font-bold text-navy">Edit</button>}
                 {can("money", "manage") && <button type="button" onClick={() => del(r)} className="h-9 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700">Delete</button>}
@@ -105,10 +106,10 @@ export function BizProfit() {
     <AdminLayout title="Profit and reports" subtitle="Counter bills minus government fees and expenses: what DocuFast actually keeps." wide
       action={years.length > 1 && <Tabs value={year} onChange={setYear} items={years.map((y) => [y, y])} />}>
       <StatGrid className="mb-4">
-        <Stat label={`Billed in ${year}`} value={bills ? rupee(r.inc) : "…"} icon={TrendingUp} tone="green" hint={`${r.count} bills`} />
-        <Stat label="Government fees passed on" value={bills ? rupee(r.gov) : "…"} tone="slate" />
-        <Stat label="Expenses" value={bills ? rupee(r.out) : "…"} tone="red" />
-        <Stat label="Real profit" value={bills ? rupee(r.profit) : "…"} tone={r.profit >= 0 ? "green" : "red"} />
+        <Stat label={`Billed in ${year}`} value={bills ? rupee(Math.round(r.inc)) : "…"} icon={TrendingUp} tone="green" hint={`${r.count} bills`} />
+        <Stat label="Government fees passed on" value={bills ? rupee(Math.round(r.gov)) : "…"} tone="slate" />
+        <Stat label="Expenses" value={bills ? rupee(Math.round(r.out)) : "…"} tone="red" />
+        <Stat label="Real profit" value={bills ? rupee(Math.round(r.profit)) : "…"} tone={r.profit >= 0 ? "green" : "red"} />
       </StatGrid>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Card title="Month by month">
@@ -116,9 +117,9 @@ export function BizProfit() {
             {r.months.map((x) => (
               <div key={x.m} role="listitem" className="grid grid-cols-[36px_minmax(0,1fr)_90px_90px] items-center gap-2 text-xs">
                 <span className="font-bold text-navy">{x.m}</span>
-                <span className="h-5 overflow-hidden rounded bg-secondary"><span className="block h-full rounded bg-navy/80" style={{ width: `${(x.inc / max) * 100}%` }} /></span>
-                <span className="text-right tabular-nums">{rupee(x.inc)}</span>
-                <span className={`text-right font-bold tabular-nums ${x.profit < 0 ? "text-red-700" : "text-emerald-700"}`}>{x.inc || x.out ? rupee(x.profit) : "—"}</span>
+                <span className="block h-5 overflow-hidden rounded bg-secondary"><span className="block h-full rounded bg-navy/80" style={{ width: `${Math.max(x.inc ? 2 : 0, (x.inc / max) * 100)}%` }} /></span>
+                <span className="text-right tabular-nums">{rupee(Math.round(x.inc))}</span>
+                <span className={`text-right font-bold tabular-nums ${x.profit < 0 ? "text-red-700" : "text-emerald-700"}`}>{x.inc || x.out ? rupee(Math.round(x.profit)) : "—"}</span>
               </div>
             ))}
           </div>
@@ -146,6 +147,7 @@ export function BizParcels() {
   const { can } = useStaffAccess();
   const [rows, setRows] = useState(null);
   const [f, setF] = useState(null);
+  useEffect(() => { if (f) window.scrollTo({ top: 0, behavior: "smooth" }); }, [f?.id, !!f]);
   const load = () => supabase.from("biz_shipments").select("*").order("created_date", { ascending: false }).limit(2000).then(({ data }) => setRows(data || []));
   useEffect(() => { load(); }, []);
   const save = async (e) => {
@@ -173,6 +175,8 @@ export function BizParcels() {
             <label className="flex flex-col gap-1 text-xs font-bold text-navy">Customer<input className={inp} value={f.customer_name || ""} onChange={(e) => setF({ ...f, customer_name: e.target.value })} /></label>
             <label className="flex flex-col gap-1 text-xs font-bold text-navy">Phone<input className={inp} inputMode="tel" value={f.customer_phone || ""} onChange={(e) => setF({ ...f, customer_phone: e.target.value })} /></label>
             <label className="flex flex-col gap-1 text-xs font-bold text-navy">Booked on<input type="date" className={inp} value={f.booked_date || ""} onChange={(e) => setF({ ...f, booked_date: e.target.value })} /></label>
+            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Status<select className={inp} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>{SHIP.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <label className="flex flex-col gap-1 text-xs font-bold text-navy sm:col-span-2">Notes<input className={inp} value={f.notes || ""} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
             <div className="flex justify-end gap-2 sm:col-span-3"><button type="button" onClick={() => setF(null)} className="h-10 rounded-xl border border-border px-4 text-sm font-bold text-navy">Cancel</button><button className="h-10 rounded-xl bg-navy px-4 text-sm font-bold text-white">Save</button></div>
           </form>
         </Card>
@@ -183,12 +187,13 @@ export function BizParcels() {
             {rows.map((r) => {
               const st = SHIP.find((s) => s[0] === r.status) || SHIP[0];
               return (
-                <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-navy">{r.customer_name || "Parcel"} {r.invoice_number && <span className="text-xs font-semibold text-muted-foreground">· {r.invoice_number}</span>}</p><p className="text-xs text-muted-foreground">{COURIERS.find((c) => c[0] === r.courier)?.[1] || r.courier} · {r.tracking_number || "no tracking number"} · booked {fmtDate(r.booked_date)}</p></div>
+                <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-secondary/50">
+                  <div onClick={() => can("orders", "act") && setF({ ...r })} className={`min-w-0 flex-1 ${can("orders", "act") ? "cursor-pointer" : ""}`}><p className="truncate text-sm font-bold text-navy">{r.customer_name || "Parcel"} {r.invoice_number && <span className="text-xs font-semibold text-muted-foreground">· {r.invoice_number}</span>}</p><p className="text-xs text-muted-foreground">{COURIERS.find((c) => c[0] === r.courier)?.[1] || r.courier} · {r.tracking_number || "no tracking number"} · booked {fmtDate(r.booked_date)}</p></div>
                   <Badge tone={st[2]}>{st[1]}</Badge>
                   {can("orders", "act") && r.status !== "delivered" && r.status !== "returned" && (
                     <select aria-label="Change status" value={r.status} onChange={(e) => setStatus(r, e.target.value)} className="h-9 rounded-lg border border-border bg-white px-2 text-xs font-bold">{SHIP.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                   )}
+                  {can("orders", "act") && <button type="button" onClick={() => setF({ ...r })} className="h-9 rounded-lg border border-border px-3 text-xs font-bold text-navy">Edit</button>}
                   {r.courier === "india_post" && r.tracking_number && <a className="text-xs font-bold text-blue-700 underline" href={`https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx`} target="_blank" rel="noopener">Track</a>}
                 </li>
               );

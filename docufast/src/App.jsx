@@ -200,6 +200,7 @@ const AuthenticatedApp = () => {
           <Route path="/admin-bills" element={<BizBills />} />
           <Route path="/admin-bills/new" element={<BizBillNew />} />
           <Route path="/admin-bills/:id" element={<BizBillView />} />
+          <Route path="/admin-bills/:id/edit" element={<BizBillNew />} />
           <Route path="/admin-customers" element={<BizCustomers />} />
           <Route path="/admin-counter-services" element={<BizServices />} />
           <Route path="/admin-expenses" element={<BizExpenses />} />

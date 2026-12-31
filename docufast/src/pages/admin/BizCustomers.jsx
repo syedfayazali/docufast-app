@@ -51,6 +51,14 @@ export default function BizCustomers() {
     if (error) return dfAlert(error.message);
     load();
   };
+  const [editing, setEditing] = useState(null);
+  const saveEdit = async (e) => {
+    e.preventDefault();
+    if (!editing.name.trim()) return;
+    const { error } = await supabase.from("biz_customers").update({ name: editing.name.trim(), phone: phone10(editing.phone) || null, address: editing.address || null, notes: editing.notes || null }).eq("id", editing.id);
+    if (error) return dfAlert(error.message);
+    setEditing(null); load();
+  };
   const [adding, setAdding] = useState(null);
   const add = () => setAdding({ name: "", phone: "" });
   const saveNew = async (e) => {
@@ -107,14 +115,25 @@ export default function BizCustomers() {
                           </div>
                         </div>
                       )}
+                      {editing?.id === r.id && (
+                        <form onSubmit={saveEdit} className="grid gap-2 rounded-lg bg-white p-3 sm:grid-cols-2">
+                          {[["name", "Name"], ["phone", "Phone"], ["address", "Address"], ["notes", "Notes"]].map(([k, l]) => (
+                            <label key={k} className="flex flex-col gap-1 text-xs font-bold text-navy">{l}<input value={editing[k]} onChange={(e) => setEditing({ ...editing, [k]: e.target.value })} className="h-10 rounded-lg border border-border px-3 text-sm" /></label>
+                          ))}
+                          <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" onClick={() => setEditing(null)} className="h-9 rounded-lg border border-border px-3 text-xs font-bold text-navy">Cancel</button><button className="h-9 rounded-lg bg-navy px-3 text-xs font-bold text-white">Save</button></div>
+                        </form>
+                      )}
+                      {r.address && <p className="text-sm text-muted-foreground">{r.address}</p>}
                       {r.notes && <p className="text-sm text-navy">{r.notes}</p>}
+                      {b.length > 0 && <p className="text-xs text-muted-foreground">Last bill {fmtDate(b[0].date)} · {b.length} bill{b.length === 1 ? "" : "s"} · {rupee(spent)} in all</p>}
                       <div className="flex flex-wrap gap-2">
-                        <Link to={`/admin-bills/new`} className="inline-flex h-9 items-center rounded-lg bg-navy px-3 text-xs font-bold text-white">New bill</Link>
+                        <Link to={`/admin-bills/new?customer=${r.id}`} className="inline-flex h-9 items-center rounded-lg bg-navy px-3 text-xs font-bold text-white">New bill</Link>
+                        {can("crm", "act") && <button type="button" onClick={() => setEditing({ id: r.id, name: r.name, phone: r.phone || "", address: r.address || "", notes: r.notes || "" })} className="inline-flex h-9 items-center rounded-lg border border-border bg-white px-3 text-xs font-bold text-navy">Edit details</button>}
                         {!hidePhone && r.phone && <a href={`https://wa.me/91${phone10(r.phone)}`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white"><MessageCircle className="h-3.5 w-3.5" /> WhatsApp</a>}
                       </div>
                       {b.length > 0 && (
                         <ul className="divide-y divide-border rounded-lg bg-white">
-                          {b.slice(0, 20).map((x) => <li key={x.id} className="flex justify-between px-3 py-2 text-sm"><Link to={`/admin-bills/${x.id}`} className="font-bold text-blue-700">{x.invoice_number}</Link><span className="text-muted-foreground">{fmtDate(x.date)}</span><span className="font-semibold tabular-nums">{rupee(x.total_amount)}</span></li>)}
+                          {b.slice(0, 50).map((x) => <li key={x.id}><Link to={`/admin-bills/${x.id}`} className="flex justify-between px-3 py-2 text-sm hover:bg-secondary"><span className="font-bold text-blue-700">{x.invoice_number}</span><span className="text-muted-foreground">{fmtDate(x.date)}</span><span className="font-semibold tabular-nums">{rupee(x.total_amount)}</span></Link></li>)}
                         </ul>
                       )}
                     </div>

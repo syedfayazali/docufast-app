@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
 import { Card, Badge, Tabs, SearchBox, Toolbar, StatGrid, Stat, Empty } from "@/components/admin/ui";
-import { FileText, Plus, Trash2, Printer, MessageCircle, ArrowLeft, Receipt } from "lucide-react";
+import { FileText, Plus, Trash2, Printer, MessageCircle, ArrowLeft, Receipt, Pencil } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useStaffAccess } from "@/lib/staffAccess";
 import { dfAlert, dfConfirm } from "@/lib/dialog";
@@ -17,15 +17,17 @@ export default function BizBills() {
   const [rows, setRows] = useState(null);
   const [tab, setTab] = useState("invoice");
   const [q, setQ] = useState("");
+  const [st, setSt] = useState("all");
+  const navigate = useNavigate();
   const { can } = useStaffAccess();
   useEffect(() => {
     supabase.from("biz_invoices").select(COLS.invoices).order("date", { ascending: false }).order("invoice_number", { ascending: false }).limit(2000)
       .then(({ data }) => setRows(data || []));
   }, []);
-  const list = useMemo(() => (rows || []).filter((r) => r.document_type === tab).filter((r) => {
+  const list = useMemo(() => (rows || []).filter((r) => r.document_type === tab).filter((r) => st === "all" || (st === "unpaid" ? !["paid", "cancelled"].includes(r.status) : r.status === st)).filter((r) => {
     const s = q.trim().toLowerCase();
     return !s || [r.invoice_number, r.customer_name, r.customer_phone].some((x) => String(x || "").toLowerCase().includes(s));
-  }), [rows, tab, q]);
+  }), [rows, tab, q, st]);
   const month = todayISO().slice(0, 7);
   const bills = (rows || []).filter((r) => r.document_type === "invoice" && r.status !== "cancelled");
   const thisMonth = bills.filter((r) => String(r.date).startsWith(month));
@@ -42,6 +44,7 @@ export default function BizBills() {
       </StatGrid>
       <Toolbar>
         <Tabs value={tab} onChange={setTab} items={[["invoice", "Bills", rows?.filter((r) => r.document_type === "invoice").length], ["quotation", "Quotations", rows?.filter((r) => r.document_type === "quotation").length]]} />
+        {tab === "invoice" && <select aria-label="Filter by status" value={st} onChange={(e) => setSt(e.target.value)} className="h-10 rounded-xl border border-border bg-white px-3 text-sm font-semibold text-navy"><option value="all">All statuses</option><option value="paid">Paid</option><option value="unpaid">Not paid yet</option><option value="cancelled">Cancelled</option></select>}
         <SearchBox value={q} onChange={setQ} placeholder="Bill number, name or phone" />
       </Toolbar>
       <Card flush className="mt-3">
@@ -53,8 +56,8 @@ export default function BizBills() {
               <thead><tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground"><th className="px-4 py-2">Number</th><th className="px-2 py-2">Customer</th><th className="px-2 py-2">Date</th><th className="px-2 py-2 text-right">Amount</th><th className="px-2 py-2">Status</th><th className="px-2 py-2">Paid by</th></tr></thead>
               <tbody>
                 {list.slice(0, 300).map((r) => (
-                  <tr key={r.id} className="border-t border-border hover:bg-secondary/50">
-                    <td className="px-4 py-2.5"><Link to={`/admin-bills/${r.id}`} className="font-bold text-blue-700 hover:underline">{r.invoice_number}</Link></td>
+                  <tr key={r.id} onClick={() => navigate(`/admin-bills/${r.id}`)} className="cursor-pointer border-t border-border hover:bg-secondary/50">
+                    <td className="px-4 py-2.5"><Link to={`/admin-bills/${r.id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-blue-700 hover:underline">{r.invoice_number}</Link></td>
                     <td className="px-2 py-2.5"><span className="font-semibold text-navy">{r.customer_name || "Walk-in"}</span>{r.customer_phone && <span className="block text-xs text-muted-foreground">{r.customer_phone}</span>}</td>
                     <td className="px-2 py-2.5 whitespace-nowrap text-muted-foreground">{fmtDate(r.date)}</td>
                     <td className="px-2 py-2.5 text-right font-bold tabular-nums">{rupee(r.total_amount)}</td>
@@ -123,12 +126,13 @@ export function BizBillView() {
         {can("crm", "act") && bill.document_type === "invoice" && bill.status !== "paid" && bill.status !== "cancelled" && ["cash", "upi"].map((m) => (
           <button key={m} type="button" onClick={() => markPaid(m)} className="h-11 rounded-xl border border-emerald-300 bg-white px-4 text-sm font-bold text-emerald-800">Paid by {m.toUpperCase()}</button>
         ))}
+        {can("crm", "act") && bill.status !== "cancelled" && <Link to={`/admin-bills/${bill.id}/edit`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-white px-4 text-sm font-bold text-navy"><Pencil className="h-4 w-4" /> Edit</Link>}
         {can("crm", "act") && bill.document_type === "quotation" && <button type="button" onClick={convert} className="h-11 rounded-xl border border-border bg-white px-4 text-sm font-bold text-navy">Turn into a bill</button>}
         {can("crm", "act") && bill.status !== "cancelled" && <button type="button" onClick={cancel} className="h-11 rounded-xl border border-red-200 bg-white px-4 text-sm font-bold text-red-700">Cancel</button>}
       </div>
       {bill.status === "cancelled" && <p className="mb-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700 print:hidden">This bill is cancelled.</p>}
       <div className="print-area"><InvoiceDoc bill={bill} biz={biz} /></div>
-      <style>{`@media print { body * { visibility: hidden; } .print-area, .print-area * { visibility: visible; } .print-area { position: absolute; inset: 0; } @page { size: A4; margin: 8mm; } }`}</style>
+      <style>{`@media print { body * { visibility: hidden; } .print-area, .print-area * { visibility: visible; } .print-area { position: absolute; left: 0; top: 0; width: 210mm; } .print-area .invoice-doc { width: 210mm; min-height: 297mm; box-shadow: none; } @page { size: A4; margin: 0; } html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`}</style>
     </AdminLayout>
   );
 }
@@ -136,7 +140,11 @@ export function BizBillView() {
 /* ---------------------------- new bill ---------------------------- */
 export function BizBillNew() {
   const navigate = useNavigate();
+  const { id: editId } = useParams();
   const [params] = useSearchParams();
+  const [orig, setOrig] = useState(null);
+  const [biz, setBiz] = useState({});
+  const [date, setDate] = useState(todayISO());
   const [doc, setDoc] = useState(params.get("type") === "quotation" ? "quotation" : "invoice");
   const [products, setProducts] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -151,14 +159,28 @@ export function BizBillNew() {
 
   useEffect(() => {
     supabase.from("biz_products").select("id,name,price,gst_rate,hsn_code,application_fees,unit,status,review_note").eq("status", "active").order("name").then(({ data }) => setProducts(data || []));
-    supabase.from("biz_customers").select("id,name,phone,address,gst_number").order("name").limit(5000).then(({ data }) => setCustomers(data || []));
-  }, []);
+    supabase.from("biz_customers").select("id,name,phone,address,gst_number").order("name").limit(5000).then(({ data }) => {
+      setCustomers(data || []);
+      const pre = params.get("customer");
+      const c = pre && (data || []).find((x) => x.id === pre);
+      if (c && !editId) setCust({ id: c.id, name: c.name, phone: c.phone || "", address: c.address || "", gst: c.gst_number || "" });
+    });
+    getBusiness().then(setBiz);
+    if (editId) supabase.from("biz_invoices").select("*").eq("id", editId).maybeSingle().then(({ data: b }) => {
+      if (!b) return;
+      setOrig(b); setDoc(b.document_type); setDate(b.date || todayISO());
+      setCust({ id: b.customer_id, name: b.customer_name || "", phone: b.customer_phone || "", address: b.customer_address || "", gst: b.customer_gst || "" });
+      setItems((b.items || []).map((it) => ({ product_id: it.product_id || null, product_name: it.product_name, quantity: it.quantity, unit_price: it.unit_price, gst_rate: Number(it.gst_rate || 0), hsn_code: it.hsn_code || "", govt_fee: Number(it.govt_fee || 0), size_type: it.size_type || "" })));
+      setExtra({ discount: b.discount || 0, printing_charges: b.printing_charges || 0, postal_charges: b.postal_charges || 0, advance_payment: b.advance_payment || 0, included: !!b.legacy_id, govt_fees_included: b.legacy_id ? b.govt_fees || 0 : 0 });
+      setPay(b.status === "paid" ? b.payment_method || "upi" : "unpaid"); setDelivery(b.delivery_through || "self_pickup"); setNotes(b.notes || "");
+    });
+  }, [editId]);
   const t = billTotals(items, extra);
   const matches = cust.phone.length >= 4 && !cust.id ? customers.filter((c) => (c.phone || "").includes(phone10(cust.phone)) || c.name.toLowerCase().includes(cust.phone.toLowerCase())).slice(0, 5) : [];
 
   const addItem = (p) => {
     const fee = (p.application_fees || []).reduce((s, f) => s + Number(f.amount || 0), 0);
-    setItems((xs) => [...xs, { product_id: p.id, product_name: p.name, quantity: 1, unit_price: Number(p.price), gst_rate: Number(p.gst_rate || 0), hsn_code: p.hsn_code || "", govt_fee: fee, size_type: "" }]);
+    setItems((xs) => [...xs, { product_id: p.id, product_name: p.name, quantity: 1, unit_price: Number(p.price), gst_rate: biz.gstin ? Number(p.gst_rate || 0) : 0, hsn_code: p.hsn_code || "", govt_fee: fee, size_type: "" }]);
     setPick("");
   };
   const upd = (i, k, v) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
@@ -174,17 +196,26 @@ export function BizBillNew() {
         if (error) throw error;
         customerId = data.id;
       }
-      const { data: num, error: e1 } = await supabase.rpc("next_bill_number", { doc });
-      if (e1) throw e1;
-      const paidNow = doc === "invoice" && pay !== "unpaid" && Number(extra.advance_payment || 0) === 0;
+      let num = orig?.invoice_number;
+      if (!orig) { const r1 = await supabase.rpc("next_bill_number", { doc }); if (r1.error) throw r1.error; num = r1.data; }
+      const adv = Number(extra.advance_payment || 0);
+      const paidNow = doc === "invoice" && pay !== "unpaid" && (adv === 0 || adv >= t.total_amount);
       const row = {
         document_type: doc, invoice_number: num, customer_id: customerId, customer_name: cust.name.trim() || "Walk-in customer", customer_phone: phone10(cust.phone) || null,
-        customer_address: cust.address || null, customer_gst: cust.gst || null, date: todayISO(),
+        customer_address: cust.address || null, customer_gst: cust.gst || null, date: date || todayISO(),
         items: items.map((it) => ({ ...it, quantity: Number(it.quantity) || 0, unit_price: Number(it.unit_price) || 0, gst_amount: (Number(it.quantity) * Number(it.unit_price) * Number(it.gst_rate || 0)) / 100, total: Number(it.quantity) * Number(it.unit_price) })),
         subtotal: t.subtotal, total_gst: t.total_gst, govt_fees: t.govt_fees, printing_charges: Number(extra.printing_charges) || 0, postal_charges: Number(extra.postal_charges) || 0,
         discount: Number(extra.discount) || 0, total_amount: t.total_amount, advance_payment: Number(extra.advance_payment) || 0, delivery_through: delivery,
-        quotation_validity: doc === "quotation" ? 30 : null, status: doc === "quotation" ? "sent" : paidNow ? "paid" : "draft", payment_method: doc === "invoice" && pay !== "unpaid" ? pay : null, notes: notes || null,
+        quotation_validity: doc === "quotation" ? 30 : null, status: doc === "quotation" ? "sent" : paidNow ? "paid" : adv > 0 ? "sent" : "draft", payment_method: doc === "invoice" && pay !== "unpaid" ? pay : null, notes: notes || null,
       };
+      if (orig) {
+        if (orig.legacy_id) row.govt_fees = Number(extra.govt_fees_included) || 0;
+        if (orig.document_type === "quotation") row.status = orig.status;
+        const { error } = await supabase.from("biz_invoices").update(row).eq("id", orig.id);
+        if (error) throw error;
+        navigate(`/admin-bills/${orig.id}`, { replace: true });
+        return;
+      }
       const { data, error } = await supabase.from("biz_invoices").insert(row).select("id").single();
       if (error) throw error;
       navigate(`/admin-bills/${data.id}`, { replace: true });
@@ -194,10 +225,11 @@ export function BizBillNew() {
   const inp = "h-11 rounded-xl border border-border bg-white px-3 text-base font-medium";
   const plist = products.filter((p) => !pick || p.name.toLowerCase().includes(pick.toLowerCase())).slice(0, 8);
   return (
-    <AdminLayout title={doc === "quotation" ? "New quotation" : "New bill"} subtitle="Pick services from your list. Government fees are added on their own line, with no GST." wide>
+    <AdminLayout title={orig ? `Edit ${orig.invoice_number}` : doc === "quotation" ? "New quotation" : "New bill"} subtitle={orig?.legacy_id ? "A bill from the old CRM: its prices already include government fees and printing/postal." : "Pick services from your list. Government fees are added on their own line."} wide
+      action={orig && <Link to={`/admin-bills/${orig.id}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-white px-3 text-sm font-bold text-navy"><ArrowLeft className="h-4 w-4" /> Back to bill</Link>}>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-4">
-          <Tabs value={doc} onChange={setDoc} items={[["invoice", "Bill"], ["quotation", "Quotation"]]} />
+          {!orig && <Tabs value={doc} onChange={setDoc} items={[["invoice", "Bill"], ["quotation", "Quotation"]]} />}
           <Card title="Customer">
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="relative flex flex-col gap-1 text-xs font-bold text-navy">Phone (search existing)
@@ -256,6 +288,10 @@ export function BizBillNew() {
               ))}
               <select aria-label="Delivery" value={delivery} onChange={(e) => setDelivery(e.target.value)} className="h-10 rounded-lg border border-border bg-white px-2 text-sm font-semibold"><option value="self_pickup">Self pickup</option><option value="courier">Courier</option><option value="doorstep_delivery">Doorstep delivery</option></select>
             </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="flex flex-col gap-1 text-xs font-bold text-navy">Bill date<input type="date" className={inp} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+              {extra.included && <label className="flex flex-col gap-1 text-xs font-bold text-navy">Of which government fees (already in the prices)<input className={inp} inputMode="decimal" value={extra.govt_fees_included} onChange={(e) => setExtra({ ...extra, govt_fees_included: e.target.value })} /></label>}
+            </div>
             <label className="mt-3 flex flex-col gap-1 text-xs font-bold text-navy">Note on the bill (optional)<input className={inp} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
           </Card>
         </div>
@@ -264,14 +300,15 @@ export function BizBillNew() {
             <dl className="space-y-1.5 text-sm">
               <div className="flex justify-between"><dt>Our fees</dt><dd className="tabular-nums">{rupee2(t.subtotal)}</dd></div>
               {t.total_gst > 0 && <div className="flex justify-between"><dt>GST</dt><dd className="tabular-nums">{rupee2(t.total_gst)}</dd></div>}
-              {t.govt_fees > 0 && <div className="flex justify-between"><dt>Government fees</dt><dd className="tabular-nums">{rupee2(t.govt_fees)}</dd></div>}
-              {t.charges > 0 && <div className="flex justify-between"><dt>Printing and postal</dt><dd className="tabular-nums">{rupee2(t.charges)}</dd></div>}
+              {!extra.included && t.govt_fees > 0 && <div className="flex justify-between"><dt>Government fees</dt><dd className="tabular-nums">{rupee2(t.govt_fees)}</dd></div>}
+              {!extra.included && t.charges > 0 && <div className="flex justify-between"><dt>Printing and postal</dt><dd className="tabular-nums">{rupee2(t.charges)}</dd></div>}
               {Number(extra.discount) > 0 && <div className="flex justify-between"><dt>Discount</dt><dd className="tabular-nums">−{rupee2(extra.discount)}</dd></div>}
               {t.round_off !== 0 && <div className="flex justify-between text-muted-foreground"><dt>Round off</dt><dd className="tabular-nums">{rupee2(t.round_off)}</dd></div>}
               <div className="flex justify-between border-t-2 border-navy pt-2 text-lg font-extrabold text-navy"><dt>Total</dt><dd className="tabular-nums">{rupee2(t.total_amount)}</dd></div>
             </dl>
-            <button type="button" disabled={busy} onClick={save} className="mt-4 h-12 w-full rounded-xl bg-navy text-base font-bold text-white disabled:opacity-60">{busy ? "Saving…" : doc === "quotation" ? "Save quotation" : "Save bill"}</button>
-            <p className="mt-2 text-center text-xs text-muted-foreground">Gets the next number (DF-…) when saved. Then print, save as PDF or send on WhatsApp.</p>
+            {orig && Math.abs(Number(orig.total_amount) - t.total_amount) > 0.5 && <p className="mt-3 rounded-lg bg-[#FFF6DE] p-2 text-xs font-bold text-[#7A5200]">Total changes from {rupee2(orig.total_amount)} to {rupee2(t.total_amount)}.</p>}
+            <button type="button" disabled={busy} onClick={save} className="mt-4 h-12 w-full rounded-xl bg-navy text-base font-bold text-white disabled:opacity-60">{busy ? "Saving…" : orig ? "Save changes" : doc === "quotation" ? "Save quotation" : "Save bill"}</button>
+            <p className="mt-2 text-center text-xs text-muted-foreground">{orig ? `Keeps its number, ${orig.invoice_number}.` : "Gets the next number (DF-…) when saved."} Then print, save as PDF or send on WhatsApp.</p>
           </Card>
         </div>
       </div>
