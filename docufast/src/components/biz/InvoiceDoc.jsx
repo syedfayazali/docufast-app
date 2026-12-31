@@ -4,8 +4,7 @@ import { rupee2, fmtDate, amountInWords } from "@/lib/biz";
 
 /**
  * The printed bill / quotation on one A4 page (design "A, Refined"): logo top left, number and date top
- * right, a three-part strip (billed to · payment · balance due), the services with each government fee
- * on its own line, then amount in words + UPI QR beside the totals. One 40px margin and one right edge
+ * right, a three-part strip (billed to · payment · balance due), the services, then amount in words + UPI QR beside the totals. One 40px margin and one right edge
  * for every amount. Without a GSTIN it is an "INVOICE" with no GST (DocuFast isn't GST-registered);
  * with one it becomes a "TAX INVOICE" with SAC and CGST/SGST. Print with window.print().
  */
@@ -18,11 +17,7 @@ export default function InvoiceDoc({ bill, biz }) {
   const gstOn = !!(biz?.gstin && Number(bill.total_gst) > 0);
   const isQuote = bill.document_type === "quotation";
   const items = bill.items || [];
-  // Old-CRM bills already include government fees and printing/postal in the item prices,
-  // so there those amounts are shown as "includes" and the sums on the page add up.
-  const included = !!bill.legacy_id;
-  const govt = items.reduce((s, it) => s + (Number(it.govt_fee) || 0) * (Number(it.quantity) || 0), 0) || Number(bill.govt_fees) || 0;
-  const charges = (Number(bill.printing_charges) || 0) + (Number(bill.postal_charges) || 0);
+  // Govt + agent fees, printing and postal are DocuFast's own costs: never printed (same as the old CRM).
   const total = Number(bill.total_amount) || 0;
   const paid = isQuote ? 0 : bill.status === "paid" ? total : Number(bill.advance_payment) || 0;
   const due = Math.max(0, total - paid);
@@ -109,29 +104,18 @@ export default function InvoiceDoc({ bill, biz }) {
           </thead>
           <tbody>
             {items.map((it, i) => {
-              const q = Number(it.quantity) || 0, p = Number(it.unit_price) || 0, g = Number(it.govt_fee) || 0;
+              const q = Number(it.quantity) || 0, p = Number(it.unit_price) || 0;
               return (
                 <React.Fragment key={i}>
                   <tr>
-                    <td className={`${g ? "pb-1" : ""} ${g ? "px-2 pt-2.5" : cell} text-[#6B7896]`}>{i + 1}</td>
-                    <td className={g ? "px-2 pb-1 pt-2.5 align-top" : cell}><span className="font-semibold">{it.product_name}</span>{it.size_type && <span className="mt-0.5 block text-[10px] text-[#6B7896]">{it.size_type}</span>}</td>
-                    {gstOn && <td className={`${g ? "px-2 pb-1 pt-2.5 align-top" : cell} text-[#6B7896]`}>{it.hsn_code || "—"}</td>}
-                    <td className={`${g ? "px-2 pb-1 pt-2.5 align-top" : cell} text-right tabular-nums`}>{q}</td>
-                    <td className={`${g ? "px-2 pb-1 pt-2.5 align-top" : cell} text-right tabular-nums`}>{p.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
-                    {gstOn && <td className={`${g ? "px-2 pb-1 pt-2.5 align-top" : cell} text-right text-[#6B7896]`}>{it.gst_rate ? `${it.gst_rate}%` : "—"}</td>}
-                    <td className={`${g ? "px-2 pb-1 pt-2.5 align-top" : cell} text-right font-semibold tabular-nums`}>{(q * p).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                    <td className={`${cell} text-[#6B7896]`}>{i + 1}</td>
+                    <td className={cell}><span className="font-semibold">{it.product_name}</span>{it.size_type && <span className="mt-0.5 block text-[10px] text-[#6B7896]">{it.size_type}</span>}</td>
+                    {gstOn && <td className={`${cell} text-[#6B7896]`}>{it.hsn_code || "—"}</td>}
+                    <td className={`${cell} text-right tabular-nums`}>{q}</td>
+                    <td className={`${cell} text-right tabular-nums`}>{p.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                    {gstOn && <td className={`${cell} text-right text-[#6B7896]`}>{it.gst_rate ? `${it.gst_rate}%` : "—"}</td>}
+                    <td className={`${cell} text-right font-semibold tabular-nums`}>{(q * p).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
                   </tr>
-                  {g > 0 && (
-                    <tr className="text-[10.5px]">
-                      <td className="border-b border-[#E3E8F2]" />
-                      <td className="border-b border-[#E3E8F2] px-2 pb-2.5 text-[#3B4A6B]">↳ Government fee, paid to the department · no GST</td>
-                      {gstOn && <td className="border-b border-[#E3E8F2]" />}
-                      <td className="border-b border-[#E3E8F2] px-2 pb-2.5 text-right tabular-nums">{q}</td>
-                      <td className="border-b border-[#E3E8F2] px-2 pb-2.5 text-right tabular-nums">{g.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
-                      {gstOn && <td className="border-b border-[#E3E8F2] px-2 pb-2.5 text-right text-[#6B7896]">—</td>}
-                      <td className="border-b border-[#E3E8F2] px-2 pb-2.5 text-right font-semibold tabular-nums">{(q * g).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
-                    </tr>
-                  )}
                 </React.Fragment>
               );
             })}
@@ -162,24 +146,20 @@ export default function InvoiceDoc({ bill, biz }) {
             )}
           </div>
           <div className="flex w-full flex-col gap-[7px] text-[11.5px] sm:w-[262px]">
-            <Row k={included ? "Services" : gstOn ? "Our fees (taxable)" : "Our fees"} v={rupee2(bill.subtotal)} />
+            <Row k={gstOn ? "Services (taxable)" : "Services"} v={rupee2(bill.subtotal)} />
             {gstOn && <Row k="CGST" v={rupee2(bill.total_gst / 2)} />}
             {gstOn && <Row k="SGST" v={rupee2(bill.total_gst / 2)} />}
-            {!included && govt > 0 && <Row k="Government fees" v={rupee2(govt)} />}
-            {!included && charges > 0 && <Row k="Printing and postal" v={rupee2(charges)} />}
             {Number(bill.discount) > 0 && <Row k="Discount" v={"−" + rupee2(bill.discount)} />}
             <div className="mt-0.5 flex items-baseline justify-between pt-2.5" style={{ borderTop: "2px solid #0B2A5B" }}><b className="text-[12.5px]">Total</b><b className="text-[22px] tabular-nums" style={POP}>{rupee2(total)}</b></div>
             {!isQuote && paid > 0 && <div className="flex justify-between font-bold text-[#2E7D52]"><span>{due > 0 ? "Advance paid" : "Paid"}</span><span className="tabular-nums">{rupee2(paid)}</span></div>}
             {!isQuote && <div className="flex justify-between rounded-lg bg-[#FFF6DE] px-3 py-2 font-extrabold"><span>Balance due</span><span className="tabular-nums">{rupee2(due)}</span></div>}
             {isQuote && <div className="rounded-lg bg-[#FFF6DE] px-3 py-2 text-center text-[10.5px] font-bold text-[#7A5200]">Valid for {bill.quotation_validity || 30} days. Prices may change after that.</div>}
-            {included && govt > 0 && <p className="m-0 text-[10px] text-[#6B7896]">Includes government fees of {rupee2(govt)}.</p>}
-            {included && charges > 0 && <p className="m-0 text-[10px] text-[#6B7896]">Includes printing and postal of {rupee2(charges)}.</p>}
           </div>
         </section>
 
         <section className="mt-auto flex flex-wrap items-end justify-between gap-4 border-t border-[#E3E8F2] py-4">
           <div className="max-w-[480px] text-[9.5px] leading-relaxed text-[#55627F]">
-            {govt > 0 && <p className="m-0">Government fees are collected on your behalf and paid to the department; GST does not apply to them.</p>}
+            <p className="m-0">Government application fees, where they apply, are included in the service price.</p>
             <p className="m-0">This is a computer generated {isQuote ? "quotation" : "invoice"} and does not need a signature.</p>
           </div>
           <div className="text-right"><span className="block text-lg italic" style={{ fontFamily: "Georgia, serif", color: NAVY }}>Thank you!</span><span className="text-[9.5px] text-[#55627F]">{biz?.instagram}</span></div>

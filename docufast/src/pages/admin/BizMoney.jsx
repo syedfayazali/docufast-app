@@ -1,13 +1,12 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import AdminLayout from "@/components/AdminLayout";
-import { Card, Badge, StatGrid, Stat, Empty, Tabs } from "@/components/admin/ui";
-import { Wallet, Plus, TrendingUp, Truck } from "lucide-react";
+import { Card, Badge, StatGrid, Stat, Empty } from "@/components/admin/ui";
+import { Wallet, Plus, Truck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useStaffAccess } from "@/lib/staffAccess";
 import { dfAlert, dfConfirm } from "@/lib/dialog";
 import { rupee, fmtDate, todayISO } from "@/lib/biz";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const EXP_CATS = [["rent", "Rent"], ["utilities", "Electricity, internet, phone"], ["supplies", "Paper, ink, supplies"], ["equipment", "Equipment"], ["salary", "Salary"], ["marketing", "Marketing"], ["travel", "Travel"], ["maintenance", "Repairs"], ["other", "Other"]];
 const inp = "h-11 rounded-xl border border-border bg-white px-3 text-base font-medium";
 
@@ -70,72 +69,6 @@ export function BizExpenses() {
           </ul>
         )}
       </Card>
-    </AdminLayout>
-  );
-}
-
-/* ---------------------------- Profit and reports ---------------------------- */
-export function BizProfit() {
-  const [bills, setBills] = useState(null);
-  const [exps, setExps] = useState([]);
-  const [year, setYear] = useState(String(new Date().getFullYear()));
-  useEffect(() => {
-    supabase.from("biz_invoices").select("date,total_amount,govt_fees,subtotal,total_gst,status,document_type,customer_id,items").eq("document_type", "invoice").neq("status", "cancelled").limit(10000).then(({ data }) => setBills(data || []));
-    supabase.from("biz_expenses").select("date,amount,category").limit(10000).then(({ data }) => setExps(data || []));
-  }, []);
-  const r = useMemo(() => {
-    const yb = (bills || []).filter((b) => String(b.date).startsWith(year));
-    const ye = exps.filter((e) => String(e.date).startsWith(year));
-    const months = MONTHS.map((m, i) => {
-      const k = `${year}-${String(i + 1).padStart(2, "0")}`;
-      const inc = yb.filter((b) => String(b.date).startsWith(k)).reduce((s, b) => s + Number(b.total_amount), 0);
-      const gov = yb.filter((b) => String(b.date).startsWith(k)).reduce((s, b) => s + Number(b.govt_fees || 0), 0);
-      const out = ye.filter((e) => String(e.date).startsWith(k)).reduce((s, e) => s + Number(e.amount), 0);
-      return { m, inc, gov, out, profit: inc - gov - out };
-    });
-    const sales = {};
-    for (const b of yb) for (const it of b.items || []) { const n = it.product_name || "Other"; sales[n] = sales[n] || { n, q: 0, amt: 0 }; sales[n].q += Number(it.quantity) || 0; sales[n].amt += (Number(it.quantity) || 0) * (Number(it.unit_price) || 0); }
-    const per = {}; for (const b of yb) if (b.customer_id) per[b.customer_id] = (per[b.customer_id] || 0) + 1;
-    const inc = months.reduce((s, x) => s + x.inc, 0), gov = months.reduce((s, x) => s + x.gov, 0), out = months.reduce((s, x) => s + x.out, 0);
-    return { months, inc, gov, out, profit: inc - gov - out, count: yb.length, top: Object.values(sales).sort((a, b) => b.amt - a.amt).slice(0, 8), repeat: Object.values(per).filter((n) => n > 1).length, customers: Object.keys(per).length };
-  }, [bills, exps, year]);
-  const max = Math.max(1, ...r.months.map((x) => x.inc));
-  const years = [...new Set((bills || []).map((b) => String(b.date).slice(0, 4)))].sort().reverse();
-
-  return (
-    <AdminLayout title="Profit and reports" subtitle="Counter bills minus government fees and expenses: what DocuFast actually keeps." wide
-      action={years.length > 1 && <Tabs value={year} onChange={setYear} items={years.map((y) => [y, y])} />}>
-      <StatGrid className="mb-4">
-        <Stat label={`Billed in ${year}`} value={bills ? rupee(Math.round(r.inc)) : "…"} icon={TrendingUp} tone="green" hint={`${r.count} bills`} />
-        <Stat label="Government fees passed on" value={bills ? rupee(Math.round(r.gov)) : "…"} tone="slate" />
-        <Stat label="Expenses" value={bills ? rupee(Math.round(r.out)) : "…"} tone="red" />
-        <Stat label="Real profit" value={bills ? rupee(Math.round(r.profit)) : "…"} tone={r.profit >= 0 ? "green" : "red"} />
-      </StatGrid>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Card title="Month by month">
-          <div className="space-y-1.5" role="list">
-            {r.months.map((x) => (
-              <div key={x.m} role="listitem" className="grid grid-cols-[36px_minmax(0,1fr)_90px_90px] items-center gap-2 text-xs">
-                <span className="font-bold text-navy">{x.m}</span>
-                <span className="block h-5 overflow-hidden rounded bg-secondary"><span className="block h-full rounded bg-navy/80" style={{ width: `${Math.max(x.inc ? 2 : 0, (x.inc / max) * 100)}%` }} /></span>
-                <span className="text-right tabular-nums">{rupee(Math.round(x.inc))}</span>
-                <span className={`text-right font-bold tabular-nums ${x.profit < 0 ? "text-red-700" : "text-emerald-700"}`}>{x.inc || x.out ? rupee(Math.round(x.profit)) : "—"}</span>
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">Bar: billed. Right: profit after government fees and expenses.</p>
-        </Card>
-        <div className="space-y-4">
-          <Card title="Best sellers">
-            {r.top.length === 0 ? <p className="text-sm text-muted-foreground">No bills this year.</p> : (
-              <ul className="space-y-2 text-sm">{r.top.map((t) => <li key={t.n} className="flex justify-between gap-2"><span className="min-w-0 truncate font-semibold text-navy">{t.n} <span className="text-xs text-muted-foreground">× {t.q}</span></span><span className="font-bold tabular-nums">{rupee(t.amt)}</span></li>)}</ul>
-            )}
-          </Card>
-          <Card title="Customers">
-            <p className="text-sm text-navy"><b>{r.customers}</b> customers billed in {year}; <b>{r.repeat}</b> came back more than once.</p>
-          </Card>
-        </div>
-      </div>
     </AdminLayout>
   );
 }

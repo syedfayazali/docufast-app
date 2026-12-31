@@ -1,9 +1,6 @@
 import React, { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { Megaphone,
-  LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon,
-  Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles, ShieldCheck, ChevronDown, FileText, Wallet, TrendingUp, ClipboardList,
-} from "lucide-react";
+import { Megaphone, LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon, Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles, ShieldCheck, ChevronDown, FileText, Wallet, TrendingUp, ClipboardList, BarChart3, CalendarDays } from "lucide-react";
 import { useStaffAccess } from "@/lib/staffAccess";
 import Logo from "@/components/Logo";
 import { cn } from "@/lib/utils";
@@ -35,10 +32,12 @@ export const NAV = [
     { to: "/admin-print", label: "Print network", note: "Shops, print orders, scans, payouts", icon: Store, tile: "bg-[#FFF4DC] text-[#9A5B00]", section: "network" },
   ] },
   { group: "Money", items: [
+    { to: "/admin-counter", label: "Counter dashboard", note: "Pick a day: bills, revenue, expenses, profit", icon: CalendarDays, tile: "bg-navy/5 text-navy", section: "money" },
     { to: "/admin-bills", label: "Bills and quotations", note: "Counter bills, DF- numbering, WhatsApp PDF", icon: FileText, tab: true, tile: "bg-[#FFF4DC] text-[#9A5B00]", section: "crm" },
     { to: "/admin-payments", label: "App payments", note: "Verify UPI payments, refunds", icon: CreditCard, tile: "bg-emerald-50 text-emerald-700", section: "money" },
     { to: "/admin-expenses", label: "Expenses", note: "Rent, bills, supplies", icon: Wallet, tile: "bg-rose-50 text-rose-700", section: "money" },
-    { to: "/admin-profit", label: "Profit and reports", note: "Billed minus government fees and expenses", icon: TrendingUp, tile: "bg-emerald-50 text-emerald-700", section: "money" },
+    { to: "/admin-profit", label: "Profit", note: "Each bill's profit after fees and costs, month by month", icon: TrendingUp, tile: "bg-emerald-50 text-emerald-700", section: "money" },
+    { to: "/admin-reports", label: "Reports", note: "Weekly and monthly: services, payments, customers", icon: BarChart3, tile: "bg-sky-50 text-sky-700", section: "money" },
   ] },
   { group: "Marketing", items: [
     { to: "/admin-notifications", label: "Notifications", note: "Send a message to customers' phones", icon: BellRing, tile: "bg-rose-50 text-rose-700", section: "marketing" },

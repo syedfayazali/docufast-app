@@ -86,7 +86,9 @@ const BizBillNew = page(() => import('@/pages/admin/BizBills').then((m) => ({ de
 const BizCustomers = page(() => import('@/pages/admin/BizCustomers'));
 const BizServices = page(() => import('@/pages/admin/BizServices'));
 const BizExpenses = page(() => import('@/pages/admin/BizMoney').then((m) => ({ default: m.BizExpenses })));
-const BizProfit = page(() => import('@/pages/admin/BizMoney').then((m) => ({ default: m.BizProfit })));
+const BizProfit = page(() => import('@/pages/admin/BizInsights').then((m) => ({ default: m.BizProfit })));
+const BizReports = page(() => import('@/pages/admin/BizInsights').then((m) => ({ default: m.BizReports })));
+const BizCounterDashboard = page(() => import('@/pages/admin/BizInsights').then((m) => ({ default: m.BizCounterDashboard })));
 const BizParcels = page(() => import('@/pages/admin/BizMoney').then((m) => ({ default: m.BizParcels })));
 const AdminAppointments = page(() => import('@/pages/admin/AdminAppointments'));
 const AdminOrders = page(() => import('@/pages/admin/AdminOrders'));
@@ -205,6 +207,8 @@ const AuthenticatedApp = () => {
           <Route path="/admin-counter-services" element={<BizServices />} />
           <Route path="/admin-expenses" element={<BizExpenses />} />
           <Route path="/admin-profit" element={<BizProfit />} />
+          <Route path="/admin-reports" element={<BizReports />} />
+          <Route path="/admin-counter" element={<BizCounterDashboard />} />
           <Route path="/admin-parcels" element={<BizParcels />} />
           <Route path="/admin-appointments" element={<AdminAppointments />} />
           <Route path="/admin-orders" element={<AdminOrders />} />

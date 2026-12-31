@@ -150,7 +150,7 @@ export function BizBillNew() {
   const [customers, setCustomers] = useState([]);
   const [cust, setCust] = useState({ id: null, name: "", phone: "", address: "", gst: "" });
   const [items, setItems] = useState([]);
-  const [extra, setExtra] = useState({ discount: 0, printing_charges: 0, postal_charges: 0, advance_payment: 0 });
+  const [extra, setExtra] = useState({ discount: 0, advance_payment: 0, govt_fees: 0, printing_charges: 0, postal_charges: 0 });
   const [pay, setPay] = useState("upi");
   const [delivery, setDelivery] = useState("self_pickup");
   const [notes, setNotes] = useState("");
@@ -170,17 +170,17 @@ export function BizBillNew() {
       if (!b) return;
       setOrig(b); setDoc(b.document_type); setDate(b.date || todayISO());
       setCust({ id: b.customer_id, name: b.customer_name || "", phone: b.customer_phone || "", address: b.customer_address || "", gst: b.customer_gst || "" });
-      setItems((b.items || []).map((it) => ({ product_id: it.product_id || null, product_name: it.product_name, quantity: it.quantity, unit_price: it.unit_price, gst_rate: Number(it.gst_rate || 0), hsn_code: it.hsn_code || "", govt_fee: Number(it.govt_fee || 0), size_type: it.size_type || "" })));
-      setExtra({ discount: b.discount || 0, printing_charges: b.printing_charges || 0, postal_charges: b.postal_charges || 0, advance_payment: b.advance_payment || 0, included: !!b.legacy_id, govt_fees_included: b.legacy_id ? b.govt_fees || 0 : 0 });
+      setItems((b.items || []).map((it) => ({ product_id: it.product_id || null, product_name: it.product_name, quantity: it.quantity, unit_price: it.unit_price, gst_rate: Number(it.gst_rate || 0), hsn_code: it.hsn_code || "", size_type: it.size_type || "" })));
+      setExtra({ discount: b.discount || 0, advance_payment: b.advance_payment || 0, govt_fees: b.govt_fees || 0, printing_charges: b.printing_charges || 0, postal_charges: b.postal_charges || 0 });
       setPay(b.status === "paid" ? b.payment_method || "upi" : "unpaid"); setDelivery(b.delivery_through || "self_pickup"); setNotes(b.notes || "");
     });
   }, [editId]);
   const t = billTotals(items, extra);
+  const svcFees = items.reduce((sum, it) => { const p = products.find((x) => x.id === it.product_id); return sum + (p?.application_fees || []).reduce((a2, f) => a2 + Number(f.amount || 0), 0) * (Number(it.quantity) || 0); }, 0);
   const matches = cust.phone.length >= 4 && !cust.id ? customers.filter((c) => (c.phone || "").includes(phone10(cust.phone)) || c.name.toLowerCase().includes(cust.phone.toLowerCase())).slice(0, 5) : [];
 
   const addItem = (p) => {
-    const fee = (p.application_fees || []).reduce((s, f) => s + Number(f.amount || 0), 0);
-    setItems((xs) => [...xs, { product_id: p.id, product_name: p.name, quantity: 1, unit_price: Number(p.price), gst_rate: biz.gstin ? Number(p.gst_rate || 0) : 0, hsn_code: p.hsn_code || "", govt_fee: fee, size_type: "" }]);
+    setItems((xs) => [...xs, { product_id: p.id, product_name: p.name, quantity: 1, unit_price: Number(p.price), gst_rate: biz.gstin ? Number(p.gst_rate || 0) : 0, hsn_code: p.hsn_code || "", size_type: "" }]);
     setPick("");
   };
   const upd = (i, k, v) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
@@ -204,12 +204,11 @@ export function BizBillNew() {
         document_type: doc, invoice_number: num, customer_id: customerId, customer_name: cust.name.trim() || "Walk-in customer", customer_phone: phone10(cust.phone) || null,
         customer_address: cust.address || null, customer_gst: cust.gst || null, date: date || todayISO(),
         items: items.map((it) => ({ ...it, quantity: Number(it.quantity) || 0, unit_price: Number(it.unit_price) || 0, gst_amount: (Number(it.quantity) * Number(it.unit_price) * Number(it.gst_rate || 0)) / 100, total: Number(it.quantity) * Number(it.unit_price) })),
-        subtotal: t.subtotal, total_gst: t.total_gst, govt_fees: t.govt_fees, printing_charges: Number(extra.printing_charges) || 0, postal_charges: Number(extra.postal_charges) || 0,
+        subtotal: t.subtotal, total_gst: t.total_gst, govt_fees: Number(extra.govt_fees) || 0, printing_charges: Number(extra.printing_charges) || 0, postal_charges: Number(extra.postal_charges) || 0,
         discount: Number(extra.discount) || 0, total_amount: t.total_amount, advance_payment: Number(extra.advance_payment) || 0, delivery_through: delivery,
         quotation_validity: doc === "quotation" ? 30 : null, status: doc === "quotation" ? "sent" : paidNow ? "paid" : adv > 0 ? "sent" : "draft", payment_method: doc === "invoice" && pay !== "unpaid" ? pay : null, notes: notes || null,
       };
       if (orig) {
-        if (orig.legacy_id) row.govt_fees = Number(extra.govt_fees_included) || 0;
         if (orig.document_type === "quotation") row.status = orig.status;
         const { error } = await supabase.from("biz_invoices").update(row).eq("id", orig.id);
         if (error) throw error;
@@ -225,7 +224,7 @@ export function BizBillNew() {
   const inp = "h-11 rounded-xl border border-border bg-white px-3 text-base font-medium";
   const plist = products.filter((p) => !pick || p.name.toLowerCase().includes(pick.toLowerCase())).slice(0, 8);
   return (
-    <AdminLayout title={orig ? `Edit ${orig.invoice_number}` : doc === "quotation" ? "New quotation" : "New bill"} subtitle={orig?.legacy_id ? "A bill from the old CRM: its prices already include government fees and printing/postal." : "Pick services from your list. Government fees are added on their own line."} wide
+    <AdminLayout title={orig ? `Edit ${orig.invoice_number}` : doc === "quotation" ? "New quotation" : "New bill"} subtitle="Pick services from your list. The customer pays the service prices; your costs go in the yellow box for profit." wide
       action={orig && <Link to={`/admin-bills/${orig.id}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-white px-3 text-sm font-bold text-navy"><ArrowLeft className="h-4 w-4" /> Back to bill</Link>}>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-4">
@@ -251,7 +250,7 @@ export function BizBillNew() {
               <input className={inp + " w-full"} value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Type to add a service: PAN, xerox, photos…" aria-label="Add a service" />
               {pick && (
                 <ul className="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-xl border border-border bg-white shadow-lg">
-                  {plist.map((p) => <li key={p.id}><button type="button" onClick={() => addItem(p)} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-secondary"><span className="font-bold">{p.name}</span><span className="text-muted-foreground">{rupee(p.price)}{(p.application_fees || []).length ? " + govt fee" : ""}</span></button></li>)}
+                  {plist.map((p) => <li key={p.id}><button type="button" onClick={() => addItem(p)} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-secondary"><span className="font-bold">{p.name}</span><span className="text-muted-foreground">{rupee(p.price)}</span></button></li>)}
                   {plist.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">No service matches. Add it in Counter services.</li>}
                 </ul>
               )}
@@ -259,15 +258,14 @@ export function BizBillNew() {
             {items.length === 0 ? <p className="text-sm text-muted-foreground">No services yet.</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead><tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground"><th className="py-1.5">Service</th><th className="px-1 py-1.5 text-right">Qty</th><th className="px-1 py-1.5 text-right">Rate</th><th className="px-1 py-1.5 text-right">Govt fee</th><th className="py-1.5 text-right">Amount</th><th /></tr></thead>
+                  <thead><tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground"><th className="py-1.5">Service</th><th className="px-1 py-1.5 text-right">Qty</th><th className="px-1 py-1.5 text-right">Rate</th><th className="py-1.5 text-right">Amount</th><th /></tr></thead>
                   <tbody>
                     {items.map((it, i) => (
                       <tr key={i} className="border-t border-border">
                         <td className="py-2 pr-2"><span className="font-semibold text-navy">{it.product_name}</span><input aria-label="Details" value={it.size_type} onChange={(e) => upd(i, "size_type", e.target.value)} placeholder="Details (optional)" className="mt-1 block h-8 w-full rounded-lg border border-border px-2 text-xs" /></td>
                         <td className="px-1 py-2 text-right"><input aria-label="Quantity" inputMode="numeric" value={it.quantity} onChange={(e) => upd(i, "quantity", e.target.value)} className="h-9 w-16 rounded-lg border border-border px-2 text-right" /></td>
                         <td className="px-1 py-2 text-right"><input aria-label="Rate" inputMode="decimal" value={it.unit_price} onChange={(e) => upd(i, "unit_price", e.target.value)} className="h-9 w-20 rounded-lg border border-border px-2 text-right" /></td>
-                        <td className="px-1 py-2 text-right"><input aria-label="Government fee per unit" inputMode="decimal" value={it.govt_fee} onChange={(e) => upd(i, "govt_fee", e.target.value)} className="h-9 w-20 rounded-lg border border-border px-2 text-right" /></td>
-                        <td className="py-2 text-right font-bold tabular-nums">{rupee2((Number(it.quantity) || 0) * ((Number(it.unit_price) || 0) + (Number(it.govt_fee) || 0)))}</td>
+                        <td className="py-2 text-right font-bold tabular-nums">{rupee2((Number(it.quantity) || 0) * (Number(it.unit_price) || 0))}</td>
                         <td className="py-2 pl-2"><button type="button" aria-label="Remove" onClick={() => setItems((xs) => xs.filter((_, j) => j !== i))} className="flex h-9 w-9 items-center justify-center rounded-lg text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button></td>
                       </tr>
                     ))}
@@ -276,9 +274,9 @@ export function BizBillNew() {
               </div>
             )}
           </Card>
-          <Card title="Charges and payment">
-            <div className="grid gap-3 sm:grid-cols-4">
-              {[["printing_charges", "Printing"], ["postal_charges", "Postal"], ["discount", "Discount"], ["advance_payment", "Advance paid"]].map(([k, l]) => (
+          <Card title="Payment">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[["discount", "Discount (₹)"], ["advance_payment", "Advance paid (₹)"]].map(([k, l]) => (
                 <label key={k} className="flex flex-col gap-1 text-xs font-bold text-navy">{l}<input className={inp} inputMode="decimal" value={extra[k]} onChange={(e) => setExtra({ ...extra, [k]: e.target.value })} /></label>
               ))}
             </div>
@@ -288,23 +286,30 @@ export function BizBillNew() {
               ))}
               <select aria-label="Delivery" value={delivery} onChange={(e) => setDelivery(e.target.value)} className="h-10 rounded-lg border border-border bg-white px-2 text-sm font-semibold"><option value="self_pickup">Self pickup</option><option value="courier">Courier</option><option value="doorstep_delivery">Doorstep delivery</option></select>
             </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1 text-xs font-bold text-navy">Bill date<input type="date" className={inp} value={date} onChange={(e) => setDate(e.target.value)} /></label>
-              {extra.included && <label className="flex flex-col gap-1 text-xs font-bold text-navy">Of which government fees (already in the prices)<input className={inp} inputMode="decimal" value={extra.govt_fees_included} onChange={(e) => setExtra({ ...extra, govt_fees_included: e.target.value })} /></label>}
-            </div>
+            <label className="mt-3 flex max-w-xs flex-col gap-1 text-xs font-bold text-navy">Bill date<input type="date" className={inp} value={date} onChange={(e) => setDate(e.target.value)} /></label>
             <label className="mt-3 flex flex-col gap-1 text-xs font-bold text-navy">Note on the bill (optional)<input className={inp} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
           </Card>
+          {doc === "invoice" && (
+            <section className="rounded-2xl border border-dashed border-amber-400 bg-amber-50/60 p-4">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-amber-800">Our costs on this bill <span className="font-semibold normal-case tracking-normal text-amber-700">· not printed, not added to the total · taken off for profit</span></p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                {[["govt_fees", "Govt + agent fees (₹)"], ["printing_charges", "Printing (₹)"], ["postal_charges", "Postal (₹)"]].map(([k, l]) => (
+                  <label key={k} className="flex flex-col gap-1 text-xs font-bold text-navy">{l}<input className={inp} inputMode="decimal" value={extra[k]} onChange={(e) => setExtra({ ...extra, [k]: e.target.value })} /></label>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
         <div className="space-y-3 lg:sticky lg:top-4 lg:self-start">
           <Card title="Total">
             <dl className="space-y-1.5 text-sm">
-              <div className="flex justify-between"><dt>Our fees</dt><dd className="tabular-nums">{rupee2(t.subtotal)}</dd></div>
+              <div className="flex justify-between"><dt>Services</dt><dd className="tabular-nums">{rupee2(t.subtotal)}</dd></div>
               {t.total_gst > 0 && <div className="flex justify-between"><dt>GST</dt><dd className="tabular-nums">{rupee2(t.total_gst)}</dd></div>}
-              {!extra.included && t.govt_fees > 0 && <div className="flex justify-between"><dt>Government fees</dt><dd className="tabular-nums">{rupee2(t.govt_fees)}</dd></div>}
-              {!extra.included && t.charges > 0 && <div className="flex justify-between"><dt>Printing and postal</dt><dd className="tabular-nums">{rupee2(t.charges)}</dd></div>}
               {Number(extra.discount) > 0 && <div className="flex justify-between"><dt>Discount</dt><dd className="tabular-nums">−{rupee2(extra.discount)}</dd></div>}
               {t.round_off !== 0 && <div className="flex justify-between text-muted-foreground"><dt>Round off</dt><dd className="tabular-nums">{rupee2(t.round_off)}</dd></div>}
               <div className="flex justify-between border-t-2 border-navy pt-2 text-lg font-extrabold text-navy"><dt>Total</dt><dd className="tabular-nums">{rupee2(t.total_amount)}</dd></div>
+              {Number(extra.advance_payment) > 0 && <div className="flex justify-between font-bold"><dt>Balance due</dt><dd className="tabular-nums">{rupee2(Math.max(0, t.total_amount - Number(extra.advance_payment)))}</dd></div>}
+              {doc === "invoice" && t.costs + svcFees > 0 && <div className="flex justify-between border-t border-dashed border-amber-300 pt-2 text-emerald-700"><dt>Your profit on this bill</dt><dd className="font-bold tabular-nums">{rupee2(t.total_amount - t.costs - svcFees)}</dd></div>}
             </dl>
             {orig && Math.abs(Number(orig.total_amount) - t.total_amount) > 0.5 && <p className="mt-3 rounded-lg bg-[#FFF6DE] p-2 text-xs font-bold text-[#7A5200]">Total changes from {rupee2(orig.total_amount)} to {rupee2(t.total_amount)}.</p>}
             <button type="button" disabled={busy} onClick={save} className="mt-4 h-12 w-full rounded-xl bg-navy text-base font-bold text-white disabled:opacity-60">{busy ? "Saving…" : orig ? "Save changes" : doc === "quotation" ? "Save quotation" : "Save bill"}</button>

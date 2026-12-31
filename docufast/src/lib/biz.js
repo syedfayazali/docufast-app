@@ -27,23 +27,20 @@ export function amountInWords(amount) {
   return 'Rupees ' + parts.join(' ') + ' only';
 }
 
-/** Totals for a bill from its lines and extra charges. Government fees carry no GST. */
+/** Totals for a bill, the same as the old CRM: services (qty x rate) + GST - discount.
+ *  Govt + agent fees, printing and postal are DocuFast's own costs: kept on the bill for profit, never added here. */
 export function billTotals(items, extra = {}) {
-  let subtotal = 0, gst = 0, govt = 0, qty = 0;
+  let subtotal = 0, gst = 0, qty = 0;
   for (const it of items) {
     const q = Number(it.quantity) || 0, p = Number(it.unit_price) || 0;
-    const line = q * p;
-    subtotal += line;
-    gst += line * (Number(it.gst_rate) || 0) / 100;
-    govt += q * (Number(it.govt_fee) || 0);
+    subtotal += q * p;
+    gst += (q * p * (Number(it.gst_rate) || 0)) / 100;
     qty += q;
   }
-  const charges = (Number(extra.printing_charges) || 0) + (Number(extra.postal_charges) || 0);
-  // Old-CRM bills: government fees and printing/postal are already inside the item prices.
-  if (extra.included) govt = Number(extra.govt_fees_included) || 0;
-  const raw = subtotal + gst + (extra.included ? 0 : govt + charges) - (Number(extra.discount) || 0);
+  const raw = subtotal + gst - (Number(extra.discount) || 0);
   const total = Math.round(raw);
-  return { subtotal: round2(subtotal), total_gst: round2(gst), govt_fees: round2(govt), charges: round2(charges), round_off: round2(total - raw), total_amount: total, qty };
+  const costs = (Number(extra.govt_fees) || 0) + (Number(extra.printing_charges) || 0) + (Number(extra.postal_charges) || 0);
+  return { subtotal: round2(subtotal), total_gst: round2(gst), round_off: round2(total - raw), total_amount: total, qty, costs: round2(costs) };
 }
 
 export async function getBusiness() {
