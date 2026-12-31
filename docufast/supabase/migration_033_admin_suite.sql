@@ -171,6 +171,7 @@ create table if not exists public.biz_customers (
   status      text not null default 'active',
   notes       text,
   profile_id  uuid references public.profiles(id) on delete set null,  -- matched app customer, by phone
+  review_note text,                         -- set by the import for possible duplicates; cleared when reviewed
   created_date timestamptz not null default now(),
   updated_date timestamptz not null default now()
 );
@@ -189,10 +190,14 @@ create table if not exists public.biz_products (
   hsn_code    text,
   gst_rate    numeric(5,2) not null default 0,
   application_fees jsonb not null default '[]'::jsonb,   -- [{name, amount}] government fees, no GST
+  review_note text,
   status      text not null default 'active',
   created_date timestamptz not null default now(),
   updated_date timestamptz not null default now()
 );
+
+alter table public.biz_customers add column if not exists review_note text;
+alter table public.biz_products add column if not exists review_note text;
 
 create table if not exists public.biz_counters (
   key   text primary key,
