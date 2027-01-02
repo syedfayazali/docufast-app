@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
 import { Card, Badge, Tabs, SearchBox, Toolbar, StatGrid, Stat, Empty } from "@/components/admin/ui";
-import { FileText, Plus, Trash2, Printer, MessageCircle, ArrowLeft, Receipt, Pencil } from "lucide-react";
+import { FileText, Plus, Trash2, Printer, MessageCircle, ArrowLeft, Receipt, Pencil, Copy, Bookmark, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useStaffAccess } from "@/lib/staffAccess";
 import { dfAlert, dfConfirm } from "@/lib/dialog";
@@ -14,6 +14,57 @@ import { GROUPS } from "@/pages/admin/BizServices";
 
 const STATUS_TONE = { paid: "green", draft: "slate", sent: "sky", overdue: "red", cancelled: "slate" };
 const STATUS_LABEL = { paid: "Paid", draft: "Draft", sent: "Sent", overdue: "Overdue", cancelled: "Cancelled" };
+
+/* ---------------------------- presets ----------------------------
+ * A preset keeps what repeats on regular, similar bills: the services (with details, qty and rate),
+ * the customer, delivery, the note and the fees. Never the number, date, payment or advance. */
+const cleanItems = (items) => (items || []).map((it) => ({ product_id: it.product_id || null, product_name: it.product_name, quantity: it.quantity, unit_price: it.unit_price, gst_rate: Number(it.gst_rate || 0), hsn_code: it.hsn_code || "", size_type: it.size_type || "", ...(it.govt_fee != null ? { govt_fee: Number(it.govt_fee) } : {}) }));
+export const presetFromBill = (b) => ({
+  items: cleanItems(b.items),
+  customer: { id: b.customer_id || null, name: b.customer_name || "", phone: b.customer_phone || "", address: b.customer_address || "", gst_number: b.customer_gst || "", customer_type: b.customer_type || "individual", company: b.customer_company || "" },
+  delivery: b.delivery_through || "self_pickup", notes: b.notes || "", terms: b.payment_terms || "",
+  extra: { discount: b.discount || 0, govt_fees: b.govt_fees || 0, agent_fees: b.agent_fees || 0, printing_charges: b.printing_charges || 0, postal_charges: b.postal_charges || 0 },
+});
+async function savePreset(name, document_type, data) {
+  const n = String(name || "").trim();
+  if (!n) { dfAlert("Give the preset a name, like “ARK college mid-term papers”."); return false; }
+  const { data: same } = await supabase.from("biz_bill_presets").select("id").ilike("name", n).limit(1);
+  if (same?.length) {
+    if (!(await dfConfirm(`A preset called “${n}” already exists. Replace it with this one?`))) return false;
+    const { error } = await supabase.from("biz_bill_presets").update({ document_type, data }).eq("id", same[0].id);
+    if (error) { dfAlert(error.message); return false; }
+  } else {
+    const { error } = await supabase.from("biz_bill_presets").insert({ name: n, document_type, data });
+    if (error) { dfAlert(error.message); return false; }
+  }
+  return true;
+}
+function SavePresetButton({ suggest, getPreset, className = "" }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  if (!open) return (
+    <button type="button" onClick={() => { setName(suggest || ""); setDone(false); setOpen(true); }} className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 text-sm font-bold text-navy ${className}`}>
+      <Bookmark className="h-4 w-4" /> {done ? "Saved as preset ✓" : "Save as preset"}
+    </button>
+  );
+  const go = async () => {
+    const p = getPreset();
+    if (!p.data.items?.length) return dfAlert("Add at least one service before saving a preset.");
+    setBusy(true);
+    const ok = await savePreset(name, p.document_type, p.data);
+    setBusy(false);
+    if (ok) { setOpen(false); setDone(true); }
+  };
+  return (
+    <div className={`flex flex-wrap items-center gap-2 rounded-xl border border-border bg-white p-2 ${className}`}>
+      <input autoFocus aria-label="Preset name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} placeholder="Preset name, e.g. ARK mid-term papers" className="h-10 min-w-0 flex-1 rounded-lg border border-border px-3 text-sm" />
+      <button type="button" disabled={busy} onClick={go} className="h-10 rounded-lg bg-navy px-3 text-sm font-bold text-white disabled:opacity-60">{busy ? "Saving…" : "Save preset"}</button>
+      <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-lg border border-border px-3 text-sm font-bold text-navy">Cancel</button>
+    </div>
+  );
+}
 
 /* ---------------------------- list ---------------------------- */
 export default function BizBills() {
@@ -164,6 +215,8 @@ export function BizBillView() {
           <button key={m} type="button" onClick={() => markPaid(m)} className="h-11 rounded-xl border border-emerald-300 bg-white px-4 text-sm font-bold text-emerald-800">Paid by {m.toUpperCase()}</button>
         ))}
         {can("crm", "act") && bill.status !== "cancelled" && <Link to={`/admin-bills/${bill.id}/edit`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-white px-4 text-sm font-bold text-navy"><Pencil className="h-4 w-4" /> Edit</Link>}
+        {can("crm", "act") && <Link to={`/admin-bills/new?from=${bill.id}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-white px-4 text-sm font-bold text-navy"><Copy className="h-4 w-4" /> Make a similar bill</Link>}
+        {can("crm", "act") && <SavePresetButton suggest={bill.customer_company || bill.customer_name || ""} getPreset={() => ({ document_type: bill.document_type, data: presetFromBill(bill) })} />}
         {can("crm", "act") && bill.document_type === "quotation" && <button type="button" onClick={convert} className="h-11 rounded-xl border border-border bg-white px-4 text-sm font-bold text-navy">Turn into a bill</button>}
         {can("crm", "act") && bill.status !== "cancelled" && <button type="button" onClick={cancel} className="h-11 rounded-xl border border-red-200 bg-white px-4 text-sm font-bold text-red-700">Cancel</button>}
       </div>
@@ -195,6 +248,34 @@ export function BizBillNew() {
   const [delivery, setDelivery] = useState("self_pickup");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const [presets, setPresets] = useState(null);
+  const [startedFrom, setStartedFrom] = useState("");
+  const NO_EXTRA = { discount: 0, advance_payment: 0, govt_fees: 0, agent_fees: 0, printing_charges: 0, postal_charges: 0 };
+  // Fill the form from a preset or an earlier bill. Date stays today, payment starts as "Not paid yet".
+  const applyPreset = (p, docType, label) => {
+    setItems(cleanItems(p.items));
+    if (p.customer && (p.customer.id || p.customer.name || p.customer.phone)) {
+      const known = !p.customer.id && p.customer.phone && customers.find((c) => phone10(c.phone) === phone10(p.customer.phone));
+      setCust({ ...EMPTY_CUSTOMER, ...p.customer, ...(known ? { id: known.id } : {}) });
+    }
+    if (p.terms) setTerms(p.terms);
+    setDelivery(p.delivery || "self_pickup"); setNotes(p.notes || "");
+    setExtra({ ...NO_EXTRA, ...(p.extra || {}), advance_payment: 0 });
+    if (docType) setDoc(docType);
+    setPay("unpaid"); setDate(todayISO());
+    setStartedFrom(label);
+  };
+  const loadPresets = () => supabase.from("biz_bill_presets").select("id,name,document_type,data,updated_date").order("name").then(({ data }) => setPresets(data || []));
+  const pickPreset = async (pr) => {
+    if (items.length && !(await dfConfirm(`Replace the services on this bill with the preset “${pr.name}”?`))) return;
+    applyPreset(pr.data || {}, pr.document_type, `preset “${pr.name}”`);
+  };
+  const deletePreset = async (pr) => {
+    if (!(await dfConfirm(`Delete the preset “${pr.name}”? Bills already made from it are not changed.`))) return;
+    const { error } = await supabase.from("biz_bill_presets").delete().eq("id", pr.id);
+    if (error) return dfAlert(error.message);
+    setPresets((xs) => xs.filter((x) => x.id !== pr.id));
+  };
 
   useEffect(() => {
     supabase.from("biz_products").select("id,name,category,price,gst_rate,hsn_code,application_fees,unit,status,review_note").eq("status", "active").order("name").then(({ data }) => setProducts(data || []));
@@ -205,6 +286,11 @@ export function BizBillNew() {
       if (c && !editId) setCust(c);
     });
     getBusiness().then(setBiz);
+    if (!editId) loadPresets();
+    const from = params.get("from");
+    if (!editId && from) supabase.from("biz_invoices").select("*").eq("id", from).maybeSingle().then(({ data: b }) => {
+      if (b) applyPreset(presetFromBill(b), b.document_type, `bill ${b.invoice_number}`);
+    });
     if (editId) supabase.from("biz_invoices").select("*").eq("id", editId).maybeSingle().then(({ data: b }) => {
       if (!b) return;
       setOrig(b); setDoc(b.document_type); setDate(b.date || todayISO());
@@ -275,6 +361,26 @@ export function BizBillNew() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-4">
           {!orig && <Tabs value={doc} onChange={setDoc} items={[["invoice", "Bill"], ["quotation", "Quotation"]]} />}
+          {!orig && (
+            <Card title="Start from a preset" subtitle="For regular, similar bills. Tap one to fill in the customer and services, then change only what's different.">
+              {startedFrom && <p className="mb-3 rounded-lg bg-[#EAF6EE] px-3 py-2 text-xs font-bold text-emerald-800">Filled in from {startedFrom}. Check the quantities and details, then save. Payment is set to “Not paid yet”.</p>}
+              {presets === null ? <p className="text-sm text-muted-foreground">Loading…</p> : presets.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No presets yet. Fill in a bill and tap <b>Save as preset</b> (under the total), or open any old bill and tap <b>Save as preset</b> or <b>Make a similar bill</b>.</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {presets.map((pr) => (
+                    <span key={pr.id} className="inline-flex items-stretch overflow-hidden rounded-xl border border-border bg-white">
+                      <button type="button" onClick={() => pickPreset(pr)} className="px-3 py-2 text-left hover:bg-secondary/60">
+                        <span className="block text-sm font-bold text-navy">{pr.name}</span>
+                        <span className="block text-[11px] text-muted-foreground">{(pr.data?.items || []).length} services · {rupee(billTotals(pr.data?.items || [], { ...NO_EXTRA, ...(pr.data?.extra || {}) }).total_amount)}{pr.document_type === "quotation" ? " · quotation" : ""}</span>
+                      </button>
+                      <button type="button" aria-label={`Delete preset ${pr.name}`} onClick={() => deletePreset(pr)} className="flex w-9 items-center justify-center border-l border-border text-muted-foreground hover:bg-red-50 hover:text-red-700"><X className="h-4 w-4" /></button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
           <Card title="Customer">
             <CustomerPicker customers={customers} value={cust?.id ? cust : null}
               onPick={(c) => { setCust({ ...c, address: [c.address, c.city].filter(Boolean).join(", "), city: "" }); setTerms(c.payment_terms || "Due on receipt"); setPo(""); }}
@@ -363,6 +469,8 @@ export function BizBillNew() {
             </dl>
             {orig && Math.abs(Number(orig.total_amount) - t.total_amount) > 0.5 && <p className="mt-3 rounded-lg bg-[#FFF6DE] p-2 text-xs font-bold text-[#7A5200]">Total changes from {rupee2(orig.total_amount)} to {rupee2(t.total_amount)}.</p>}
             <button type="button" disabled={busy} onClick={save} className="mt-4 h-12 w-full rounded-xl bg-navy text-base font-bold text-white disabled:opacity-60">{busy ? "Saving…" : orig ? "Save changes" : doc === "quotation" ? "Save quotation" : "Save bill"}</button>
+            <SavePresetButton className="mt-2 w-full" suggest={cust?.company || cust?.name || ""}
+              getPreset={() => ({ document_type: doc, data: { items: cleanItems(items), customer: cust ? { id: cust.id || null, name: cust.name || "", phone: cust.phone || "", address: cust.address || "", gst_number: cust.gst_number || "", customer_type: cust.customer_type || "individual", company: cust.company || "" } : null, delivery, notes, terms: isB2B ? terms : "", extra: { discount: extra.discount, govt_fees: extra.govt_fees, agent_fees: extra.agent_fees, printing_charges: extra.printing_charges, postal_charges: extra.postal_charges } } })} />
             <p className="mt-2 text-center text-xs text-muted-foreground">{orig ? `Keeps its number, ${orig.invoice_number}.` : "Gets the next number (DF-…) when saved."} Then print, save as PDF or send on WhatsApp.</p>
           </Card>
         </div>
