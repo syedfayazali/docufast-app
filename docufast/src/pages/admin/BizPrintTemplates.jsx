@@ -266,6 +266,7 @@ function DeliveryLabel({ b, biz, big, proof }) {
         </div>
       )}
       <div className={`mt-[1.5mm] leading-snug text-[#55627F] ${big ? "text-[7.5pt]" : "text-[6pt]"}`}><b style={{ color: NAVY }}>From:</b> {biz.name || "DocuFast India"}, {biz.address} · {biz.phone}</div>
+      <div className={`mt-[0.5mm] font-bold ${big ? "text-[8pt]" : "text-[6.5pt]"}`} style={{ color: NAVY }}>Track: app.docufastindia.com/track · Bill {b.invoice_number} + last 4 digits of your mobile</div>
     </div>
   );
 }

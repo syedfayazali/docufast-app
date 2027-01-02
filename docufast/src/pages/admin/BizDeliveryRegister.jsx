@@ -244,14 +244,14 @@ export function BizDeliveryRegisterView() {
   const counts = useMemo(() => ({ delivered: bills.filter((b) => b.delivery_status === "delivered" && b.delivery_register_id === id).length, back: bills.filter((b) => b.delivery_status === "returned" || b.delivery_register_id !== id).length }), [bills, id]);
 
   const mark = async (b, status) => {
-    const { error } = await supabase.from("biz_invoices").update({ delivery_status: status }).eq("id", b.id);
+    const { error } = await supabase.rpc("record_delivery_scan", { p_code: b.docket_no || b.invoice_number, p_event: status });
     if (error) return dfAlert(error.message);
     setBills((xs) => xs.map((x) => (x.id === b.id ? { ...x, delivery_status: status } : x)));
   };
   const close = async () => {
     const open = bills.filter((b) => b.delivery_status === "out" && b.delivery_register_id === id).length;
     if (open && !(await dfConfirm(`${open} deliver${open === 1 ? "y is" : "ies are"} not marked yet. They will go back to “To deliver”. Close the register?`))) return;
-    for (const b of bills.filter((x) => x.delivery_status === "out" && x.delivery_register_id === id)) await supabase.from("biz_invoices").update({ delivery_status: "returned" }).eq("id", b.id);
+    for (const b of bills.filter((x) => x.delivery_status === "out" && x.delivery_register_id === id)) await supabase.rpc("record_delivery_scan", { p_code: b.docket_no || b.invoice_number, p_event: "returned", p_note: "Register closed" });
     const { error } = await supabase.from("biz_delivery_registers").update({ status: "closed" }).eq("id", id);
     if (error) return dfAlert(error.message);
     load();

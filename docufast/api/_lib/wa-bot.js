@@ -552,7 +552,10 @@ const rows = (q) => q.then(({ data, error }) => { if (error) throw error; return
 
 const failed = (what) => (e) => { console.error(`[wa-orders] ${what}`, e?.status || '', e?.message || e); return null; };
 const SCAN_STATUS = { scan_waiting: 'Show the code at the counter', scan_scanning: 'Scanning', scan_choose: 'Choose and pay', scan_counter: 'Pay at counter', scan_sent: 'Sent' };
-const orderLines = (L, apps, prints, ships) => [
+// Counter bills sent by doorstep delivery: status from the scans, with the customer's tracking link.
+const DELIVERY_STATUS = { pending: 'Packed, waiting to go out', out: 'Out for delivery', delivered: 'Delivered', returned: 'Returned, will be sent again' };
+const trackLink = (d) => `${siteBase()}/track/${encodeURIComponent(d.invoice_number)}?k=${d.track_key}`;
+const orderLines = (L, apps, prints, ships, dels) => [
   ...(apps || []).map((a) => ({ key: a.reference, at: a.created_date, line: `• ${a.reference} – ${a.service_name}: *${L.status[a.status] || a.status}*` })),
   ...(prints || []).filter((o) => !o.isTest).map((o) => ({ key: `print:${o.code}`, at: o.createdAt,
     line: `• 🖨️ ${L.print} ${o.code}${o.pages ? ` (${L.pages(o.pages)})` : ''}: *${L.printStatus[printState(o)]}*` })),
@@ -560,19 +563,24 @@ const orderLines = (L, apps, prints, ships) => [
     line: `• 📄 Scan ${x.code}${x.pages ? ` (${L.pages(x.pages)})` : ''}: *${SCAN_STATUS[x.status] || 'Scan'}*` })),
   ...(ships || []).map((p) => ({ key: `ship:${p.reference}`, at: p.created_date,
     line: `• 📦 ${L.parcel} ${p.reference}${p.receiver_pin ? ` ${L.to} ${p.receiver_pin}` : ''}: *${L.parcelStatus[p.status] || p.status}*` })),
+  ...(dels || []).map((d) => ({ key: `del:${d.invoice_number}`, at: d.created_date,
+    line: `• 🚚 Delivery ${d.invoice_number}: *${DELIVERY_STATUS[d.delivery_status] || d.delivery_status}*\n   Track: ${trackLink(d)}` })),
 ];
 
-/** Everything one WhatsApp number ordered. lists = [apps, prints, ships]; null = that source failed. */
+/** Everything one WhatsApp number ordered. lists = [apps, prints, ships, deliveries]; null = that source failed. */
 async function phoneOrders(admin, wa) {
   const p10 = phone10(wa);
   // Match the last 10 digits, so numbers saved as 0XXXXXXXXXX or +91XXXXXXXXXX are found too.
   const like = `%${p10}`;
-  return p10.length < 10 ? [[], [], []] : Promise.all([
+  return p10.length < 10 ? [[], [], [], []] : Promise.all([
     rows(admin.from('applications').select('id,reference,service_name,status,created_date')
       .ilike('customer_mobile', like).order('created_date', { ascending: false }).limit(ORDER_ROWS)).catch(failed('applications')),
     listPrintsForPhone(admin, wa).catch(failed('prints')),
     rows(admin.from('shipments').select('reference,status,receiver_pin,created_date')
       .ilike('sender_phone', like).order('created_date', { ascending: false }).limit(ORDER_ROWS)).catch(failed('shipments')),
+    rows(admin.from('biz_invoices').select('invoice_number,delivery_status,track_key,created_date')
+      .ilike('customer_phone', like).not('delivery_status', 'is', null).neq('status', 'cancelled')
+      .order('created_date', { ascending: false }).limit(ORDER_ROWS)).catch(failed('deliveries')),
   ]);
 }
 
@@ -609,7 +617,7 @@ async function myOrders(admin, wa, lang) {
   ]);
   const seen = new Set();
   const all = [mine, ...others]
-    .flatMap(([apps, prints, ships]) => orderLines(L, apps, prints, ships))
+    .flatMap(([apps, prints, ships, dels]) => orderLines(L, apps, prints, ships, dels))
     .filter((r) => (seen.has(r.key) ? false : seen.add(r.key)))
     .sort((x, y) => new Date(y.at) - new Date(x.at));
   const visitLines = (visits || []).map(N.visitLine);

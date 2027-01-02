@@ -103,6 +103,8 @@ const AdminShipmentDetail = page(() => import('@/pages/admin/AdminShipmentDetail
 const AdminBanners = page(() => import('@/pages/admin/AdminBanners'));
 const AdminHomeLooks = page(() => import('@/pages/admin/AdminHomeLooks'));
 const VerifyTranslation = lazy(() => import('@/pages/VerifyTranslation'));   // opened only from a printed QR code
+const Track = lazy(() => import('@/pages/Track'));   // public delivery tracking
+const BizScan = page(() => import('@/pages/admin/BizScan'));
 // After the first screen is up, fetch the other pages while the phone is idle (customer pages first).
 const ADMIN_FROM = 30;   // admin screens are only fetched for admins
 let preloaded = false;
@@ -159,6 +161,8 @@ const AuthenticatedApp = () => {
       <Route path="/contact" element={<Contact />} />
       <Route path="/delete-account" element={<DeleteAccount />} />
       <Route path="/verify/:code" element={<VerifyTranslation />} />
+      <Route path="/track" element={<Track />} />
+      <Route path="/track/:code" element={<Track />} />
       <Route path="/updates" element={<Updates />} />
       <Route path="/updates/:id" element={<UpdateDetail />} />
 
@@ -207,6 +211,7 @@ const AuthenticatedApp = () => {
           <Route path="/admin-bills/:id" element={<BizBillView />} />
           <Route path="/admin-bills/:id/edit" element={<BizBillNew />} />
           <Route path="/admin-deliveries" element={<BizDeliveryRegister />} />
+          <Route path="/admin-scan" element={<BizScan />} />
           <Route path="/admin-print-templates" element={<BizPrintTemplates />} />
           <Route path="/admin-deliveries/:id" element={<BizDeliveryRegisterView />} />
           <Route path="/admin-customers" element={<BizCustomers />} />

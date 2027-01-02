@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { Mail, Bike, Megaphone, LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon, Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles, ShieldCheck, ChevronDown, FileText, Wallet, TrendingUp, ClipboardList, BarChart3, CalendarDays } from "lucide-react";
+import { ScanLine, Mail, Bike, Megaphone, LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon, Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles, ShieldCheck, ChevronDown, FileText, Wallet, TrendingUp, ClipboardList, BarChart3, CalendarDays } from "lucide-react";
 import { useStaffAccess } from "@/lib/staffAccess";
 import Logo from "@/components/Logo";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,7 @@ export const NAV = [
     { to: "/admin-orders", label: "Orders", note: "Service applications from the app", icon: Package, tab: true, tile: "bg-[#FFF4DC] text-[#9A5B00]", section: "orders" },
     { to: "/admin-whatsapp", label: "WhatsApp & Instagram", note: "Service and print orders from the bots", icon: MessageCircle, tile: "bg-emerald-50 text-emerald-700", section: "orders" },
     { to: "/admin-shipments", label: "Delivery", note: "Parcels to send and track", icon: Truck, tile: "bg-sky-50 text-sky-700", section: "orders" },
+    { to: "/admin-scan", label: "Scan parcels", note: "In-scan, out-scan, delivered: tracking updates", icon: ScanLine, tile: "bg-sky-50 text-sky-700", section: "crm" },
     { to: "/admin-deliveries", label: "Delivery register", note: "Doorstep bills: pick a rider, print, hand over", icon: ClipboardList, tile: "bg-sky-50 text-sky-700", section: "crm" },
     { to: "/admin-deliveries?tab=riders", label: "Delivery riders", note: "Riders' names, mobiles and vehicle numbers", icon: Bike, tile: "bg-sky-50 text-sky-700", section: "crm" },
     { to: "/admin-parcels", label: "Courier parcels", note: "India Post and courier parcels from the counter", icon: Truck, tile: "bg-sky-50 text-sky-700", section: "orders" },

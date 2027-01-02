@@ -11,6 +11,7 @@ import InvoiceDoc from "@/components/biz/InvoiceDoc";
 import InvoicePrint, { useInvoicePrint } from "@/components/biz/InvoicePrint";
 import { CustomerPicker, ServicePicker, CustomerFields, EMPTY_CUSTOMER } from "@/components/biz/Pickers";
 import { GROUPS } from "@/pages/admin/BizServices";
+import { EVENT_LABEL, trackUrl, waUpdateUrl } from "@/lib/tracking";
 
 const STATUS_TONE = { paid: "green", draft: "slate", sent: "sky", overdue: "red", cancelled: "slate" };
 const STATUS_LABEL = { paid: "Paid", draft: "Draft", sent: "Sent", overdue: "Overdue", cancelled: "Cancelled" };
@@ -169,9 +170,11 @@ export function BizBillView() {
   const { can } = useStaffAccess();
   const [bill, setBill] = useState(null);
   const [biz, setBiz] = useState(null);
+  const [events, setEvents] = useState([]);
   const { ref: printRef, print: printBill } = useInvoicePrint();
   useEffect(() => {
     supabase.from("biz_invoices").select("*").eq("id", id).maybeSingle().then(({ data }) => setBill(data || false));
+    supabase.from("biz_delivery_events").select("event,at,rider_name,note").eq("bill_id", id).order("at").then(({ data }) => setEvents(data || []));
     getBusiness().then(setBiz);
   }, [id]);
   if (bill === false) return <AdminLayout title="Bill not found"><Card><Empty icon={FileText} title="This bill doesn't exist" /></Card></AdminLayout>;
@@ -226,6 +229,18 @@ export function BizBillView() {
           <Truck className="h-4 w-4" /> Delivery: {{ pending: "waiting in the delivery register", out: "out with the rider", delivered: "delivered", returned: "returned, waiting to go again" }[bill.delivery_status]}{bill.docket_no ? ` · ${bill.docket_no}` : ""}
           <Link to={bill.delivery_register_id ? `/admin-deliveries/${bill.delivery_register_id}` : "/admin-deliveries"} className="ml-auto underline">Open delivery register</Link>
         </p>
+      )}
+      {bill.delivery_status && bill.status !== "cancelled" && (
+        <div className="mb-3 rounded-xl border border-border bg-white p-3 text-sm print:hidden">
+          <div className="flex flex-wrap items-center gap-2">
+            <b className="text-navy">Tracking</b>
+            <button type="button" onClick={() => navigator.clipboard?.writeText(trackUrl(bill)).then(() => dfAlert("Tracking link copied."))} className="h-8 rounded-lg border border-border px-2.5 text-xs font-bold text-navy">Copy tracking link</button>
+            {bill.customer_phone && <a href={waUpdateUrl({ ...bill, customer_name: bill.customer_company || bill.customer_name, due: bill.status === "paid" ? 0 : Math.max(0, Number(bill.total_amount) - Number(bill.advance_payment || 0)) })} target="_blank" rel="noopener" className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-700 px-2.5 text-xs font-bold text-white"><MessageCircle className="h-3.5 w-3.5" /> Send update on WhatsApp</a>}
+          </div>
+          {events.length > 0 ? (
+            <ol className="mt-2 space-y-1">{events.map((e, i) => <li key={i} className="flex gap-2 text-xs"><span className="w-32 shrink-0 text-muted-foreground">{new Date(e.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span><b className="text-navy">{EVENT_LABEL[e.event]}</b>{e.rider_name && <span className="text-muted-foreground">· {e.rider_name}</span>}{e.note && <span className="text-muted-foreground">· {e.note}</span>}</li>)}</ol>
+          ) : <p className="mt-1 text-xs text-muted-foreground">No scans yet. Scan the label on the Scan parcels page.</p>}
+        </div>
       )}
       {bill.status === "cancelled" && <p className="mb-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700 print:hidden">This bill is cancelled.</p>}
       <div className="print-area print:hidden"><InvoiceDoc bill={bill} biz={biz} /></div>
