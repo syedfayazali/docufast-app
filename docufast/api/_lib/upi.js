@@ -58,18 +58,37 @@ export function splitSender(s) {
   return { name, vpa: vpa ? vpa.toLowerCase() : null };
 }
 
-/** Check HDFC's own DKIM signature and pull out the plain text. Throws 400 if it is not a real HDFC alert. */
+/**
+ * Is this a real HDFC alert? Either HDFC's own DKIM signature checks out here, or (as mail saved by
+ * Gmail can come back with changed line breaks) Gmail's own check on arrival said so: the topmost
+ * Authentication-Results header, added by mx.google.com, shows dkim=pass for hdfcbank and dmarc=pass.
+ * Trusting Gmail's header is safe here only because the request itself is signed with UPI_MAIL_SECRET
+ * by our own script in the docufast.india@gmail.com account (checked before this is called), and
+ * Gmail puts its own result above anything a sender could have written into the mail.
+ * Throws 400 if neither holds.
+ */
 export async function readBankMail(raw) {
   const { authenticate } = await import('mailauth');
   const { simpleParser } = await import('mailparser');
-  const auth = await authenticate(raw, { trustReceived: false });
-  const dkimOk = (auth?.dkim?.results || []).some(r => r?.status?.result === 'pass' && BANK_DKIM.test(String(r.signingDomain || '')));
-  const mail = await simpleParser(raw);
+  let buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+  if (!buf.includes('\r\n') && buf.includes('\n')) buf = Buffer.from(buf.toString('latin1').replace(/\n/g, '\r\n'), 'latin1');
+  const auth = await authenticate(buf, { trustReceived: false });
+  const results = auth?.dkim?.results || [];
+  const dkimOk = results.some(r => r?.status?.result === 'pass' && BANK_DKIM.test(String(r.signingDomain || '')));
+  const mail = await simpleParser(buf);
   const from = String(mail.from?.value?.[0]?.address || '');
   if (!BANK_FROM.test(from)) throw new HttpError(400, 'not from the bank');
-  if (!dkimOk) throw new HttpError(400, 'bank signature did not verify');
+  const top = (mail.headerLines || []).find(h => h.key === 'authentication-results');
+  const ar = String(top?.line || '').replace(/\s+/g, ' ');
+  const googleOk = /^Authentication-Results: mx\.google\.com;/i.test(ar)
+    && /\bdkim=pass\b[^;]*header\.(?:i=@|d=)(?:[\w-]+\.)*hdfcbank\.(?:bank\.in|net|com)\b/i.test(ar)
+    && /\bdmarc=pass\b/i.test(ar);
+  if (!dkimOk && !googleOk) {
+    const why = results.map(r => `${r.signingDomain || '?'}=${r?.status?.result || '?'}`).join(',') || 'none';
+    throw new HttpError(400, `bank signature did not verify (dkim ${why}; gmail ${ar ? ar.slice(0, 160) : 'none'})`);
+  }
   const text = mail.text || String(mail.html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ');
-  return { text, subject: mail.subject || '' };
+  return { text, subject: mail.subject || '', via: dkimOk ? 'dkim' : 'gmail' };
 }
 
 // ---------------------------------------------------------------- clues
