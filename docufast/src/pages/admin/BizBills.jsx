@@ -8,6 +8,7 @@ import { useStaffAccess } from "@/lib/staffAccess";
 import { dfAlert, dfConfirm } from "@/lib/dialog";
 import { rupee, rupee2, fmtDate, todayISO, phone10, billTotals, getBusiness, COLS } from "@/lib/biz";
 import InvoiceDoc from "@/components/biz/InvoiceDoc";
+import InvoicePrint, { useInvoicePrint } from "@/components/biz/InvoicePrint";
 import { CustomerPicker, ServicePicker, CustomerFields, EMPTY_CUSTOMER } from "@/components/biz/Pickers";
 import { GROUPS } from "@/pages/admin/BizServices";
 
@@ -117,6 +118,7 @@ export function BizBillView() {
   const { can } = useStaffAccess();
   const [bill, setBill] = useState(null);
   const [biz, setBiz] = useState(null);
+  const { ref: printRef, print: printBill } = useInvoicePrint();
   useEffect(() => {
     supabase.from("biz_invoices").select("*").eq("id", id).maybeSingle().then(({ data }) => setBill(data || false));
     getBusiness().then(setBiz);
@@ -156,7 +158,7 @@ export function BizBillView() {
     <AdminLayout title={`${bill.document_type === "quotation" ? "Quotation" : "Bill"} ${bill.invoice_number}`} subtitle={`${bill.customer_name || "Walk-in"} · ${fmtDate(bill.date)}`} wide
       action={<Link to="/admin-bills" className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-white px-3 text-sm font-bold text-navy print:hidden"><ArrowLeft className="h-4 w-4" /> All bills</Link>}>
       <div className="mb-4 flex flex-wrap gap-2 print:hidden">
-        <button type="button" onClick={() => window.print()} className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-white"><Printer className="h-4 w-4" /> Print or save PDF</button>
+        <button type="button" onClick={printBill} className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-white"><Printer className="h-4 w-4" /> Print or save PDF</button>
         <button type="button" onClick={wa} className="inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white"><MessageCircle className="h-4 w-4" /> Send on WhatsApp</button>
         {can("crm", "act") && bill.document_type === "invoice" && bill.status !== "paid" && bill.status !== "cancelled" && ["cash", "upi"].map((m) => (
           <button key={m} type="button" onClick={() => markPaid(m)} className="h-11 rounded-xl border border-emerald-300 bg-white px-4 text-sm font-bold text-emerald-800">Paid by {m.toUpperCase()}</button>
@@ -166,8 +168,8 @@ export function BizBillView() {
         {can("crm", "act") && bill.status !== "cancelled" && <button type="button" onClick={cancel} className="h-11 rounded-xl border border-red-200 bg-white px-4 text-sm font-bold text-red-700">Cancel</button>}
       </div>
       {bill.status === "cancelled" && <p className="mb-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700 print:hidden">This bill is cancelled.</p>}
-      <div className="print-area"><InvoiceDoc bill={bill} biz={biz} /></div>
-      <style>{`@media print { body * { visibility: hidden; } .print-area, .print-area * { visibility: visible; } .print-area { position: absolute; left: 6mm; top: 5mm; width: 210mm; zoom: 0.94; } .print-area .invoice-doc { width: 210mm; min-height: 297mm; height: 297mm; overflow: hidden; box-shadow: none; break-inside: avoid; page-break-after: avoid; } html, body { height: 297mm; overflow: hidden; } @page { size: A4; margin: 0; } html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`}</style>
+      <div className="print-area print:hidden"><InvoiceDoc bill={bill} biz={biz} /></div>
+      <InvoicePrint bill={bill} biz={biz} printRef={printRef} />
     </AdminLayout>
   );
 }
