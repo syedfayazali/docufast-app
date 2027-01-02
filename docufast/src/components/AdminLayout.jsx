@@ -21,6 +21,7 @@ export const NAV = [
     { to: "/admin-orders", label: "Orders", note: "Service applications from the app", icon: Package, tab: true, tile: "bg-[#FFF4DC] text-[#9A5B00]", section: "orders" },
     { to: "/admin-whatsapp", label: "WhatsApp & Instagram", note: "Service and print orders from the bots", icon: MessageCircle, tile: "bg-emerald-50 text-emerald-700", section: "orders" },
     { to: "/admin-shipments", label: "Delivery", note: "Parcels to send and track", icon: Truck, tile: "bg-sky-50 text-sky-700", section: "orders" },
+    { to: "/admin-deliveries", label: "Delivery register", note: "Doorstep bills: pick a rider, print, hand over", icon: ClipboardList, tile: "bg-sky-50 text-sky-700", section: "crm" },
     { to: "/admin-parcels", label: "Courier parcels", note: "India Post and courier parcels from the counter", icon: Truck, tile: "bg-sky-50 text-sky-700", section: "orders" },
     { to: "/admin-appointments", label: "Bookings", note: "Office visits and call backs", icon: Calendar, tab: true, tile: "bg-violet-50 text-violet-700", section: "orders" },
   ] },

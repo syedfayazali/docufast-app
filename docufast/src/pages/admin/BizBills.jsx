@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
 import { Card, Badge, Tabs, SearchBox, Toolbar, StatGrid, Stat, Empty } from "@/components/admin/ui";
-import { FileText, Plus, Trash2, Printer, MessageCircle, ArrowLeft, Receipt, Pencil, Copy, Bookmark, X } from "lucide-react";
+import { FileText, Plus, Trash2, Printer, MessageCircle, ArrowLeft, Receipt, Pencil, Copy, Bookmark, X, Truck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useStaffAccess } from "@/lib/staffAccess";
 import { dfAlert, dfConfirm } from "@/lib/dialog";
@@ -221,6 +221,12 @@ export function BizBillView() {
         {can("crm", "act") && bill.document_type === "quotation" && <button type="button" onClick={convert} className="h-11 rounded-xl border border-border bg-white px-4 text-sm font-bold text-navy">Turn into a bill</button>}
         {can("crm", "act") && bill.status !== "cancelled" && <button type="button" onClick={cancel} className="h-11 rounded-xl border border-red-200 bg-white px-4 text-sm font-bold text-red-700">Cancel</button>}
       </div>
+      {bill.delivery_status && bill.status !== "cancelled" && (
+        <p className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-sky-50 p-3 text-sm font-bold text-sky-800 print:hidden">
+          <Truck className="h-4 w-4" /> Delivery: {{ pending: "waiting in the delivery register", out: "out with the rider", delivered: "delivered", returned: "returned, waiting to go again" }[bill.delivery_status]}{bill.docket_no ? ` · ${bill.docket_no}` : ""}
+          <Link to={bill.delivery_register_id ? `/admin-deliveries/${bill.delivery_register_id}` : "/admin-deliveries"} className="ml-auto underline">Open delivery register</Link>
+        </p>
+      )}
       {bill.status === "cancelled" && <p className="mb-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700 print:hidden">This bill is cancelled.</p>}
       <div className="print-area print:hidden"><InvoiceDoc bill={bill} biz={biz} /></div>
       <InvoicePrint bill={bill} biz={biz} printRef={printRef} />
@@ -344,6 +350,8 @@ export function BizBillNew() {
         items: items.map((it) => ({ ...it, quantity: Number(it.quantity) || 0, unit_price: Number(it.unit_price) || 0, gst_amount: (Number(it.quantity) * Number(it.unit_price) * Number(it.gst_rate || 0)) / 100, total: Number(it.quantity) * Number(it.unit_price) })),
         subtotal: t.subtotal, total_gst: t.total_gst, govt_fees: Number(extra.govt_fees) || 0, agent_fees: Number(extra.agent_fees) || 0, printing_charges: Number(extra.printing_charges) || 0, postal_charges: Number(extra.postal_charges) || 0,
         delivery_charge: fees ? fees.delivery_charge : null, packing_charge: fees ? fees.packing_charge : null,
+        // Doorstep bills wait in the delivery register; switching away from doorstep takes a waiting bill out.
+        delivery_status: doc === "invoice" && delivery === "doorstep_delivery" ? orig?.delivery_status || "pending" : ["out", "delivered"].includes(orig?.delivery_status) ? orig.delivery_status : null,
         discount: Number(extra.discount) || 0, total_amount: t.total_amount, advance_payment: Number(extra.advance_payment) || 0, delivery_through: delivery,
         quotation_validity: doc === "quotation" ? 30 : null, status: doc === "quotation" ? "sent" : paidNow ? "paid" : adv > 0 ? "sent" : "draft", payment_method: doc === "invoice" && pay !== "unpaid" ? pay : null, notes: notes || null,
       };
