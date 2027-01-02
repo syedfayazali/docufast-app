@@ -74,7 +74,10 @@ export default function DocuFastPay({ open, onClose, amount, service, reference,
     refresh();
   }), [post, refresh]);
 
-  const link = (i, scheme = "upi://pay") => `${scheme}?pa=${encodeURIComponent(i.upi_id)}&pn=${encodeURIComponent(i.payee)}&am=${i.amount}&cu=INR&tn=${encodeURIComponent(i.note)}`;
+  // Merchant UPI IDs need the merchant code (mc) and the QR's reference (tr), or UPI apps refuse the payment.
+  const link = (i, scheme = "upi://pay") => `${scheme}?pa=${encodeURIComponent(i.upi_id)}&pn=${encodeURIComponent(i.payee)}`
+    + (i.mc ? `&mc=${i.mc}` : "") + (i.tr ? `&tr=${encodeURIComponent(i.tr)}` : "")
+    + `&am=${i.amount}&cu=INR&tn=${encodeURIComponent(i.note)}`;
 
   const start = async (app) => {
     setError(""); setBusy(app.key === "qr" ? "qr" : app.pkg || app.key);

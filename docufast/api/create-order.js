@@ -84,7 +84,7 @@ async function upiStart(admin, pay, body, res) {
     upi_app: app, ...(payer ? { upi_payer_name: payer } : {}),
   }).eq('id', pay.id).eq('status', pay.status);
   if (error) { console.error('[upi-start]', error.message); throw new HttpError(503, 'Could not start the UPI payment. Please try again.'); }
-  send(res, 200, { method: 'upi', upi_id: upi.id, payee: upi.name, amount: amount.toFixed(2), expires_at: new Date(now + 30 * 60e3).toISOString(), note: `DocuFast ${pay.application_ref || ''}`.trim() });
+  send(res, 200, { method: 'upi', upi_id: upi.id, payee: upi.name, mc: upi.mc, tr: upi.tr, amount: amount.toFixed(2), expires_at: new Date(now + 30 * 60e3).toISOString(), note: `DocuFast ${pay.application_ref || ''}`.trim() });
 }
 
 // DocuFast app (Android): what the UPI app reported back. A 12-digit reference is the strongest clue.
