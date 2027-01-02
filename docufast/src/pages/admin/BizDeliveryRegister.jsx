@@ -226,7 +226,10 @@ export function RegisterPrint({ reg, bills, biz }) {
     <div className="reg-print-root" aria-hidden="true">
       <div style={{ fontFamily: "Arial, Helvetica, sans-serif", color: "#0F1B3D" }}>
         <div className="flex items-start justify-between pb-2" style={{ borderBottom: "3px solid #F5C400" }}>
-          <img src="/brand/docufast-logo.webp" alt="DocuFast India" style={{ height: 52 }} />
+          <span className="relative inline-block pr-3">
+            <img src="/brand/docufast-logo.webp" alt="DocuFast India" className="block" style={{ height: 52 }} />
+            <sup className="absolute right-0.5 top-[6px] text-[11px] font-bold" style={{ color: NAVY }}>™</sup>
+          </span>
           <div className="text-center"><div className="text-[24px] font-bold" style={{ color: NAVY }}>DELIVERY REGISTER</div><div className="text-[11px] text-[#55627F]">Proof of Delivery – Receiver Acknowledgement</div></div>
           <div className="text-right text-[10.5px] leading-snug"><b style={{ color: NAVY }}>Prop. {biz.proprietor || "Syed Fayaz Ali"}</b><br />Mahabubnagar, Telangana<br />www.{String(biz.website || "docufastindia.com").replace(/^https?:\/\/(www\.)?/, "")}<br />{biz.email}<br />Mobile: {biz.phone}</div>
         </div>
@@ -259,7 +262,7 @@ export function RegisterPrint({ reg, bills, biz }) {
           <td className="w-1/3 border border-[#0B2A5B] px-2 py-1 align-top"><b style={{ color: NAVY }}>Delivery Executive Signature</b><div className="mt-6 text-[9.5px] text-[#55627F]">Name / Date</div></td>
           <td className="w-1/3 border border-[#0B2A5B] px-2 py-1 align-top"><b style={{ color: NAVY }}>Verified by – DocuFast India</b><div className="mt-6 text-[9.5px] text-[#55627F]">Authorised Signatory</div></td>
         </tr></tbody></table>
-        <p className="mt-3 text-center text-[9px] italic" style={{ color: NAVY }}>DocuFast India • Documents Made Easy, Delivered To You. • The receiver confirms the parcel was received sealed and in good condition.</p>
+        <p className="mt-3 text-center text-[9px] italic" style={{ color: NAVY }}>DocuFast™ India • Documents Made Easy, Delivered To You. • The receiver confirms the parcel was received sealed and in good condition.</p>
       </div>
       <style>{`
         .reg-print-root { display: none; }
