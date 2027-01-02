@@ -55,7 +55,8 @@ export default function Pay() {
   const [showManual, setShowManual] = useState(false);
   // DocuFast Pay (UPI straight to our bank, confirmed from the bank's credit e-mail)
   const [dfpay, setDfpay] = useState(false);
-  const [upiOff, setUpiOff] = useState(false);
+  // Off until the server says DocuFast Pay is set up (UPI ID + bank account), so the page stays as before.
+  const [upiOff, setUpiOff] = useState(true);
   const [showCard, setShowCard] = useState(false);
 
   const loadData = React.useCallback(() => {
@@ -83,6 +84,11 @@ export default function Pay() {
   const dfpayPost = React.useCallback(async (body) => {
     try { return await authedPost("/api/create-order", { application_id: application?.id, ...body }); }
     catch (e) { if (/not available/i.test(e.message || "")) { setUpiOff(true); setDfpay(false); } throw e; }
+  }, [application?.id]);
+  useEffect(() => {
+    if (!application?.id) return;
+    authedPost("/api/create-order", { application_id: application.id, method: "upi-check" })
+      .then((r) => setUpiOff(!r?.on)).catch(() => setUpiOff(true));
   }, [application?.id]);
   const dfpayRefresh = React.useCallback(() => { loadData(); }, [loadData]);
   const [wasPaid, setWasPaid] = useState(null);
@@ -307,7 +313,7 @@ export default function Pay() {
                     disabled={paying}
                     className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-60 ${upiOff ? "bg-gold text-navy" : "border border-border bg-white text-navy"}`}
                   >
-                    {paying ? (<><DocSpinner className="h-4 w-4" /> Processing…</>) : (<><Lock className="h-4 w-4" /> Pay ₹{amount} by card, net banking or wallet</>)}
+                    {paying ? (<><DocSpinner className="h-4 w-4" /> Processing…</>) : (<><Lock className="h-4 w-4" /> {upiOff ? `Pay ₹${amount} securely` : `Pay ₹${amount} by card, net banking or wallet`}</>)}
                   </button>
                 )}
                 {!upiOff && !showCard && (
@@ -327,7 +333,12 @@ export default function Pay() {
                 />
                 {payError && <p className="mt-2 text-[11px] font-medium text-red-600">{payError}</p>}
                 {payNote && <p className="mt-2 text-[11px] font-medium text-emerald-700">{payNote}</p>}
-                <p className="mt-2 text-center text-[11px] text-muted-foreground">
+                {upiOff && (
+                  <p className="mt-2 text-center text-[11px] text-muted-foreground">
+                    UPI, cards, net banking &amp; wallets · Secured by Razorpay
+                  </p>
+                )}
+                <p className={`${upiOff ? "mt-1" : "mt-2"} text-center text-[11px] text-muted-foreground`}>
                   Your application is submitted to our team as soon as payment is confirmed.
                 </p>
               </>

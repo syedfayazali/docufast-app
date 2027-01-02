@@ -25,6 +25,7 @@ export default handler(['POST'], async (req, res) => {
   if (pay.status === 'Paid') throw new HttpError(409, 'This payment is already complete');
   if (pay.status === 'Refunded') throw new HttpError(409, 'This payment was refunded');
 
+  if (body.method === 'upi-check') { const u = await getBusinessUpi(admin); return send(res, 200, { on: !!(u && accountLast4()) }); }
   if (body.method === 'upi') return upiStart(admin, pay, body, res);
   if (body.method === 'upi-result') return upiResult(admin, pay, body, res);
   if (body.method === 'upi-claim') return upiClaim(admin, pay, body, res);
