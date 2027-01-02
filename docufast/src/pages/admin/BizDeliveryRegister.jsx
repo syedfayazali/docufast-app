@@ -8,6 +8,8 @@ import { supabase } from "@/lib/supabase";
 import { useStaffAccess } from "@/lib/staffAccess";
 import { dfAlert, dfConfirm } from "@/lib/dialog";
 import { rupee, rupee2, fmtDate, todayISO, phone10, getBusiness } from "@/lib/biz";
+import { dfRiders, linkRider, riderJobPay, sendRegisterToRider, cancelRiderJob } from "@/lib/dfRider";
+import { EVENT_LABEL } from "@/lib/tracking";
 
 /**
  * Delivery register. Every bill marked "Doorstep delivery" waits here. Tick the ones going out, pick a
@@ -60,7 +62,7 @@ export default function BizDeliveryRegister() {
     const { data, error } = await supabase.rpc("create_delivery_register", { p_bill_ids: sel, p_rider_id: rider, p_date: date || todayISO() });
     setBusy(false);
     if (error) return dfAlert(error.message);
-    navigate(`/admin-deliveries/${data}`);
+    navigate(`/admin-deliveries/${data}?send=1`);
   };
   const all = bills && bills.length > 0 && sel.length === bills.length;
   const selTotal = (bills || []).filter((b) => sel.includes(b.id)).reduce((s, b) => s + due(b), 0);
@@ -151,14 +153,44 @@ export default function BizDeliveryRegister() {
 }
 
 /* ------------------------- delivery riders: add, edit, stop using ------------------------- */
-const EMPTY_RIDER = { name: "", phone: "", vehicle_no: "" };
+const EMPTY_RIDER = { name: "", phone: "", vehicle_no: "", email: "" };
+const GMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function RidersPanel({ riders, setRiders, canEdit }) {
   const [edit, setEdit] = useState(null); // null, or a rider being added/edited
   const [busy, setBusy] = useState(false);
+  const [pay, setPay] = useState("");
+  const [note, setNote] = useState("");
+  useEffect(() => { riderJobPay().then((v) => setPay(String(v))); }, []);
+  const savePay = async () => {
+    const v = Number(pay);
+    if (!Number.isFinite(v) || v < 0 || v > 1000) return dfAlert("Enter the pay in rupees, 0 to 1000.");
+    const { error } = await supabase.from("biz_settings").upsert({ key: "rider_jobs", value: { pay: v } });
+    if (error) return dfAlert(error.message.includes("security") ? "Only the owner can change the pay." : error.message);
+    setNote(`Pay per office job saved: ₹${v}.`);
+  };
+  // Existing DF Rider riders (signed in with Gmail) come into this list, matched by Gmail or mobile.
+  const importRiders = async () => {
+    setBusy(true); setNote("");
+    try {
+      const list = await dfRiders();
+      let added = 0, linked = 0;
+      for (const e of list.filter((x) => x.active)) {
+        const mine = riders.find((r) => r.dfr_id === e.id || (e.google_email && String(r.email || "").toLowerCase() === e.google_email.toLowerCase()) || (r.phone && phone10(r.phone) === phone10(e.phone)));
+        const row = { name: e.name, phone: phone10(e.phone) || null, email: e.google_email || null, dfr_id: e.id, vehicle_no: mine?.vehicle_no || e.card?.vehicle?.rc || null, active: true };
+        if (mine) { await supabase.from("biz_riders").update({ dfr_id: e.id, email: row.email || mine.email }).eq("id", mine.id); linked++; }
+        else { await supabase.from("biz_riders").insert(row); added++; }
+      }
+      const { data } = await supabase.from("biz_riders").select("*").order("name");
+      setRiders(data || []);
+      setNote(`DF Rider: ${list.length} rider${list.length === 1 ? "" : "s"} found · ${added} added here · ${linked} linked.`);
+    } catch (e) { dfAlert(e.message); } finally { setBusy(false); }
+  };
   const save = async () => {
-    const row = { name: String(edit.name || "").trim(), phone: phone10(edit.phone) || null, vehicle_no: String(edit.vehicle_no || "").trim().toUpperCase() || null };
+    const row = { name: String(edit.name || "").trim(), phone: phone10(edit.phone) || null, vehicle_no: String(edit.vehicle_no || "").trim().toUpperCase() || null, email: String(edit.email || "").trim().toLowerCase() || null };
     if (!row.name) return dfAlert("Enter the rider's name.");
     if (edit.phone && !row.phone) return dfAlert("Enter a 10-digit mobile number.");
+    if (row.email && !GMAIL.test(row.email)) return dfAlert("Enter the Gmail address they sign in to DF Rider with.");
+    if (row.email && !row.phone) return dfAlert("DF Rider needs the rider's mobile number too.");
     setBusy(true);
     const q = edit.id ? supabase.from("biz_riders").update(row).eq("id", edit.id) : supabase.from("biz_riders").insert(row);
     const { data, error } = await q.select().single();
@@ -166,10 +198,16 @@ function RidersPanel({ riders, setRiders, canEdit }) {
       // Registers still out with this rider show the new details too.
       await supabase.from("biz_delivery_registers").update({ rider_name: row.name, rider_phone: row.phone, vehicle_no: row.vehicle_no }).eq("rider_id", edit.id).eq("status", "out");
     }
+    if (error) { setBusy(false); return dfAlert(error.message.includes("biz_riders_email") ? "Another rider already has that Gmail." : error.message); }
+    let saved = data, msg = "";
+    // With a Gmail: the same rider in DF Rider (made or updated there), so office jobs reach their app.
+    if (row.email && (row.email !== (edit.id ? riders.find((r) => r.id === edit.id)?.email : null) || !data.dfr_id)) {
+      try { saved = { ...data, dfr_id: await linkRider(data) }; msg = `${row.name} is linked to DF Rider. They sign in there with ${row.email}.`; }
+      catch (e) { msg = `Saved here, but not in DF Rider yet: ${e.message}`; }
+    }
     setBusy(false);
-    if (error) return dfAlert(error.message);
-    setRiders((xs) => [...xs.filter((x) => x.id !== data.id), data].sort((a, b) => a.name.localeCompare(b.name)));
-    setEdit(null);
+    setRiders((xs) => [...xs.filter((x) => x.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name)));
+    setEdit(null); setNote(msg);
   };
   const toggle = async (r) => {
     if (r.active && !(await dfConfirm(`Stop using ${r.name}? They won't be offered for new registers. Old registers keep their name.`))) return;
@@ -179,17 +217,19 @@ function RidersPanel({ riders, setRiders, canEdit }) {
   };
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <Card flush title="Delivery riders" subtitle="Picked on the register: the name, mobile and vehicle number print on the sheet."
-        action={canEdit && <button type="button" onClick={() => setEdit({ ...EMPTY_RIDER })} className="inline-flex h-10 items-center gap-2 rounded-xl bg-navy px-3 text-sm font-bold text-white"><UserPlus className="h-4 w-4" /> Add rider</button>}>
+      <Card flush title="Delivery riders" subtitle="Picked on the register: the name, mobile and vehicle number print on the sheet. With their Gmail, office jobs also reach their DF Rider app."
+        action={canEdit && <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={importRiders} className="h-10 rounded-xl border border-border bg-white px-3 text-sm font-bold text-navy disabled:opacity-60">Import from DF Rider</button><button type="button" onClick={() => setEdit({ ...EMPTY_RIDER })} className="inline-flex h-10 items-center gap-2 rounded-xl bg-navy px-3 text-sm font-bold text-white"><UserPlus className="h-4 w-4" /> Add rider</button></div>}>
+        {note && <p className="mx-4 mt-3 rounded-lg bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800">{note}</p>}
         {riders.length === 0 ? <Empty icon={Bike} title="No riders yet" text="Add your delivery riders with their mobile and vehicle number." /> : (
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground"><th className="px-4 py-2">Name</th><th className="px-2 py-2">Mobile</th><th className="px-2 py-2">Vehicle no.</th><th className="px-2 py-2">Status</th><th /></tr></thead>
+            <thead><tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground"><th className="px-4 py-2">Name</th><th className="px-2 py-2">Mobile</th><th className="px-2 py-2">Vehicle no.</th><th className="px-2 py-2">DF Rider</th><th className="px-2 py-2">Status</th><th /></tr></thead>
             <tbody>
               {riders.map((r) => (
                 <tr key={r.id} className={`border-t border-border ${r.active ? "" : "opacity-60"}`}>
                   <td className="px-4 py-2.5 font-semibold text-navy">{r.name}</td>
                   <td className="px-2 py-2.5">{r.phone ? <a href={`tel:${r.phone}`} className="text-blue-700">{r.phone}</a> : "—"}</td>
                   <td className="px-2 py-2.5 font-mono">{r.vehicle_no || "—"}</td>
+                  <td className="px-2 py-2.5 text-xs">{r.dfr_id ? <span className="font-bold text-emerald-700">✓ Linked<span className="block font-normal text-muted-foreground">{r.email}</span></span> : r.email ? <span className="font-bold text-amber-700">Not linked yet<span className="block font-normal text-muted-foreground">{r.email}</span></span> : <span className="text-muted-foreground">No Gmail</span>}</td>
                   <td className="px-2 py-2.5"><Badge tone={r.active ? "green" : "slate"}>{r.active ? "Active" : "Not in use"}</Badge></td>
                   <td className="px-2 py-2.5 text-right whitespace-nowrap">{canEdit && <>
                     <button type="button" onClick={() => setEdit({ ...r, phone: r.phone || "", vehicle_no: r.vehicle_no || "" })} className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-bold text-navy"><Pencil className="h-3.5 w-3.5" /> Edit</button>
@@ -207,9 +247,15 @@ function RidersPanel({ riders, setRiders, canEdit }) {
             <label className="flex flex-col gap-1 text-xs font-bold text-navy">Name<input className={inp} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="Rider's full name" /></label>
             <label className="flex flex-col gap-1 text-xs font-bold text-navy">Mobile number<input className={inp} inputMode="numeric" value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} placeholder="10-digit mobile" /></label>
             <label className="flex flex-col gap-1 text-xs font-bold text-navy">Vehicle number<input className={inp} value={edit.vehicle_no} onChange={(e) => setEdit({ ...edit, vehicle_no: e.target.value.toUpperCase() })} placeholder="TS06AB1234" /></label>
+            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Gmail for DF Rider<input className={inp} type="email" value={edit.email || ""} onChange={(e) => setEdit({ ...edit, email: e.target.value })} placeholder="rider.name@gmail.com" /><span className="font-normal text-muted-foreground">They sign in to the DF Rider app with this Google account. Office jobs you give them appear there.</span></label>
             {edit.id && <p className="text-xs text-muted-foreground">Registers still out with this rider get the new details too.</p>}
             <div className="flex gap-2"><button type="button" disabled={busy} onClick={save} className="h-11 flex-1 rounded-xl bg-navy text-sm font-bold text-white disabled:opacity-60">{busy ? "Saving…" : edit.id ? "Save changes" : "Add rider"}</button><button type="button" onClick={() => setEdit(null)} className="h-11 rounded-xl border border-border px-4 text-sm font-bold text-navy">Cancel</button></div>
           </div>
+        </Card>
+      )}
+      {!edit && canEdit && (
+        <Card title="Pay for office jobs" subtitle="What a rider earns in DF Rider for each bill or application job you give them (print deliveries keep their usual share).">
+          <div className="flex gap-2"><span className="flex h-10 items-center text-sm font-bold text-navy">₹</span><input className={inp + " w-28"} inputMode="numeric" value={pay} onChange={(e) => setPay(e.target.value.replace(/[^\d.]/g, ""))} /><button type="button" onClick={savePay} className="h-10 rounded-xl bg-navy px-4 text-sm font-bold text-white">Save</button></div>
         </Card>
       )}
     </div>
@@ -219,6 +265,9 @@ function RidersPanel({ riders, setRiders, canEdit }) {
 /* ------------------------- one register: view, mark, print ------------------------- */
 export function BizDeliveryRegisterView() {
   const { id } = useParams();
+  const [params, setParams] = useSearchParams();
+  const [dfr, setDfr] = useState(null);   // { sent, skipped, error } after sending to DF Rider
+  const [events, setEvents] = useState({});   // bill id -> its latest scan
   const { can } = useStaffAccess();
   const [reg, setReg] = useState(null);
   const [bills, setBills] = useState([]);
@@ -231,27 +280,44 @@ export function BizDeliveryRegisterView() {
     const { data, error } = await supabase.from("biz_delivery_registers").update({ rider_id: r.id, rider_name: r.name, rider_phone: r.phone, vehicle_no: r.vehicle_no }).eq("id", id).select().single();
     if (error) return dfAlert(error.message);
     setReg(data);
+    setDfr({ sending: true }); setDfr(await sendRegisterToRider(id));   // the new rider gets the jobs (the old one's are taken off)
   };
   const load = async () => {
     const { data: r } = await supabase.from("biz_delivery_registers").select("*").eq("id", id).maybeSingle();
     setReg(r || false);
     if (r?.bill_ids?.length) {
-      const { data } = await supabase.from("biz_invoices").select(BILL_COLS).in("id", r.bill_ids);
+      const { data } = await supabase.from("biz_invoices").select(BILL_COLS + ",rider_sent_at").in("id", r.bill_ids);
       setBills((data || []).sort((a, b) => String(a.docket_no).localeCompare(String(b.docket_no))));
+      const { data: ev } = await supabase.from("biz_delivery_events").select("bill_id,event,at,rider_name,note").in("bill_id", r.bill_ids).order("at");
+      const last = {}; for (const e of ev || []) last[e.bill_id] = e;
+      setEvents(last);
     }
   };
   useEffect(() => { load(); getBusiness().then(setBiz); }, [id]);
+  // Just made: send the bills to the rider's DF Rider app.
+  useEffect(() => {
+    if (params.get("send") !== "1") return;
+    setParams({}, { replace: true });
+    setDfr({ sending: true });
+    sendRegisterToRider(id).then((r) => { setDfr(r); load(); });
+  }, [id]);
+  // The rider's scans arrive in the background: refresh every 30 s while the register is out.
+  useEffect(() => { if (reg?.status !== "out") return; const t = setInterval(load, 30000); return () => clearInterval(t); }, [reg?.status, id]);
   const counts = useMemo(() => ({ delivered: bills.filter((b) => b.delivery_status === "delivered" && b.delivery_register_id === id).length, back: bills.filter((b) => b.delivery_status === "returned" || b.delivery_register_id !== id).length }), [bills, id]);
 
   const mark = async (b, status) => {
     const { error } = await supabase.rpc("record_delivery_scan", { p_code: b.docket_no || b.invoice_number, p_event: status });
     if (error) return dfAlert(error.message);
     setBills((xs) => xs.map((x) => (x.id === b.id ? { ...x, delivery_status: status } : x)));
+    if (b.rider_sent_at) cancelRiderJob(b.invoice_number);   // marked by the office: off the rider's app
   };
   const close = async () => {
     const open = bills.filter((b) => b.delivery_status === "out" && b.delivery_register_id === id).length;
     if (open && !(await dfConfirm(`${open} deliver${open === 1 ? "y is" : "ies are"} not marked yet. They will go back to “To deliver”. Close the register?`))) return;
-    for (const b of bills.filter((x) => x.delivery_status === "out" && x.delivery_register_id === id)) await supabase.rpc("record_delivery_scan", { p_code: b.docket_no || b.invoice_number, p_event: "returned", p_note: "Register closed" });
+    for (const b of bills.filter((x) => x.delivery_status === "out" && x.delivery_register_id === id)) {
+      await supabase.rpc("record_delivery_scan", { p_code: b.docket_no || b.invoice_number, p_event: "returned", p_note: "Register closed" });
+      if (b.rider_sent_at) await cancelRiderJob(b.invoice_number);
+    }
     const { error } = await supabase.from("biz_delivery_registers").update({ status: "closed" }).eq("id", id);
     if (error) return dfAlert(error.message);
     load();
@@ -267,6 +333,7 @@ export function BizDeliveryRegisterView() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => window.print()} className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-white"><Printer className="h-4 w-4" /> Print register</button>
         <Link to={`/admin-print-templates?tab=labels&register=${reg.id}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-white px-4 text-sm font-bold text-navy">Print delivery labels</Link>
+        {can("crm", "act") && reg.status === "out" && <button type="button" disabled={dfr?.sending} onClick={async () => { setDfr({ sending: true }); setDfr(await sendRegisterToRider(id)); load(); }} className="h-11 rounded-xl border border-border bg-white px-4 text-sm font-bold text-navy disabled:opacity-60">{dfr?.sending ? "Sending…" : "Send to DF Rider"}</button>}
         {reg.rider_phone && <a href={`https://wa.me/91${phone10(reg.rider_phone)}?text=${encodeURIComponent(`Delivery register ${reg.register_no} · ${fmtDate(reg.date)}\n` + bills.map((b, i) => `${i + 1}. ${b.customer_company || b.customer_name}${b.customer_phone ? ` (${b.customer_phone})` : ""}\n   ${b.customer_address || ""}${due(b) > 0 ? `\n   Collect ${rupee2(due(b))}` : ""}`).join("\n"))}`} target="_blank" rel="noopener" className="inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white">Send list to rider on WhatsApp</a>}
         {can("crm", "act") && reg.status === "out" && (
           <select aria-label="Change rider" value={reg.rider_id || ""} onChange={(e) => changeRider(e.target.value)} className="h-11 rounded-xl border border-border bg-white px-3 text-sm font-semibold text-navy">
@@ -277,6 +344,11 @@ export function BizDeliveryRegisterView() {
         {can("crm", "act") && reg.status === "out" && <button type="button" onClick={close} className="h-11 rounded-xl border border-border bg-white px-4 text-sm font-bold text-navy">Close register</button>}
         <Badge tone={reg.status === "out" ? "sky" : "green"} className="ml-auto">{reg.status === "out" ? "Out with rider" : "Closed"} · {counts.delivered} delivered{counts.back ? ` · ${counts.back} returned` : ""}</Badge>
       </div>
+      {dfr && !dfr.sending && (
+        <p className={`mb-3 rounded-xl px-3 py-2 text-sm font-bold ${dfr.error ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>
+          {dfr.sent ? `Sent to ${reg.rider_name}'s DF Rider app: ${dfr.sent} deliver${dfr.sent === 1 ? "y" : "ies"}. They scan each label at pick-up and at hand-over; this list updates by itself.` : "Nothing sent to DF Rider."}{dfr.error ? ` ${dfr.error}` : ""}
+        </p>
+      )}
       <Card flush>
         <ul className="divide-y divide-border">
           {bills.map((b, i) => {
@@ -286,7 +358,8 @@ export function BizDeliveryRegisterView() {
               <li key={b.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
                 <span className="w-6 text-muted-foreground">{i + 1}</span>
                 <span className="w-36"><span className="block font-bold text-navy">{b.docket_no}</span><Link to={`/admin-bills/${b.id}`} className="text-xs font-bold text-blue-700 hover:underline">{b.invoice_number}</Link></span>
-                <span className="min-w-[180px] flex-1"><span className="block font-semibold text-navy">{b.customer_company || b.customer_name}</span><span className="text-xs text-muted-foreground">{b.customer_address}</span></span>
+                <span className="min-w-[180px] flex-1"><span className="block font-semibold text-navy">{b.customer_company || b.customer_name}</span><span className="text-xs text-muted-foreground">{b.customer_address}</span>
+                  {(events[b.id] || b.rider_sent_at) && <span className="mt-0.5 block text-xs font-semibold text-sky-800">{events[b.id] ? `${EVENT_LABEL[events[b.id].event]} · ${new Date(events[b.id].at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}${events[b.id].note === "Scanned in DF Rider" ? " · scanned in DF Rider" : ""}` : "In the rider's DF Rider app"}</span>}</span>
                 <span className="w-24 text-right font-bold tabular-nums">{due(b) > 0 ? rupee(due(b)) : <span className="text-emerald-700">Paid</span>}</span>
                 {st === "delivered" ? <Badge tone="green">Delivered</Badge> : st === "returned" ? <Badge tone="red">Returned</Badge> : can("crm", "act") && (
                   <span className="flex gap-2">

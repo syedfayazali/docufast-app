@@ -7,7 +7,7 @@ export const TRACK_STEPS = [
   { key: 'out_scan', label: 'Out for delivery' },
   { key: 'delivered', label: 'Delivered' },
 ];
-export const EVENT_LABEL = { in_scan: 'Packed at DocuFast', out_scan: 'Out for delivery', delivered: 'Delivered', returned: 'Delivery attempted · returned to DocuFast' };
+export const EVENT_LABEL = { in_scan: 'Packed at DocuFast', out_scan: 'Handed to the delivery partner', picked_up: 'Out for delivery · picked up by the delivery partner', delivered: 'Delivered', returned: 'Delivery attempted · returned to DocuFast' };
 export const STATUS_LABEL = { pending: 'Packed, waiting to go out', out: 'Out for delivery', delivered: 'Delivered', returned: 'Returned to DocuFast, will be sent again' };
 
 const origin = () => (typeof window !== 'undefined' && /docufast|localhost/.test(window.location.host) ? window.location.origin : 'https://app.docufastindia.com');

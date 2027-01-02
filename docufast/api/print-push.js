@@ -9,6 +9,7 @@ import { pushToUser } from './_lib/push.js';
 import { printUpdateOnWhatsApp, printUpdateOnInstagram } from './_lib/wa-bot.js';
 import { isIg } from './_lib/instagram.js';
 import { printAdmin } from './_lib/print-admin.js';
+import { riderEvent } from './_lib/rider-events.js';
 
 const TEAM = process.env.VERCEL_TEAM_SLUG || 'fayazs-projects-3047564a';
 const ISSUER = `https://oidc.vercel.com/${TEAM}`;
@@ -57,6 +58,8 @@ export default handler(['POST', 'GET', 'PATCH', 'DELETE'], async (req, res) => {
   const auth = String(req.headers.authorization || '');
   await verifyVercelToken(auth.startsWith('Bearer ') ? auth.slice(7) : '');
   const b = await readJson(req);
+  // DF Rider scanned an office job (bill by doorstep delivery, application order): tracking + register.
+  if (b.riderEvent) return send(res, 200, await riderEvent(adminClient(), b.riderEvent));
   const ref = String(b.ref || '');
   if (!/^[a-f0-9]{32,80}$/.test(ref) || !b.title) throw new HttpError(400, 'Invalid request');
   // only links inside this app

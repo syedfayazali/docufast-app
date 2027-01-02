@@ -7,7 +7,7 @@ import { TRACK_STEPS, EVENT_LABEL } from "@/lib/tracking";
 
 const when = (d) => new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 const day = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-const ICON = { billed: Package, in_scan: Package, out_scan: Truck, delivered: Home, returned: RotateCcw };
+const ICON = { billed: Package, in_scan: Package, out_scan: Truck, picked_up: Truck, delivered: Home, returned: RotateCcw };
 
 /** Public delivery tracking. Needs the link we send (bill no. + private key) or the last 4 digits of
  *  the customer's phone. Shows only the status timeline: no address, phone or amount. */
@@ -57,7 +57,7 @@ export default function Track() {
             <ol className="mt-5 space-y-0">
               {TRACK_STEPS.map((s, i) => {
                 const done = i <= doneIdx;
-                const e = s.key === "billed" ? null : last(s.key);
+                const e = s.key === "billed" ? null : s.key === "out_scan" ? last("picked_up") || last("out_scan") : last(s.key);
                 const Icon = done ? CheckCircle2 : Circle;
                 return (
                   <li key={s.key} className="relative flex gap-3 pb-5 last:pb-0">

@@ -8,6 +8,7 @@ import DocumentLink from "@/components/DocumentLink";
 import { backend } from "@/api/backend";
 import { pushNotify } from "@/lib/push";
 import { addressLines, formRows, inr, when, methodLabel } from "@/lib/orders";
+import AppRiderJob from "@/components/admin/AppRiderJob";
 import { InlineLoader } from "@/components/loaders";
 import { isTranslationOrder } from "@/lib/translation";
 
@@ -190,6 +191,7 @@ export default function AdminOrderDetail() {
           {showNotes && <UpdateComposer application={app} />}
         </div>
       </div>
+      <AppRiderJob app={app} />
     </AdminLayout>
   );
 }

@@ -85,7 +85,7 @@ export default function BizScan() {
     const { data, error } = await supabase.rpc("create_delivery_register", { p_bill_ids: basket.map((b) => b.id), p_rider_id: rider });
     setBusy(false);
     if (error) return dfAlert(error.message);
-    navigate(`/admin-deliveries/${data}`);
+    navigate(`/admin-deliveries/${data}?send=1`);
   };
 
   return (
