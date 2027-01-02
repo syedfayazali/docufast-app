@@ -84,6 +84,7 @@ const BizBills = page(() => import('@/pages/admin/BizBills'));
 const BizBillView = page(() => import('@/pages/admin/BizBills').then((m) => ({ default: m.BizBillView })));
 const BizBillNew = page(() => import('@/pages/admin/BizBills').then((m) => ({ default: m.BizBillNew })));
 const BizDeliveryRegister = page(() => import('@/pages/admin/BizDeliveryRegister'));
+const BizPrintTemplates = page(() => import('@/pages/admin/BizPrintTemplates'));
 const BizDeliveryRegisterView = page(() => import('@/pages/admin/BizDeliveryRegister').then((m) => ({ default: m.BizDeliveryRegisterView })));
 const BizCustomers = page(() => import('@/pages/admin/BizCustomers'));
 const BizServices = page(() => import('@/pages/admin/BizServices'));
@@ -206,6 +207,7 @@ const AuthenticatedApp = () => {
           <Route path="/admin-bills/:id" element={<BizBillView />} />
           <Route path="/admin-bills/:id/edit" element={<BizBillNew />} />
           <Route path="/admin-deliveries" element={<BizDeliveryRegister />} />
+          <Route path="/admin-print-templates" element={<BizPrintTemplates />} />
           <Route path="/admin-deliveries/:id" element={<BizDeliveryRegisterView />} />
           <Route path="/admin-customers" element={<BizCustomers />} />
           <Route path="/admin-counter-services" element={<BizServices />} />

@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { Bike, Megaphone, LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon, Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles, ShieldCheck, ChevronDown, FileText, Wallet, TrendingUp, ClipboardList, BarChart3, CalendarDays } from "lucide-react";
+import { Mail, Bike, Megaphone, LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon, Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles, ShieldCheck, ChevronDown, FileText, Wallet, TrendingUp, ClipboardList, BarChart3, CalendarDays } from "lucide-react";
 import { useStaffAccess } from "@/lib/staffAccess";
 import Logo from "@/components/Logo";
 import { cn } from "@/lib/utils";
@@ -35,6 +35,7 @@ export const NAV = [
   ] },
   { group: "Money", items: [
     { to: "/admin-counter", label: "Counter dashboard", note: "Pick a day: bills, revenue, expenses, profit", icon: CalendarDays, tile: "bg-navy/5 text-navy", section: "money" },
+    { to: "/admin-print-templates", label: "Envelopes, labels, letterhead", note: "Print envelopes, packet labels and letters", icon: Mail, tile: "bg-[#FFF4DC] text-[#9A5B00]", section: "crm" },
     { to: "/admin-bills", label: "Bills and quotations", note: "Counter bills, DF- numbering, WhatsApp PDF", icon: FileText, tab: true, tile: "bg-[#FFF4DC] text-[#9A5B00]", section: "crm" },
     { to: "/admin-payments", label: "App payments", note: "Verify UPI payments, refunds", icon: CreditCard, tile: "bg-emerald-50 text-emerald-700", section: "money" },
     { to: "/admin-expenses", label: "Expenses", note: "Rent, bills, supplies", icon: Wallet, tile: "bg-rose-50 text-rose-700", section: "money" },
