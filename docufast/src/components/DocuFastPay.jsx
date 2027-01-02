@@ -31,7 +31,8 @@ function appsOnPhone() {
       const known = APPS.filter((a) => list.some((x) => x.pkg === a.pkg));
       const others = list.filter((x) => !APPS.some((a) => a.pkg === x.pkg)).slice(0, 4)
         .map((x) => ({ key: "other", name: String(x.name || "UPI app").slice(0, 14), pkg: x.pkg, scheme: "upi://pay", color: "#0B2A5B" }));
-      if (known.length || others.length) return [...known, ...others];
+      const withIcon = (a) => { const i = list.find((x) => x.pkg === a.pkg)?.icon; return /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(i || "") ? { ...a, icon: i } : a; };
+      if (known.length || others.length) return [...known, ...others].map(withIcon);
     } catch { /* older app: show the usual ones */ }
   }
   return isPhone() ? APPS.slice(0, 3) : [];
@@ -132,9 +133,13 @@ export default function DocuFastPay({ open, onClose, amount, service, reference,
                     {apps.current.map((a) => (
                       <button key={a.pkg || a.key} onClick={() => start(a)} disabled={!!busy}
                         className="flex flex-col items-center gap-1 rounded-xl p-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">
-                        <span className="grid h-11 w-11 place-items-center rounded-xl text-sm font-extrabold text-white" style={{ background: a.color }}>
-                          {busy === (a.pkg || a.key) ? <DocSpinner className="h-4 w-4" /> : a.name[0]}
-                        </span>
+                        {a.icon && busy !== (a.pkg || a.key) ? (
+                          <img src={a.icon} alt="" className="h-11 w-11 rounded-xl" />
+                        ) : (
+                          <span className="grid h-11 w-11 place-items-center rounded-xl text-sm font-extrabold text-white" style={{ background: a.color }}>
+                            {busy === (a.pkg || a.key) ? <DocSpinner className="h-4 w-4" /> : a.name[0]}
+                          </span>
+                        )}
                         <span className="w-full truncate text-center">{a.name}</span>
                       </button>
                     ))}
