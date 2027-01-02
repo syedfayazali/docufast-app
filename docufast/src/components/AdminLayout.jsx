@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { Megaphone, LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon, Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles, ShieldCheck, ChevronDown, FileText, Wallet, TrendingUp, ClipboardList, BarChart3, CalendarDays } from "lucide-react";
+import { Bike, Megaphone, LayoutDashboard, Settings, Users, CreditCard, Calendar, Package, Truck, Eye, MoreHorizontal, Image as ImageIcon, Store, X, ChevronRight, MessageCircle, MessagesSquare, Inbox, ExternalLink, BellRing, Sparkles, ShieldCheck, ChevronDown, FileText, Wallet, TrendingUp, ClipboardList, BarChart3, CalendarDays } from "lucide-react";
 import { useStaffAccess } from "@/lib/staffAccess";
 import Logo from "@/components/Logo";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ export const NAV = [
     { to: "/admin-whatsapp", label: "WhatsApp & Instagram", note: "Service and print orders from the bots", icon: MessageCircle, tile: "bg-emerald-50 text-emerald-700", section: "orders" },
     { to: "/admin-shipments", label: "Delivery", note: "Parcels to send and track", icon: Truck, tile: "bg-sky-50 text-sky-700", section: "orders" },
     { to: "/admin-deliveries", label: "Delivery register", note: "Doorstep bills: pick a rider, print, hand over", icon: ClipboardList, tile: "bg-sky-50 text-sky-700", section: "crm" },
+    { to: "/admin-deliveries?tab=riders", label: "Delivery riders", note: "Riders' names, mobiles and vehicle numbers", icon: Bike, tile: "bg-sky-50 text-sky-700", section: "crm" },
     { to: "/admin-parcels", label: "Courier parcels", note: "India Post and courier parcels from the counter", icon: Truck, tile: "bg-sky-50 text-sky-700", section: "orders" },
     { to: "/admin-appointments", label: "Bookings", note: "Office visits and call backs", icon: Calendar, tab: true, tile: "bg-violet-50 text-violet-700", section: "orders" },
   ] },
@@ -69,7 +70,16 @@ export function useViewAsCustomer() {
   return () => { setCustomerView(true); navigate("/home"); };
 }
 
-const isOn = (pathname, to) => to && (pathname === to || pathname.startsWith(to + "/"));
+// A menu item is "on" for its page. Items with ?query (e.g. a tab) are on only for that tab, and then
+// the plain item for the same page is not.
+let SEARCH = "";
+const isOn = (pathname, to) => {
+  if (!to) return false;
+  const [p, q] = to.split("?");
+  if (q) return pathname === p && SEARCH.includes(q);
+  const tabbed = NAV.some((g) => g.items.some((m) => m.to && m.to.startsWith(p + "?") && SEARCH.includes(m.to.split("?")[1])));
+  return !(tabbed && pathname === p) && (pathname === p || pathname.startsWith(p + "/"));
+};
 
 /**
  * Every admin page uses this frame: sidebar on a computer, top bar + bottom tabs on a phone,
@@ -109,7 +119,8 @@ function useKeptScroll(ref, itemCount) {
 
 export default function AdminLayout({ title, subtitle, action, children, wide = false }) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  SEARCH = search;
   const viewAsCustomer = useViewAsCustomer();
   const [more, setMore] = useState(false);
   const navRef = useRef(null);

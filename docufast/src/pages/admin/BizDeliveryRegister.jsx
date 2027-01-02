@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
 import { Card, Badge, Tabs, Empty } from "@/components/admin/ui";
-import { Truck, Printer, ArrowLeft, UserPlus, Check, RotateCcw, ClipboardList } from "lucide-react";
+import { Truck, Printer, ArrowLeft, UserPlus, Check, RotateCcw, ClipboardList, Pencil, Bike } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useStaffAccess } from "@/lib/staffAccess";
 import { dfAlert, dfConfirm } from "@/lib/dialog";
@@ -26,7 +26,9 @@ const inp = "h-11 rounded-xl border border-border bg-white px-3 text-base font-m
 export default function BizDeliveryRegister() {
   const navigate = useNavigate();
   const { can } = useStaffAccess();
-  const [tab, setTab] = useState("todo");
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") || "todo";
+  const setTab = (t) => setParams(t === "todo" ? {} : { tab: t }, { replace: true });
   const [bills, setBills] = useState(null);
   const [regs, setRegs] = useState(null);
   const [riders, setRiders] = useState([]);
@@ -40,7 +42,7 @@ export default function BizDeliveryRegister() {
   const load = () => {
     supabase.from("biz_invoices").select(BILL_COLS).in("delivery_status", ["pending", "returned"]).neq("status", "cancelled").order("date").order("invoice_number").then(({ data }) => setBills(data || []));
     supabase.from("biz_delivery_registers").select("*").order("date", { ascending: false }).order("register_no", { ascending: false }).limit(200).then(({ data }) => setRegs(data || []));
-    supabase.from("biz_riders").select("*").eq("active", true).order("name").then(({ data }) => setRiders(data || []));
+    supabase.from("biz_riders").select("*").order("name").then(({ data }) => setRiders(data || []));
   };
   useEffect(load, []);
 
@@ -65,7 +67,8 @@ export default function BizDeliveryRegister() {
 
   return (
     <AdminLayout title="Delivery register" subtitle="Doorstep-delivery bills wait here. Tick the ones going out, pick a rider, print the register and hand it over." wide>
-      <Tabs value={tab} onChange={setTab} className="mb-3" items={[["todo", "To deliver", bills?.length], ["out", "Out with riders", regs?.filter((r) => r.status === "out").length], ["all", "All registers", regs?.length]]} />
+      <Tabs value={tab} onChange={setTab} className="mb-3" items={[["todo", "To deliver", bills?.length], ["out", "Out with riders", regs?.filter((r) => r.status === "out").length], ["all", "All registers", regs?.length], ["riders", "Delivery riders", riders.filter((r) => r.active).length]]} />
+      {tab === "riders" && <RidersPanel riders={riders} setRiders={setRiders} canEdit={can("crm", "act")} />}
       {tab === "todo" && (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
           <Card flush>
@@ -100,9 +103,12 @@ export default function BizDeliveryRegister() {
               <label className="flex flex-col gap-1 text-xs font-bold text-navy">Delivery rider
                 <select className={inp} value={rider} onChange={(e) => setRider(e.target.value)}>
                   <option value="">Pick a rider…</option>
-                  {riders.map((r) => <option key={r.id} value={r.id}>{r.name}{r.vehicle_no ? ` · ${r.vehicle_no}` : ""}</option>)}
+                  {riders.filter((r) => r.active).map((r) => <option key={r.id} value={r.id}>{r.name}{r.vehicle_no ? ` · ${r.vehicle_no}` : ""}</option>)}
                 </select>
               </label>
+              {(() => { const r = riders.find((x) => x.id === rider); return r && (
+                <div className="mt-2 rounded-lg bg-secondary/50 px-3 py-2 text-xs text-navy"><b>{r.name}</b> · {r.phone || "no phone"} · {r.vehicle_no || "no vehicle no."}<span className="block text-muted-foreground">Printed on the register like this.</span></div>
+              ); })()}
               {can("crm", "act") && !adding && <button type="button" onClick={() => setAdding(true)} className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-blue-700"><UserPlus className="h-3.5 w-3.5" /> Add a new rider</button>}
               {adding && (
                 <div className="mt-2 space-y-2 rounded-xl bg-secondary/50 p-3">
@@ -119,7 +125,7 @@ export default function BizDeliveryRegister() {
           </div>
         </div>
       )}
-      {tab !== "todo" && (
+      {(tab === "out" || tab === "all") && (
         <Card flush>
           {regs === null ? <p className="p-4 text-sm text-muted-foreground">Loading…</p> : (() => {
             const list = regs.filter((r) => tab === "all" || r.status === "out");
@@ -144,6 +150,72 @@ export default function BizDeliveryRegister() {
   );
 }
 
+/* ------------------------- delivery riders: add, edit, stop using ------------------------- */
+const EMPTY_RIDER = { name: "", phone: "", vehicle_no: "" };
+function RidersPanel({ riders, setRiders, canEdit }) {
+  const [edit, setEdit] = useState(null); // null, or a rider being added/edited
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const row = { name: String(edit.name || "").trim(), phone: phone10(edit.phone) || null, vehicle_no: String(edit.vehicle_no || "").trim().toUpperCase() || null };
+    if (!row.name) return dfAlert("Enter the rider's name.");
+    if (edit.phone && !row.phone) return dfAlert("Enter a 10-digit mobile number.");
+    setBusy(true);
+    const q = edit.id ? supabase.from("biz_riders").update(row).eq("id", edit.id) : supabase.from("biz_riders").insert(row);
+    const { data, error } = await q.select().single();
+    if (!error && edit.id) {
+      // Registers still out with this rider show the new details too.
+      await supabase.from("biz_delivery_registers").update({ rider_name: row.name, rider_phone: row.phone, vehicle_no: row.vehicle_no }).eq("rider_id", edit.id).eq("status", "out");
+    }
+    setBusy(false);
+    if (error) return dfAlert(error.message);
+    setRiders((xs) => [...xs.filter((x) => x.id !== data.id), data].sort((a, b) => a.name.localeCompare(b.name)));
+    setEdit(null);
+  };
+  const toggle = async (r) => {
+    if (r.active && !(await dfConfirm(`Stop using ${r.name}? They won't be offered for new registers. Old registers keep their name.`))) return;
+    const { data, error } = await supabase.from("biz_riders").update({ active: !r.active }).eq("id", r.id).select().single();
+    if (error) return dfAlert(error.message);
+    setRiders((xs) => xs.map((x) => (x.id === r.id ? data : x)));
+  };
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <Card flush title="Delivery riders" subtitle="Picked on the register: the name, mobile and vehicle number print on the sheet."
+        action={canEdit && <button type="button" onClick={() => setEdit({ ...EMPTY_RIDER })} className="inline-flex h-10 items-center gap-2 rounded-xl bg-navy px-3 text-sm font-bold text-white"><UserPlus className="h-4 w-4" /> Add rider</button>}>
+        {riders.length === 0 ? <Empty icon={Bike} title="No riders yet" text="Add your delivery riders with their mobile and vehicle number." /> : (
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground"><th className="px-4 py-2">Name</th><th className="px-2 py-2">Mobile</th><th className="px-2 py-2">Vehicle no.</th><th className="px-2 py-2">Status</th><th /></tr></thead>
+            <tbody>
+              {riders.map((r) => (
+                <tr key={r.id} className={`border-t border-border ${r.active ? "" : "opacity-60"}`}>
+                  <td className="px-4 py-2.5 font-semibold text-navy">{r.name}</td>
+                  <td className="px-2 py-2.5">{r.phone ? <a href={`tel:${r.phone}`} className="text-blue-700">{r.phone}</a> : "—"}</td>
+                  <td className="px-2 py-2.5 font-mono">{r.vehicle_no || "—"}</td>
+                  <td className="px-2 py-2.5"><Badge tone={r.active ? "green" : "slate"}>{r.active ? "Active" : "Not in use"}</Badge></td>
+                  <td className="px-2 py-2.5 text-right whitespace-nowrap">{canEdit && <>
+                    <button type="button" onClick={() => setEdit({ ...r, phone: r.phone || "", vehicle_no: r.vehicle_no || "" })} className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-bold text-navy"><Pencil className="h-3.5 w-3.5" /> Edit</button>
+                    <button type="button" onClick={() => toggle(r)} className="ml-1.5 h-8 rounded-lg border border-border px-2.5 text-xs font-bold text-muted-foreground">{r.active ? "Stop using" : "Use again"}</button>
+                  </>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+      {edit && (
+        <Card title={edit.id ? `Edit ${edit.name || "rider"}` : "Add a delivery rider"}>
+          <div className="space-y-3">
+            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Name<input className={inp} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="Rider's full name" /></label>
+            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Mobile number<input className={inp} inputMode="numeric" value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} placeholder="10-digit mobile" /></label>
+            <label className="flex flex-col gap-1 text-xs font-bold text-navy">Vehicle number<input className={inp} value={edit.vehicle_no} onChange={(e) => setEdit({ ...edit, vehicle_no: e.target.value.toUpperCase() })} placeholder="TS06AB1234" /></label>
+            {edit.id && <p className="text-xs text-muted-foreground">Registers still out with this rider get the new details too.</p>}
+            <div className="flex gap-2"><button type="button" disabled={busy} onClick={save} className="h-11 flex-1 rounded-xl bg-navy text-sm font-bold text-white disabled:opacity-60">{busy ? "Saving…" : edit.id ? "Save changes" : "Add rider"}</button><button type="button" onClick={() => setEdit(null)} className="h-11 rounded-xl border border-border px-4 text-sm font-bold text-navy">Cancel</button></div>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
 /* ------------------------- one register: view, mark, print ------------------------- */
 export function BizDeliveryRegisterView() {
   const { id } = useParams();
@@ -151,6 +223,15 @@ export function BizDeliveryRegisterView() {
   const [reg, setReg] = useState(null);
   const [bills, setBills] = useState([]);
   const [biz, setBiz] = useState(null);
+  const [riders, setRiders] = useState([]);
+  useEffect(() => { supabase.from("biz_riders").select("*").eq("active", true).order("name").then(({ data }) => setRiders(data || [])); }, []);
+  const changeRider = async (rid) => {
+    const r = riders.find((x) => x.id === rid);
+    if (!r) return;
+    const { data, error } = await supabase.from("biz_delivery_registers").update({ rider_id: r.id, rider_name: r.name, rider_phone: r.phone, vehicle_no: r.vehicle_no }).eq("id", id).select().single();
+    if (error) return dfAlert(error.message);
+    setReg(data);
+  };
   const load = async () => {
     const { data: r } = await supabase.from("biz_delivery_registers").select("*").eq("id", id).maybeSingle();
     setReg(r || false);
@@ -186,6 +267,12 @@ export function BizDeliveryRegisterView() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => window.print()} className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-white"><Printer className="h-4 w-4" /> Print register</button>
         {reg.rider_phone && <a href={`https://wa.me/91${phone10(reg.rider_phone)}?text=${encodeURIComponent(`Delivery register ${reg.register_no} · ${fmtDate(reg.date)}\n` + bills.map((b, i) => `${i + 1}. ${b.customer_company || b.customer_name}${b.customer_phone ? ` (${b.customer_phone})` : ""}\n   ${b.customer_address || ""}${due(b) > 0 ? `\n   Collect ${rupee2(due(b))}` : ""}`).join("\n"))}`} target="_blank" rel="noopener" className="inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white">Send list to rider on WhatsApp</a>}
+        {can("crm", "act") && reg.status === "out" && (
+          <select aria-label="Change rider" value={reg.rider_id || ""} onChange={(e) => changeRider(e.target.value)} className="h-11 rounded-xl border border-border bg-white px-3 text-sm font-semibold text-navy">
+            {!riders.some((r) => r.id === reg.rider_id) && <option value={reg.rider_id || ""}>{reg.rider_name}</option>}
+            {riders.map((r) => <option key={r.id} value={r.id}>Rider: {r.name}{r.vehicle_no ? ` · ${r.vehicle_no}` : ""}</option>)}
+          </select>
+        )}
         {can("crm", "act") && reg.status === "out" && <button type="button" onClick={close} className="h-11 rounded-xl border border-border bg-white px-4 text-sm font-bold text-navy">Close register</button>}
         <Badge tone={reg.status === "out" ? "sky" : "green"} className="ml-auto">{reg.status === "out" ? "Out with rider" : "Closed"} · {counts.delivered} delivered{counts.back ? ` · ${counts.back} returned` : ""}</Badge>
       </div>
