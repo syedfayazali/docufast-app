@@ -19,7 +19,7 @@ async function call(body) {
 /** DF Rider accounts (real riders only, not app testers' demo accounts). */
 export async function dfRiders() {
   const j = await call();
-  return (j.executives || []).filter((e) => !e.demo);
+  return (j.executives || []).filter((e) => !e.demo && !/\(demo\)\s*$/i.test(e.name || ''));
 }
 
 /** Create / update the rider's DF Rider account with their Gmail, then remember its id. */
