@@ -1,6 +1,6 @@
 import React from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { rupee2, fmtDate, amountInWords } from "@/lib/biz";
+import { rupee2, fmtDate, amountInWords, SHIP } from "@/lib/biz";
 
 /**
  * The printed bill / quotation on one A4 page (design "A, Refined"): logo top left, number and date top
@@ -199,6 +199,10 @@ export default function InvoiceDoc({ bill, biz }) {
                 {incPost > 0 && <div className="flex justify-between"><span>Postal</span><span className="tabular-nums">{rupee2(incPost)}</span></div>}
               </div>
             )}
+            {bill.delivery_charge != null && <Fee k="Delivery charges" v={Number(bill.delivery_charge)} list={SHIP.delivery} />}
+            {bill.packing_charge != null && <Fee k="Packing & handling" v={Number(bill.packing_charge)} list={SHIP.packing} />}
+            {bill.delivery_charge != null && Number(bill.delivery_charge) === 0 && Number(bill.packing_charge || 0) === 0 && <div className="-mt-1 text-left text-[10px] font-semibold text-[#2E7D52]">Free delivery &amp; packing on orders of ₹{SHIP.freeFrom}+</div>}
+            {Number(bill.delivery_charge || 0) + Number(bill.packing_charge || 0) > 0 && Number(bill.subtotal) < SHIP.freeFrom && <div className="-mt-1 text-left text-[10px] font-semibold text-[#8A6400]">Add ₹{Math.ceil(SHIP.freeFrom - Number(bill.subtotal))} more for free delivery and packing</div>}
             {gstOn && <Row k="CGST" v={rupee2(bill.total_gst / 2)} />}
             {gstOn && <Row k="SGST" v={rupee2(bill.total_gst / 2)} />}
             {Number(bill.discount) > 0 && <Row k="Discount" v={"−" + rupee2(bill.discount)} />}
@@ -260,4 +264,9 @@ export default function InvoiceDoc({ bill, biz }) {
     </div>
   );
 }
+const Fee = ({ k, v, list }) => (
+  <div className="flex justify-between text-[#3B4A6B]"><span>{k}</span>
+    {v > 0 ? <span className="tabular-nums">{rupee2(v)}</span> : <span className="tabular-nums"><s className="text-[#9AA5BD]">{rupee2(list)}</s> <b className="ml-1 text-[#2E7D52]">FREE</b></span>}
+  </div>
+);
 const Row = ({ k, v }) => <div className="flex justify-between text-[#3B4A6B]"><span>{k}</span><span className="tabular-nums">{v}</span></div>;

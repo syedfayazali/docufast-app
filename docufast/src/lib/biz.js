@@ -30,6 +30,16 @@ export function amountInWords(amount) {
 /** Totals for a bill, the same as the old CRM: services (qty x rate) + GST - discount.
  *  Government fees, printing and postal are already inside the prices (shown on the invoice as "includes");
  *  with the hidden agent fee they're taken off for profit, never added here. */
+// Delivered orders (doorstep or courier): delivery ₹40 and packing & handling ₹25, both free when the
+// services come to ₹500 or more. Counter pickups pay neither. The invoice shows the normal price struck
+// through with FREE, so the customer sees what they saved.
+export const SHIP = { delivery: 40, packing: 25, freeFrom: 500 };
+export function shipFees(subtotal, delivery) {
+  if (!delivery || delivery === 'self_pickup') return null;
+  const free = Number(subtotal) >= SHIP.freeFrom;
+  return { free, delivery_charge: free ? 0 : SHIP.delivery, packing_charge: free ? 0 : SHIP.packing };
+}
+
 export function billTotals(items, extra = {}) {
   let subtotal = 0, gst = 0, qty = 0;
   for (const it of items) {
@@ -38,7 +48,7 @@ export function billTotals(items, extra = {}) {
     gst += (q * p * (Number(it.gst_rate) || 0)) / 100;
     qty += q;
   }
-  const raw = subtotal + gst - (Number(extra.discount) || 0);
+  const raw = subtotal + gst - (Number(extra.discount) || 0) + (Number(extra.delivery_charge) || 0) + (Number(extra.packing_charge) || 0);
   const total = Math.round(raw);
   const costs = (Number(extra.govt_fees) || 0) + (Number(extra.agent_fees) || 0) + (Number(extra.printing_charges) || 0) + (Number(extra.postal_charges) || 0);
   return { subtotal: round2(subtotal), total_gst: round2(gst), round_off: round2(total - raw), total_amount: total, qty, costs: round2(costs) };

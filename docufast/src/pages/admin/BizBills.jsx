@@ -6,7 +6,7 @@ import { FileText, Plus, Trash2, Printer, MessageCircle, ArrowLeft, Receipt, Pen
 import { supabase } from "@/lib/supabase";
 import { useStaffAccess } from "@/lib/staffAccess";
 import { dfAlert, dfConfirm } from "@/lib/dialog";
-import { rupee, rupee2, fmtDate, todayISO, phone10, billTotals, getBusiness, COLS } from "@/lib/biz";
+import { rupee, rupee2, fmtDate, todayISO, phone10, billTotals, shipFees, getBusiness, COLS } from "@/lib/biz";
 import InvoiceDoc from "@/components/biz/InvoiceDoc";
 import InvoicePrint, { useInvoicePrint } from "@/components/biz/InvoicePrint";
 import { CustomerPicker, ServicePicker, CustomerFields, EMPTY_CUSTOMER } from "@/components/biz/Pickers";
@@ -200,6 +200,7 @@ export function BizBillView() {
     const due = bill.status === "paid" ? 0 : Number(bill.total_amount) - Number(bill.advance_payment || 0);
     const txt = `${biz.name}\n${bill.document_type === "quotation" ? "Quotation" : "Bill"} ${bill.invoice_number} · ${fmtDate(bill.date)}\n` +
       (bill.items || []).map((it) => `• ${it.product_name} × ${it.quantity}: ${rupee2(it.quantity * it.unit_price)}`).join("\n") +
+      (bill.delivery_charge != null ? `\nDelivery & packing: ${Number(bill.delivery_charge) + Number(bill.packing_charge || 0) > 0 ? rupee2(Number(bill.delivery_charge) + Number(bill.packing_charge || 0)) : "FREE"}` : "") +
       `\nTotal: ${rupee2(bill.total_amount)}${due > 0 ? `\nBalance due: ${rupee2(due)}${biz.upi_id ? `\nPay by UPI: ${biz.upi_id}` : ""}` : "\nPaid. Thank you!"}`;
     const ph = phone10(bill.customer_phone);
     window.open(`https://wa.me/${ph ? "91" + ph : ""}?text=${encodeURIComponent(txt)}`, "_blank", "noopener");
@@ -301,7 +302,11 @@ export function BizBillNew() {
       setPay(b.status === "paid" ? b.payment_method || "upi" : "unpaid"); setDelivery(b.delivery_through || "self_pickup"); setNotes(b.notes || "");
     });
   }, [editId]);
-  const t = billTotals(items, extra);
+  // Delivery ₹40 + packing ₹25 on delivered orders, free from ₹500 of services. Old bills being edited
+  // keep their old total (they had no such charges), so only new bills and bills that already have them.
+  const feesOn = !orig || orig.delivery_charge != null;
+  const fees = feesOn ? shipFees(billTotals(items, extra).subtotal, delivery) : null;
+  const t = billTotals(items, { ...extra, ...(fees || {}) });
   const isB2B = cust?.customer_type === "business";
   const termDays = (x) => Number((String(x).match(/(\d+)/) || [0, 0])[1]);
   useEffect(() => { // business bills: due date follows the payment terms
@@ -338,6 +343,7 @@ export function BizBillNew() {
         customer_address: [cust.address, cust.city].filter(Boolean).join(", ") || null, customer_gst: cust.gst_number || null, customer_type: isB2B ? "business" : "individual", customer_company: isB2B ? cust.company || null : null, po_number: isB2B ? po || null : null, payment_terms: isB2B ? terms : null, due_date: isB2B ? dueDate || null : orig?.due_date || null, date: date || todayISO(),
         items: items.map((it) => ({ ...it, quantity: Number(it.quantity) || 0, unit_price: Number(it.unit_price) || 0, gst_amount: (Number(it.quantity) * Number(it.unit_price) * Number(it.gst_rate || 0)) / 100, total: Number(it.quantity) * Number(it.unit_price) })),
         subtotal: t.subtotal, total_gst: t.total_gst, govt_fees: Number(extra.govt_fees) || 0, agent_fees: Number(extra.agent_fees) || 0, printing_charges: Number(extra.printing_charges) || 0, postal_charges: Number(extra.postal_charges) || 0,
+        delivery_charge: fees ? fees.delivery_charge : null, packing_charge: fees ? fees.packing_charge : null,
         discount: Number(extra.discount) || 0, total_amount: t.total_amount, advance_payment: Number(extra.advance_payment) || 0, delivery_through: delivery,
         quotation_validity: doc === "quotation" ? 30 : null, status: doc === "quotation" ? "sent" : paidNow ? "paid" : adv > 0 ? "sent" : "draft", payment_method: doc === "invoice" && pay !== "unpaid" ? pay : null, notes: notes || null,
       };
@@ -461,6 +467,8 @@ export function BizBillNew() {
             <dl className="space-y-1.5 text-sm">
               <div className="flex justify-between"><dt>Services</dt><dd className="tabular-nums">{rupee2(t.subtotal)}</dd></div>
               {t.total_gst > 0 && <div className="flex justify-between"><dt>GST</dt><dd className="tabular-nums">{rupee2(t.total_gst)}</dd></div>}
+              {fees && ["Delivery charges", "Packing & handling"].map((k, j) => { const v = j ? fees.packing_charge : fees.delivery_charge; return <div key={k} className="flex justify-between"><dt>{k}</dt><dd className="tabular-nums">{v > 0 ? rupee2(v) : <><s className="text-muted-foreground">{rupee2(j ? 25 : 40)}</s> <b className="text-emerald-700">FREE</b></>}</dd></div>; })}
+              {fees && !fees.free && <p className="text-xs font-semibold text-amber-700">Add {rupee2(500 - t.subtotal)} more of services for free delivery and packing.</p>}
               {Number(extra.discount) > 0 && <div className="flex justify-between"><dt>Discount</dt><dd className="tabular-nums">−{rupee2(extra.discount)}</dd></div>}
               {t.round_off !== 0 && <div className="flex justify-between text-muted-foreground"><dt>Round off</dt><dd className="tabular-nums">{rupee2(t.round_off)}</dd></div>}
               <div className="flex justify-between border-t-2 border-navy pt-2 text-lg font-extrabold text-navy"><dt>Total</dt><dd className="tabular-nums">{rupee2(t.total_amount)}</dd></div>
