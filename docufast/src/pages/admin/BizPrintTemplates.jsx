@@ -7,10 +7,11 @@ import { Printer, Save, Trash2, Plus, X, ImagePlus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { dfAlert, dfConfirm } from "@/lib/dialog";
 import { getBusiness, todayISO, fmtDate } from "@/lib/biz";
+import { barcodeSvgString } from "@/lib/code128";
 
 /**
- * Print templates: envelope (A4 landscape, printed and stuck on the packet), packet labels (many small
- * labels on one A4 sheet, cut and stick) and the letterhead (print on plain paper with the letterhead,
+ * Print templates: envelope (A4 landscape, printed and stuck on the packet), delivery labels with a
+ * barcode (4 or 8 on one A4 sheet, cut and stick) and the letterhead (print on plain paper with the letterhead,
  * or only the matter on pre-printed letterhead paper). Fill the fields, see it live, print. Save a
  * filled form as a template to reuse it next time.
  */
@@ -229,73 +230,106 @@ export function EnvelopeTool({ biz, initial }) {
   );
 }
 
-/* ================================ LABELS ================================ */
-const GRIDS = { "2x7": [2, 7, "14 per sheet · large"], "2x8": [2, 8, "16 per sheet"], "3x8": [3, 8, "24 per sheet · small"], "3x10": [3, 10, "30 per sheet · very small"] };
-export const LABELS_DEFAULT = {
-  grid: "3x8", header: "ARK JUNIOR COLLEGE", sub: "MID TERM-II EXAMINATION · JANUARY 2027", stamp: "CONFIDENTIAL", copies: 1, showLogo: true, footer: "Packet ____ of ____   ·   Copies: ______",
-  lines: "CHEMISTRY PAPER-I | 1st Year | 04-01-2027\nCHEMISTRY PAPER-II | 2nd Year | 04-01-2027\nCHEMISTRY NEET-I | 1st Year | 04-01-2027\nCHEMISTRY NEET-II | 2nd Year | 04-01-2027\nCOMMERCE PAPER-I | 1st Year | 04-01-2027\nCOMMERCE PAPER-II | 2nd Year | 04-01-2027\nPHYSICS PAPER-I | 1st Year | 05-01-2027\nPHYSICS PAPER-II | 2nd Year | 05-01-2027\nECONOMICS PAPER-I | 1st Year | 05-01-2027\nECONOMICS PAPER-II | 2nd Year | 05-01-2027\nZOOLOGY PAPER-I | 1st Year | 06-01-2027\nZOOLOGY PAPER-II | 2nd Year | 06-01-2027\nCIVICS PAPER-I | 1st Year | 06-01-2027\nCIVICS PAPER-II | 2nd Year | 06-01-2027\nMATHEMATICS 1B | 1st Year | 06-01-2027\nMATHEMATICS 2B | 2nd Year | 06-01-2027\nBOTANY PAPER-I | 1st Year | 07-01-2027\nBOTANY PAPER-II | 2nd Year | 07-01-2027\nMATHEMATICS 1A | 1st Year | 07-01-2027\nMATHEMATICS 2A | 2nd Year | 07-01-2027",
-};
-export function LabelSheets({ d }) {
-  const [cols, rows] = GRIDS[d.grid] || GRIDS["2x8"];
+/* ============================ DELIVERY LABELS ============================ */
+// Delivery labels for doorstep bills: barcode of the docket number (or the bill number before a
+// register is made), the customer's address, bill number and the amount to collect. 4 or 8 on one
+// A4 sheet; "skip" leaves used labels empty on a part-used sheet.
+const LABEL_BILL_COLS = "id,invoice_number,date,customer_name,customer_company,customer_phone,customer_address,total_amount,advance_payment,status,delivery_status,docket_no,delivery_register_id";
+const LSIZES = { 4: [2, 2, "4 per sheet · large (A6)"], 8: [2, 4, "8 per sheet · medium"] };
+const dueOf = (b) => (b.status === "paid" ? 0 : Math.max(0, Number(b.total_amount) - Number(b.advance_payment || 0)));
+function Barcode({ value, h }) {
+  return <div style={{ height: h }} className="w-full [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: barcodeSvgString(value) }} />;
+}
+function DeliveryLabel({ b, biz, big }) {
+  const code = b.docket_no || b.invoice_number;
+  const due = dueOf(b);
+  return (
+    <div className="flex h-full flex-col overflow-hidden border border-dashed border-[#9AA5BD] px-[4mm] py-[3mm]" style={{ fontFamily: "Arial, Helvetica, sans-serif", color: "#0F1B3D" }}>
+      <div className="flex items-center justify-between border-b-2 pb-[1.5mm]" style={{ borderColor: NAVY }}>
+        <Logo h={big ? 30 : 20} />
+        <div className="text-right"><div className={`font-extrabold tracking-[0.2em] ${big ? "text-[11pt]" : "text-[8pt]"}`} style={{ color: NAVY }}>DOORSTEP DELIVERY</div><div className={big ? "text-[8pt]" : "text-[6.5pt]"}>Bill {b.invoice_number} · {fmtDate(b.date)}</div></div>
+      </div>
+      <div className="mt-[2mm] px-[3mm]"><Barcode value={code} h={big ? "15mm" : "9mm"} /><div className={`text-center font-mono font-bold tracking-wider ${big ? "text-[10pt]" : "text-[7.5pt]"}`}>{code}</div></div>
+      <div className={`mt-[2mm] flex-1 rounded-[3px] border border-[#0F1B3D] ${big ? "px-[3mm] py-[2mm]" : "px-[2mm] py-[1mm]"}`}>
+        <div className={`font-bold tracking-[0.15em] ${big ? "text-[7.5pt]" : "text-[6pt]"}`} style={{ color: NAVY }}>DELIVER TO</div>
+        <div className={`font-extrabold leading-tight ${big ? "mt-1 text-[18pt]" : "text-[10pt]"}`}>{b.customer_company || b.customer_name || "Customer"}</div>
+        {b.customer_phone && <div className={`font-bold ${big ? "mt-1 text-[14pt]" : "text-[8pt]"}`}>☎ {b.customer_phone}</div>}
+        <div className={`leading-snug ${big ? "mt-2 text-[13pt]" : "text-[7.5pt]"}`} style={{ display: "-webkit-box", WebkitLineClamp: big ? 5 : 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{b.customer_address || "________________________________"}</div>
+      </div>
+      <div className={`mt-[2mm] flex items-stretch gap-[2mm] ${big ? "text-[9pt]" : "text-[7pt]"}`}>
+        <div className="flex-1 rounded-[3px] border border-[#0F1B3D] px-[2mm] py-[1mm]">Pieces: ______</div>
+        <div className="flex-1 rounded-[3px] px-[2mm] py-[1mm] text-center font-extrabold text-white" style={{ background: due > 0 ? RED : "#2E7D52" }}>{due > 0 ? `COLLECT ₹${due.toLocaleString("en-IN")}` : "PREPAID · PAID"}</div>
+      </div>
+      {big && (
+        <div className="mt-[2mm] grid grid-cols-3 gap-[2mm] text-[7.5pt]">
+          {["Received by (name)", "Signature", "Date & time"].map((x) => <div key={x} className="h-[13mm] rounded-[3px] border border-[#0F1B3D] px-[1.5mm] py-[0.5mm] font-bold" style={{ color: NAVY }}>{x}</div>)}
+        </div>
+      )}
+      <div className={`mt-[1.5mm] leading-snug text-[#55627F] ${big ? "text-[7.5pt]" : "text-[6pt]"}`}><b style={{ color: NAVY }}>From:</b> {biz.name || "DocuFast India"}, {biz.address} · {biz.phone}</div>
+    </div>
+  );
+}
+export function DeliveryLabelSheets({ bills, biz, size = 4, skip = 0 }) {
+  const [cols, rows] = LSIZES[size] || LSIZES[4];
   const per = cols * rows;
-  const labels = String(d.lines || "").split("\n").map((l) => l.trim()).filter(Boolean).flatMap((l) => Array.from({ length: Math.max(1, Number(d.copies) || 1) }, () => l.split("|").map((x) => x.trim())));
+  const slots = [...Array.from({ length: Math.min(Number(skip) || 0, per - 1) }, () => null), ...bills];
   const pages = [];
-  for (let i = 0; i < Math.max(1, labels.length); i += per) pages.push(labels.slice(i, i + per));
-  const small = cols === 3, tiny = rows >= 10;
+  for (let i = 0; i < Math.max(1, slots.length); i += per) pages.push(slots.slice(i, i + per));
   return (
     <>{pages.map((pg, pi) => (
-      <div key={pi} style={{ width: "210mm", height: "297mm", padding: "8mm", fontFamily: "Arial, Helvetica, sans-serif", color: "#0F1B3D", breakAfter: "page" }} className="bg-white">
+      <div key={pi} style={{ width: "210mm", height: "297mm", breakAfter: "page" }} className="bg-white">
         <div className="grid h-full" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}>
-          {Array.from({ length: per }, (_, i) => pg[i]).map((f, i) => (
-            <div key={i} className="flex flex-col overflow-hidden border border-dashed border-[#9AA5BD] px-[2.5mm] py-[1.5mm]">
-              {f && <>
-                <div className="flex items-center justify-between gap-1 border-b pb-[0.8mm]" style={{ borderColor: GOLD }}>
-                  <div className="min-w-0"><div className={`truncate font-extrabold ${small ? "text-[7pt]" : "text-[8.5pt]"}`} style={{ color: NAVY }}>{d.header}</div>{d.sub && !tiny && <div className={`truncate ${small ? "text-[5.5pt]" : "text-[6.5pt]"} font-semibold text-[#55627F]`}>{d.sub}</div>}</div>
-                  {d.stamp && <span className={`shrink-0 rounded-[2px] border px-1 font-extrabold tracking-wider ${small ? "text-[5pt]" : "text-[6.5pt]"}`} style={{ borderColor: RED, color: RED }}>{d.stamp}</span>}
-                </div>
-                <div className="flex flex-1 flex-col justify-center">
-                  <div className={`font-extrabold leading-tight ${tiny ? "text-[8pt]" : small ? "text-[9.5pt]" : "text-[13pt]"}`}>{f[0]}</div>
-                  {f.length > 1 && <div className={`font-semibold text-[#3B4A6B] ${small ? "text-[7pt]" : "text-[9pt]"}`}>{f.slice(1).join("  ·  ")}</div>}
-                </div>
-                <div className="flex items-end justify-between gap-1">
-                  {d.footer && !tiny ? <span className={`${small ? "text-[5.5pt]" : "text-[6.5pt]"} text-[#55627F]`}>{d.footer}</span> : <span />}
-                  {d.showLogo && <img src="/brand/docufast-logo.webp" alt="" style={{ height: small ? "3.2mm" : "4.2mm" }} />}
-                </div>
-              </>}
-            </div>
-          ))}
+          {Array.from({ length: per }, (_, i) => pg[i]).map((b, i) => <div key={i} className="overflow-hidden">{b ? <DeliveryLabel b={b} biz={biz} big={size === 4} /> : <div className="h-full border border-dashed border-[#E3E8F2]" />}</div>)}
         </div>
       </div>
     ))}</>
   );
 }
-export function LabelsTool({ initial }) {
-  const [d, setD] = useState(initial || LABELS_DEFAULT);
-  const set = (k) => (e) => setD({ ...d, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
-  const count = String(d.lines || "").split("\n").filter((l) => l.trim()).length * Math.max(1, Number(d.copies) || 1);
-  const per = (GRIDS[d.grid] || GRIDS["2x8"]).slice(0, 2).reduce((a, b) => a * b);
+export function DeliveryLabelsTool({ biz, preBills }) {
+  const [params] = useSearchParams();
+  const [bills, setBills] = useState(preBills || null);
+  const [sel, setSel] = useState(preBills ? preBills.map((b) => b.id) : []);
+  const [size, setSize] = useState(4);
+  const [skip, setSkip] = useState(0);
+  useEffect(() => {
+    if (preBills) return;
+    const reg = params.get("register");
+    supabase.from("biz_invoices").select(LABEL_BILL_COLS).in("delivery_status", ["pending", "out", "returned"]).neq("status", "cancelled").order("date", { ascending: false }).then(({ data }) => {
+      setBills(data || []);
+      setSel((data || []).filter((b) => (reg ? b.delivery_register_id === reg : b.delivery_status !== "out")).map((b) => b.id));
+    });
+  }, []);
+  const picked = (bills || []).filter((b) => sel.includes(b.id));
+  const per = (LSIZES[size] || LSIZES[4]).slice(0, 2).reduce((a, c) => a * c);
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div className="space-y-3">
-        <TemplateBar kind="labels" data={d} onLoad={(x) => setD({ ...LABELS_DEFAULT, ...x })} suggest={d.header} />
-        <Card title="Labels">
-          <div className="grid gap-2">
-            <label className={lbl}>Size<select className={inp} value={d.grid} onChange={set("grid")}>{Object.entries(GRIDS).map(([k, g]) => <option key={k} value={k}>{g[0]} × {g[1]} · {g[2]}</option>)}</select></label>
-            <label className={lbl}>Top line (on every label)<input className={inp} value={d.header} onChange={set("header")} /></label>
-            <label className={lbl}>Second line<input className={inp} value={d.sub} onChange={set("sub")} /></label>
-            <div className="grid grid-cols-2 gap-2"><label className={lbl}>Red tag (blank = none)<input className={inp} value={d.stamp} onChange={set("stamp")} /></label><label className={lbl}>Copies of each label<input className={inp} inputMode="numeric" value={d.copies} onChange={set("copies")} /></label></div>
-            <label className={lbl}>Bottom line<input className={inp} value={d.footer} onChange={set("footer")} /></label>
-            <label className="flex items-center gap-2 text-sm font-semibold text-navy"><input type="checkbox" checked={d.showLogo} onChange={set("showLogo")} className="h-4 w-4" /> DocuFast logo on each label</label>
-            <label className={lbl}>One label per line · big text | small text | small text<textarea rows={12} className={area + " font-mono text-xs"} value={d.lines} onChange={set("lines")} /></label>
-            <p className="text-xs font-semibold text-muted-foreground">{count} labels · {Math.max(1, Math.ceil(count / per))} A4 sheet{Math.ceil(count / per) > 1 ? "s" : ""}. Cut on the dotted lines.</p>
+        <Card title="Delivery labels" subtitle="For bills with doorstep delivery. The barcode is the docket number (or the bill number until the delivery register gives it one).">
+          <div className="grid grid-cols-2 gap-2">
+            <label className={lbl}>Size<select className={inp} value={size} onChange={(e) => setSize(Number(e.target.value))}>{Object.entries(LSIZES).map(([k, g]) => <option key={k} value={k}>{g[2]}</option>)}</select></label>
+            <label className={lbl}>Skip used labels on the sheet<input className={inp} inputMode="numeric" value={skip} onChange={(e) => setSkip(e.target.value.replace(/\D/g, ""))} /></label>
           </div>
+        </Card>
+        <Card flush title={`Bills (${picked.length} ticked · ${Math.max(1, Math.ceil((picked.length + (Number(skip) || 0)) / per))} sheet${Math.ceil((picked.length + (Number(skip) || 0)) / per) > 1 ? "s" : ""})`}>
+          {bills === null ? <p className="p-4 text-sm text-muted-foreground">Loading…</p> : bills.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No doorstep-delivery bills waiting. Bills saved with “Doorstep delivery” show here.</p> : (
+            <ul className="max-h-[520px] divide-y divide-border overflow-y-auto">
+              {bills.map((b) => (
+                <li key={b.id}><label className={`flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm ${sel.includes(b.id) ? "bg-[#FFF6DE]" : ""}`}>
+                  <input type="checkbox" checked={sel.includes(b.id)} onChange={() => setSel((xs) => (xs.includes(b.id) ? xs.filter((x) => x !== b.id) : [...xs, b.id]))} className="h-4 w-4" />
+                  <span className="w-20 font-bold text-blue-700">{b.invoice_number}</span>
+                  <span className="min-w-0 flex-1 truncate font-semibold text-navy">{b.customer_company || b.customer_name}</span>
+                  <span className="text-xs text-muted-foreground">{b.docket_no || "no docket yet"}</span>
+                </label></li>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
       <div className="space-y-3 xl:sticky xl:top-4 xl:self-start">
-        <button type="button" onClick={() => window.print()} className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-white"><Printer className="h-4 w-4" /> Print labels (A4)</button>
-        <Preview zoom={0.55}><LabelSheets d={d} /></Preview>
+        <button type="button" disabled={!picked.length} onClick={() => window.print()} className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-white disabled:opacity-50"><Printer className="h-4 w-4" /> Print {picked.length} label{picked.length === 1 ? "" : "s"} (A4)</button>
+        <Preview zoom={0.55}><DeliveryLabelSheets bills={picked} biz={biz} size={size} skip={skip} /></Preview>
       </div>
-      <PrintRoot page="A4 portrait"><LabelSheets d={d} /></PrintRoot>
+      <PrintRoot page="A4 portrait"><DeliveryLabelSheets bills={picked} biz={biz} size={size} skip={skip} /></PrintRoot>
     </div>
   );
 }
@@ -375,8 +409,8 @@ export default function BizPrintTemplates() {
   useEffect(() => { getBusiness().then(setBiz); }, []);
   return (
     <AdminLayout title="Envelopes, labels and letterhead" subtitle="Fill in, check the preview, print. Save what you use often as a template." wide>
-      <Tabs value={tab} onChange={(t) => setParams(t === "envelope" ? {} : { tab: t }, { replace: true })} className="mb-3" items={[["envelope", "Envelope"], ["labels", "Labels"], ["letter", "Letterhead"]]} />
-      {!biz ? <Card><p className="text-sm text-muted-foreground">Loading…</p></Card> : tab === "labels" ? <LabelsTool /> : tab === "letter" ? <LetterheadTool biz={biz} /> : <EnvelopeTool biz={biz} />}
+      <Tabs value={tab} onChange={(t) => setParams(t === "envelope" ? {} : { tab: t }, { replace: true })} className="mb-3" items={[["envelope", "Envelope"], ["labels", "Delivery labels"], ["letter", "Letterhead"]]} />
+      {!biz ? <Card><p className="text-sm text-muted-foreground">Loading…</p></Card> : tab === "labels" ? <DeliveryLabelsTool biz={biz} /> : tab === "letter" ? <LetterheadTool biz={biz} /> : <EnvelopeTool biz={biz} />}
     </AdminLayout>
   );
 }
