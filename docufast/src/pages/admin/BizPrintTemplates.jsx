@@ -235,12 +235,12 @@ export function EnvelopeTool({ biz, initial }) {
 // register is made), the customer's address, bill number and the amount to collect. 4 or 8 on one
 // A4 sheet; "skip" leaves used labels empty on a part-used sheet.
 const LABEL_BILL_COLS = "id,invoice_number,date,customer_name,customer_company,customer_phone,customer_address,total_amount,advance_payment,status,delivery_status,docket_no,delivery_register_id";
-const LSIZES = { 4: [2, 2, "4 per sheet · large (A6)"], 8: [2, 4, "8 per sheet · medium"] };
+const LSIZES = { "4p": [2, 2, "4 per sheet · large, with signature boxes", true], 4: [2, 2, "4 per sheet · large, no signature boxes"], 8: [2, 4, "8 per sheet · medium"] };
 const dueOf = (b) => (b.status === "paid" ? 0 : Math.max(0, Number(b.total_amount) - Number(b.advance_payment || 0)));
 function Barcode({ value, h }) {
   return <div style={{ height: h }} className="w-full [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: barcodeSvgString(value) }} />;
 }
-function DeliveryLabel({ b, biz, big }) {
+function DeliveryLabel({ b, biz, big, proof }) {
   const code = b.docket_no || b.invoice_number;
   const due = dueOf(b);
   return (
@@ -260,7 +260,7 @@ function DeliveryLabel({ b, biz, big }) {
         <div className="flex-1 rounded-[3px] border border-[#0F1B3D] px-[2mm] py-[1mm]">Pieces: ______</div>
         <div className="flex-1 rounded-[3px] px-[2mm] py-[1mm] text-center font-extrabold text-white" style={{ background: due > 0 ? RED : "#2E7D52" }}>{due > 0 ? `COLLECT ₹${due.toLocaleString("en-IN")}` : "PREPAID · PAID"}</div>
       </div>
-      {big && (
+      {big && proof && (
         <div className="mt-[2mm] grid grid-cols-3 gap-[2mm] text-[7.5pt]">
           {["Received by (name)", "Signature", "Date & time"].map((x) => <div key={x} className="h-[13mm] rounded-[3px] border border-[#0F1B3D] px-[1.5mm] py-[0.5mm] font-bold" style={{ color: NAVY }}>{x}</div>)}
         </div>
@@ -269,8 +269,8 @@ function DeliveryLabel({ b, biz, big }) {
     </div>
   );
 }
-export function DeliveryLabelSheets({ bills, biz, size = 4, skip = 0 }) {
-  const [cols, rows] = LSIZES[size] || LSIZES[4];
+export function DeliveryLabelSheets({ bills, biz, size = "4p", skip = 0 }) {
+  const [cols, rows, , proof] = LSIZES[size] || LSIZES["4p"];
   const per = cols * rows;
   const slots = [...Array.from({ length: Math.min(Number(skip) || 0, per - 1) }, () => null), ...bills];
   const pages = [];
@@ -279,7 +279,7 @@ export function DeliveryLabelSheets({ bills, biz, size = 4, skip = 0 }) {
     <>{pages.map((pg, pi) => (
       <div key={pi} style={{ width: "210mm", height: "297mm", breakAfter: "page" }} className="bg-white">
         <div className="grid h-full" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}>
-          {Array.from({ length: per }, (_, i) => pg[i]).map((b, i) => <div key={i} className="overflow-hidden">{b ? <DeliveryLabel b={b} biz={biz} big={size === 4} /> : <div className="h-full border border-dashed border-[#E3E8F2]" />}</div>)}
+          {Array.from({ length: per }, (_, i) => pg[i]).map((b, i) => <div key={i} className="overflow-hidden">{b ? <DeliveryLabel b={b} biz={biz} big={cols * rows === 4} proof={!!proof} /> : <div className="h-full border border-dashed border-[#E3E8F2]" />}</div>)}
         </div>
       </div>
     ))}</>
@@ -289,7 +289,7 @@ export function DeliveryLabelsTool({ biz, preBills }) {
   const [params] = useSearchParams();
   const [bills, setBills] = useState(preBills || null);
   const [sel, setSel] = useState(preBills ? preBills.map((b) => b.id) : []);
-  const [size, setSize] = useState(4);
+  const [size, setSize] = useState("4p");
   const [skip, setSkip] = useState(0);
   useEffect(() => {
     if (preBills) return;
@@ -300,13 +300,13 @@ export function DeliveryLabelsTool({ biz, preBills }) {
     });
   }, []);
   const picked = (bills || []).filter((b) => sel.includes(b.id));
-  const per = (LSIZES[size] || LSIZES[4]).slice(0, 2).reduce((a, c) => a * c);
+  const per = (LSIZES[size] || LSIZES["4p"]).slice(0, 2).reduce((a, c) => a * c);
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div className="space-y-3">
         <Card title="Delivery labels" subtitle="For bills with doorstep delivery. The barcode is the docket number (or the bill number until the delivery register gives it one).">
           <div className="grid grid-cols-2 gap-2">
-            <label className={lbl}>Size<select className={inp} value={size} onChange={(e) => setSize(Number(e.target.value))}>{Object.entries(LSIZES).map(([k, g]) => <option key={k} value={k}>{g[2]}</option>)}</select></label>
+            <label className={lbl}>Size<select className={inp} value={size} onChange={(e) => setSize(e.target.value)}>{Object.entries(LSIZES).map(([k, g]) => <option key={k} value={k}>{g[2]}</option>)}</select></label>
             <label className={lbl}>Skip used labels on the sheet<input className={inp} inputMode="numeric" value={skip} onChange={(e) => setSkip(e.target.value.replace(/\D/g, ""))} /></label>
           </div>
         </Card>
