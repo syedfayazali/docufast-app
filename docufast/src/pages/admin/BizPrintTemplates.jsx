@@ -235,7 +235,7 @@ export function EnvelopeTool({ biz, initial }) {
 // register is made), the customer's address, bill number and the amount to collect. 4 or 8 on one
 // A4 sheet; "skip" leaves used labels empty on a part-used sheet.
 const LABEL_BILL_COLS = "id,invoice_number,date,customer_name,customer_company,customer_phone,customer_address,total_amount,advance_payment,status,delivery_status,docket_no,delivery_register_id";
-const LSIZES = { "4p": [2, 2, "4 per sheet · large, with signature boxes", true], 4: [2, 2, "4 per sheet · large, no signature boxes"], 8: [2, 4, "8 per sheet · medium"] };
+const LSIZES = { L4s: [2, 2, "4 per sheet · large, with signature boxes", true], L4: [2, 2, "4 per sheet · large, no signature boxes"], L8: [2, 4, "8 per sheet · medium"] };
 const dueOf = (b) => (b.status === "paid" ? 0 : Math.max(0, Number(b.total_amount) - Number(b.advance_payment || 0)));
 function Barcode({ value, h }) {
   return <div style={{ height: h }} className="w-full [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: barcodeSvgString(value) }} />;
@@ -269,8 +269,8 @@ function DeliveryLabel({ b, biz, big, proof }) {
     </div>
   );
 }
-export function DeliveryLabelSheets({ bills, biz, size = "4p", skip = 0 }) {
-  const [cols, rows, , proof] = LSIZES[size] || LSIZES["4p"];
+export function DeliveryLabelSheets({ bills, biz, size = "L4s", skip = 0 }) {
+  const [cols, rows, , proof] = LSIZES[size] || LSIZES.L4s;
   const per = cols * rows;
   const slots = [...Array.from({ length: Math.min(Number(skip) || 0, per - 1) }, () => null), ...bills];
   const pages = [];
@@ -289,7 +289,7 @@ export function DeliveryLabelsTool({ biz, preBills }) {
   const [params] = useSearchParams();
   const [bills, setBills] = useState(preBills || null);
   const [sel, setSel] = useState(preBills ? preBills.map((b) => b.id) : []);
-  const [size, setSize] = useState("4p");
+  const [size, setSize] = useState("L4s");
   const [skip, setSkip] = useState(0);
   useEffect(() => {
     if (preBills) return;
@@ -300,7 +300,7 @@ export function DeliveryLabelsTool({ biz, preBills }) {
     });
   }, []);
   const picked = (bills || []).filter((b) => sel.includes(b.id));
-  const per = (LSIZES[size] || LSIZES["4p"]).slice(0, 2).reduce((a, c) => a * c);
+  const per = (LSIZES[size] || LSIZES.L4s).slice(0, 2).reduce((a, c) => a * c);
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div className="space-y-3">
