@@ -4,11 +4,32 @@
 // payment_link.paid (WhatsApp payment links), and set a webhook secret (=> RAZORPAY_WEBHOOK_SECRET).
 import { adminClient, env, handler, readRawBody, send, HttpError, verifyWebhookSignature, settleOrder, settlePaymentLink, razorpay } from './_lib/core.js';
 import { settleShipmentOrder } from './_lib/shipping.js';
+import { verifyWorkerSignature, readBankMail, parseHdfcCredit, recordCredit } from './_lib/upi.js';
 
 // We need the untouched raw body to check the signature.
 export const config = { api: { bodyParser: false } };
 
+const MAIL_MAX = 512 * 1024;
+async function readBuffer(req) {
+  const chunks = []; let n = 0;
+  for await (const c of req) { const b = typeof c === 'string' ? Buffer.from(c) : c; n += b.length; if (n > MAIL_MAX) throw new HttpError(413, 'Too big'); chunks.push(b); }
+  return Buffer.concat(chunks);
+}
+
+// POST /api/upi-mail (vercel.json rewrite to ?mail=1): an HDFC credit e-mail from our Cloudflare worker.
+async function upiMail(req, res) {
+  const raw = await readBuffer(req);
+  if (!verifyWorkerSignature(req.headers, raw)) throw new HttpError(401, 'Not signed');
+  const { text } = await readBankMail(raw);
+  const credit = parseHdfcCredit(text);
+  if (!credit) return send(res, 200, { ignored: 'not a UPI credit' });
+  const r = await recordCredit(adminClient(), credit);
+  console.log('[upi-mail]', credit.ref, credit.amount, r.duplicate ? 'duplicate' : r.matched ? 'matched' : 'unmatched');
+  return send(res, 200, r);
+}
+
 export default handler(['POST'], async (req, res) => {
+  if (req.query?.mail) return upiMail(req, res);
   const rawBody = await readRawBody(req);
   const ok = verifyWebhookSignature({
     rawBody,

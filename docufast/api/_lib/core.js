@@ -231,14 +231,14 @@ export async function settlePaymentLink({ admin, linkId, fetchImpl = fetch }) {
   return markPaid({ admin, pay, orderId: link.order_id || null, rzpPaymentId: captured?.payment_id || null });
 }
 
-async function markPaid({ admin, pay, orderId, rzpPaymentId }) {
+export async function markPaid({ admin, pay, orderId = null, rzpPaymentId = null, method = 'razorpay', utr = null }) {
   const { data: updated, error: upErr } = await admin
     .from('payments')
     .update({
       status: 'Paid',
-      payment_method: 'razorpay',
-      razorpay_order_id: orderId,
-      razorpay_payment_id: rzpPaymentId,
+      payment_method: method,
+      ...(method === 'razorpay' ? { razorpay_order_id: orderId, razorpay_payment_id: rzpPaymentId } : {}),
+      ...(utr ? { utr, upi_ref: utr } : {}),
       paid_at: new Date().toISOString(),
     })
     .eq('id', pay.id)

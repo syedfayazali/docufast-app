@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Copy, Check, Phone, Globe, ShieldCheck, Lock} from "lucide-react";
+import { Copy, Check, Phone, Globe, ShieldCheck, Lock, Smartphone } from "lucide-react";
+import DocuFastPay from "@/components/DocuFastPay";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
 import { QRCodeSVG } from "qrcode.react";
@@ -52,6 +53,10 @@ export default function Pay() {
   const [payError, setPayError] = useState("");
   const [payNote, setPayNote] = useState("");
   const [showManual, setShowManual] = useState(false);
+  // DocuFast Pay (UPI straight to our bank, confirmed from the bank's credit e-mail)
+  const [dfpay, setDfpay] = useState(false);
+  const [upiOff, setUpiOff] = useState(false);
+  const [showCard, setShowCard] = useState(false);
 
   const loadData = React.useCallback(() => {
     if (!user) return Promise.resolve();
@@ -74,6 +79,18 @@ export default function Pay() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const dfpayPost = React.useCallback(async (body) => {
+    try { return await authedPost("/api/create-order", { application_id: application?.id, ...body }); }
+    catch (e) { if (/not available/i.test(e.message || "")) { setUpiOff(true); setDfpay(false); } throw e; }
+  }, [application?.id]);
+  const dfpayRefresh = React.useCallback(() => { loadData(); }, [loadData]);
+  const [wasPaid, setWasPaid] = useState(null);
+  useEffect(() => {
+    const p = payment?.status === "Paid";
+    if (wasPaid === false && p && dfpay) playTone("payment-done");
+    if (payment) setWasPaid(p);
+  }, [payment, wasPaid, dfpay]);
 
   // Online payment (Razorpay): UPI, cards, net banking, wallets.
   const payOnline = async () => {
@@ -190,7 +207,7 @@ export default function Pay() {
   };
 
   // Paid: this is the confirmation screen of the whole application.
-  if (paid) {
+  if (paid && !dfpay) {   // DocuFast Pay shows its own tick first
     return (
       <div className="min-h-screen bg-secondary/40">
         <Header back="/orders" title="Payment received" />
@@ -278,27 +295,39 @@ export default function Pay() {
                 <p className="mt-1 text-[11px] text-muted-foreground">
                   {application.service_name} · {application.reference}
                 </p>
-                <button
-                  onClick={payOnline}
-                  disabled={paying}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-bold text-navy disabled:opacity-60"
-                >
-                  {paying ? (
-                    <>
-                      <DocSpinner className="h-4 w-4" /> Processing…
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="h-4 w-4" /> Pay ₹{amount} securely
-                    </>
-                  )}
-                </button>
+                {!upiOff && (
+                  <button onClick={() => setDfpay(true)}
+                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gold px-4 py-3 text-sm font-bold text-navy">
+                    <Smartphone className="h-4 w-4" /> Pay ₹{amount} with UPI
+                  </button>
+                )}
+                {(upiOff || showCard) && (
+                  <button
+                    onClick={payOnline}
+                    disabled={paying}
+                    className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-60 ${upiOff ? "bg-gold text-navy" : "border border-border bg-white text-navy"}`}
+                  >
+                    {paying ? (<><DocSpinner className="h-4 w-4" /> Processing…</>) : (<><Lock className="h-4 w-4" /> Pay ₹{amount} by card, net banking or wallet</>)}
+                  </button>
+                )}
+                {!upiOff && !showCard && (
+                  <button onClick={() => setShowCard(true)} className="mx-auto mt-3 block text-[12px] font-semibold text-muted-foreground underline">Pay by card or net banking instead</button>
+                )}
+                <DocuFastPay
+                  open={dfpay}
+                  onClose={() => setDfpay(false)}
+                  amount={amount}
+                  service={application.service_name}
+                  reference={application.reference}
+                  paid={payment?.status === "Paid"}
+                  utr={payment?.upi_ref || payment?.utr}
+                  post={dfpayPost}
+                  refresh={dfpayRefresh}
+                  onCard={() => { setDfpay(false); setShowCard(true); payOnline(); }}
+                />
                 {payError && <p className="mt-2 text-[11px] font-medium text-red-600">{payError}</p>}
                 {payNote && <p className="mt-2 text-[11px] font-medium text-emerald-700">{payNote}</p>}
                 <p className="mt-2 text-center text-[11px] text-muted-foreground">
-                  UPI, cards, net banking &amp; wallets · Secured by Razorpay
-                </p>
-                <p className="mt-1 text-center text-[11px] text-muted-foreground">
                   Your application is submitted to our team as soon as payment is confirmed.
                 </p>
               </>

@@ -6,6 +6,7 @@ import { CreditCard, TrendingUp, ShieldCheck, X, Eye } from "lucide-react";
 import { backend } from "@/api/backend";
 import { Image } from "@/components/ui/image";
 import { pushNotify } from "@/lib/push";
+import { supabase } from "@/lib/supabase";
 
 const fmtDate = (d) =>
   d
@@ -92,9 +93,10 @@ export default function AdminPayments() {
         <KStat label="Official fees (info only)" value={`₹${Number(totalGovt || 0).toLocaleString("en-IN")}`} hint="Paid to departments, not to us" icon={CreditCard} tone="sky" />
       </StatGrid>
       <Toolbar className="mt-4">
-        <Tabs value={filter} onChange={setFilter} items={["All", "Paid", "Pending", "Refunded", "Failed"].map((f) => [f, f])} />
+        <Tabs value={filter} onChange={setFilter} items={["All", "Paid", "Pending", "Refunded", "Failed", "DocuFast Pay"].map((f) => [f, f])} />
         <SearchBox value={query} onChange={setQuery} placeholder="Payment ID, customer, application or UTR" />
       </Toolbar>
+      {filter === "DocuFast Pay" ? <UpiCredits payments={payments} onMatched={reload} /> : (
       <div className="space-y-2.5">
         {loading ? (
           <div className="rounded-2xl border border-border bg-white p-4 shadow-card text-sm text-muted-foreground">
@@ -186,6 +188,7 @@ export default function AdminPayments() {
           ))
         )}
       </div>
+      )}
     </AdminLayout>
   );
 }
@@ -207,6 +210,69 @@ function Breakdown({ label, value, tone, bold }) {
     <div className="rounded-xl bg-secondary/60 py-2">
       <p className={`text-sm ${bold ? "font-bold" : "font-semibold"} ${tone}`}>₹{value}</p>
       <p className="text-[10px] text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+// DocuFast Pay: every HDFC credit e-mail we received, and the ones waiting for the office to match.
+const CLUE = { ref: "UPI ref from app", ref4: "last 4 digits", name: "name", phone: "phone", app: "UPI app", known: "saved payer", office: "office" };
+function UpiCredits({ payments, onMatched }) {
+  const [rows, setRows] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const load = React.useCallback(() => {
+    supabase.from("upi_credits").select("*").order("received_at", { ascending: false }).limit(100)
+      .then(({ data, error }) => { if (error) setErr(error.message); setRows(data || []); });
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const match = async (c, paymentId) => {
+    setBusy(c.id); setErr("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const r = await fetch("/api/create-order", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token}` }, body: JSON.stringify({ method: "upi-match", credit_id: c.id, payment_id: paymentId }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "Could not match");
+      load(); onMatched?.();
+    } catch (e) { setErr(e.message); } finally { setBusy(""); }
+  };
+  if (!rows) return <div className="rounded-2xl border border-border bg-white p-4 text-sm text-muted-foreground shadow-card">Loading…</div>;
+  const open = rows.filter((c) => c.status === "unmatched");
+  return (
+    <div className="space-y-2.5">
+      {err && <p className="text-xs font-medium text-red-600">{err}</p>}
+      <p className="text-[12px] text-muted-foreground">{open.length ? `${open.length} payment${open.length > 1 ? "s" : ""} to check.` : "Nothing to check."} Bank credit e-mails of the last days; "Ignored" ones matched no online order (counter payments).</p>
+      {rows.length === 0 && <EmptyState icon={CreditCard} title="No UPI credits yet" description="They appear here when HDFC's credit e-mails arrive." />}
+      {rows.map((c) => {
+        const cands = (c.match_info?.candidates || []);
+        const same = payments.filter((p) => p.status === "Pending" && Number(p.total) === Number(c.amount) && !cands.some((x) => x.payment_id === p.id));
+        return (
+          <div key={c.id} className="rounded-2xl border border-border bg-white p-4 shadow-card">
+            <div className="flex items-center justify-between">
+              <span className="font-heading text-base font-bold text-navy">₹{Number(c.amount).toFixed(2)}</span>
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${c.status === "matched" ? "bg-emerald-100 text-emerald-700" : c.status === "unmatched" ? "bg-amber-100 text-amber-700" : "bg-secondary text-muted-foreground"}`}>
+                {c.status === "matched" ? "Matched" : c.status === "unmatched" ? "To check" : "Ignored"}
+              </span>
+            </div>
+            <p className="mt-1 text-[12px] font-semibold text-foreground">{c.sender_name || "Unknown sender"} <span className="font-mono font-normal text-muted-foreground">{c.sender_vpa}</span></p>
+            <p className="text-[11px] text-muted-foreground">UPI ref <span className="font-mono">{c.upi_ref}</span> · {new Date(c.received_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
+            {c.status === "matched" && (
+              <p className="mt-1 text-[11px] text-emerald-700">Order {payments.find((p) => p.id === c.payment_id)?.application_ref || c.payment_id}{c.match_info?.clues ? ` · by ${c.match_info.clues.map((k) => CLUE[k] || k).join(", ")}` : ""}</p>
+            )}
+            {c.note && c.status !== "matched" && <p className="mt-1 text-[11px] text-amber-700">{c.note}</p>}
+            {c.status !== "matched" && (cands.length > 0 || same.length > 0) && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {[...cands.map((x) => ({ id: x.payment_id, label: x.ref, clues: x.clues })), ...same.map((p) => ({ id: p.id, label: p.application_ref, clues: [] }))]
+                  .filter((x) => payments.some((p) => p.id === x.id && p.status !== "Paid"))
+                  .map((x) => (
+                    <button key={x.id} disabled={busy === c.id} onClick={() => match(c, x.id)}
+                      className="rounded-lg border border-emerald-300 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">
+                      Match to {x.label || "order"} {payments.find((p) => p.id === x.id)?.customer_name ? `· ${payments.find((p) => p.id === x.id).customer_name}` : ""}{x.clues?.length ? ` (${x.clues.map((k) => CLUE[k] || k).join(", ")})` : ""}
+                    </button>
+                  ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

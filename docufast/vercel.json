@@ -5,6 +5,10 @@
       "destination": "/api/print-push?admin=:path*"
     },
     {
+      "source": "/api/upi-mail",
+      "destination": "/api/razorpay-webhook?mail=1"
+    },
+    {
       "source": "/share-target",
       "destination": "/api/share-target"
     },
