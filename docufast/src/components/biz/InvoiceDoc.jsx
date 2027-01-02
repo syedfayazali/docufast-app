@@ -41,17 +41,17 @@ export default function InvoiceDoc({ bill, biz }) {
   const delivers = bill.delivery_through && bill.delivery_through !== "self_pickup";
   const payStatus = isQuote ? "" : bill.status === "paid" || (due === 0 && total > 0) ? "Paid in full" : paid > 0 ? (delivers ? "Part paid · balance on delivery" : "Part paid · balance at pickup") : "Not paid yet";
 
-  const cell = "border-b border-[#E3E8F2] px-2 py-2.5 align-top";
+  const cell = "inv-cell border-b border-[#E3E8F2] px-2 py-2.5 align-top";
   return (
     <div className="invoice-doc mx-auto flex w-full max-w-[210mm] flex-col bg-white text-[#0F1B3D] shadow-card print:max-w-none print:shadow-none" style={{ fontFamily: "Inter, system-ui, sans-serif", minHeight: "297mm" }}>
       <div className="flex h-1.5"><span className="flex-[3]" style={{ background: NAVY }} /><span className="flex-1 bg-[#F5A623]" /></div>
 
-      <div className="flex flex-1 flex-col px-6 pt-8 sm:px-10">
+      <div className="inv-body flex flex-1 flex-col px-6 pt-8 sm:px-10">
         {/* Header: logo + our details | title, number, date */}
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1.5">
             <span className="relative inline-block self-start pr-2.5">
-              <img src="/brand/docufast-logo.webp" alt="DocuFast India" className="block h-[52px] w-auto" />
+              <img src="/brand/docufast-logo.webp" alt="DocuFast India" className="inv-logo block h-[52px] w-auto" />
               <sup className="absolute right-0.5 top-[6px] text-[11px] font-bold" style={{ color: NAVY }}>™</sup>
             </span>
             {tagline && <span className="text-[11px] font-semibold" style={{ color: NAVY }}>{tagline.slice(0, tagline.length - tagGold.length)}<span className="text-[#D99A00]">{tagGold}</span></span>}
@@ -76,7 +76,7 @@ export default function InvoiceDoc({ bill, biz }) {
         </header>
 
         {/* Billed to · Payment · Balance due */}
-        <section className="mt-6 grid overflow-hidden rounded-[6px] border border-[#D5DCE8] sm:grid-cols-[1fr_1fr_240px]">
+        <section className="inv-gap mt-6 grid overflow-hidden rounded-[6px] border border-[#D5DCE8] sm:grid-cols-[1fr_1fr_240px]">
           <div className="p-3.5 px-4">
             <div className={L}>{isQuote ? "Prepared for" : "Billed to"}</div>
             {b2b ? (
@@ -129,7 +129,7 @@ export default function InvoiceDoc({ bill, biz }) {
         </section>
 
         {/* Services */}
-        <table className="mt-6 w-full border-collapse text-[11.5px]">
+        <table className="inv-gap mt-6 w-full border-collapse text-[11.5px]">
           <thead>
             <tr className="text-[9.5px] uppercase tracking-[0.12em] text-[#6B7896]" style={{ borderBottom: "1.5px solid #0F1B3D" }}>
               <th className="w-7 px-2 py-2 text-left">#</th>
@@ -163,7 +163,7 @@ export default function InvoiceDoc({ bill, biz }) {
         </table>
 
         {/* Words + pay | totals (right edge = Amount column edge) */}
-        <section className="mt-5 flex flex-wrap items-start justify-between gap-6 px-2 sm:flex-nowrap">
+        <section className="inv-gap mt-5 flex flex-wrap items-start justify-between gap-6 px-2 sm:flex-nowrap">
           <div className="flex min-w-[240px] flex-1 flex-col gap-3">
             <div><div className={L}>Amount in words</div><div className="mt-1 text-[11.5px] font-semibold">{amountInWords(total)}</div></div>
             {gstOn && (
@@ -179,7 +179,7 @@ export default function InvoiceDoc({ bill, biz }) {
                 : { v: biz?.app_url || "https://app.docufastindia.com", t: "Get the DocuFast app", l: ["Track your orders, reorder in one tap,", "and keep your documents safe."] };
               return (
                 <div className="flex items-center gap-3.5 rounded-[6px] border border-[#D5DCE8] p-3">
-                  <QRCodeSVG value={qr.v} size={84} level="M" fgColor={NAVY} className="shrink-0 bg-white" />
+                  <QRCodeSVG value={qr.v} size={84} className="inv-qr shrink-0 bg-white" level="M" fgColor={NAVY} />
                   <div className="flex flex-col gap-0.5 text-[10.5px] leading-relaxed text-[#3B4A6B]">
                     <b className="text-[12px] text-[#0F1B3D]">{qr.t}</b>
                     {qr.l.map((x) => <span key={x}>{x}</span>)}
@@ -211,7 +211,7 @@ export default function InvoiceDoc({ bill, biz }) {
         </section>
 
         {/* Order summary · stamp and signature */}
-        <section className="mt-7 grid gap-6 border-t border-[#D5DCE8] px-2 pt-4 sm:grid-cols-[1fr_262px]">
+        <section className="inv-gap mt-7 grid gap-6 border-t border-[#D5DCE8] px-2 pt-4 sm:grid-cols-[1fr_262px]">
           <div>
             <div>
               <div className={L}>{isQuote ? "Quotation summary" : "Order summary"}</div>
@@ -223,8 +223,8 @@ export default function InvoiceDoc({ bill, biz }) {
               </tbody></table>
             </div>
             {String(biz?.review_url || "").trim() && (
-              <div className="mt-4 flex items-center gap-3 rounded-[6px] border border-[#D5DCE8] p-2.5 pr-4">
-                <QRCodeSVG value={String(biz.review_url).trim()} size={64} level="M" fgColor="#0F1B3D" className="shrink-0" />
+              <div className="inv-review mt-4 flex items-center gap-3 rounded-[6px] border border-[#D5DCE8] p-2.5 pr-4">
+                <QRCodeSVG value={String(biz.review_url).trim()} size={64} level="M" fgColor="#0F1B3D" className="inv-qr2 shrink-0" />
                 <div className="text-[10.5px] leading-snug text-[#3B4A6B]">
                   <p className="m-0 text-[12px] font-bold text-[#0F1B3D]">Write us a review on <span className="font-extrabold"><span className="text-[#4285F4]">G</span><span className="text-[#EA4335]">o</span><span className="text-[#FBBC05]">o</span><span className="text-[#4285F4]">g</span><span className="text-[#34A853]">l</span><span className="text-[#EA4335]">e</span></span></p>
                   <p className="m-0 text-[13px] tracking-[2px] text-[#F5A623]">★★★★★</p>
@@ -235,12 +235,12 @@ export default function InvoiceDoc({ bill, biz }) {
           </div>
           <div className="flex flex-col items-center text-center">
             <span className="text-[10px] font-semibold text-[#3B4A6B]">For {biz?.name ? biz.name.replace(/^DocuFast/, "DocuFast™") : "DocuFast™ India"}</span>
-            <img src="/brand/docufast-stamp.webp" alt="DocuFast India stamp" className="my-1 h-[108px] w-auto" style={{ mixBlendMode: "multiply" }} />
+            <img src="/brand/docufast-stamp.webp" alt="DocuFast India stamp" className="inv-stamp my-1 h-[108px] w-auto" style={{ mixBlendMode: "multiply" }} />
             <span className="w-40 border-t border-[#0F1B3D] pt-1 text-[10px] font-semibold text-[#0F1B3D]">Authorised signatory</span>
           </div>
         </section>
 
-        <section className="mt-auto pt-6">
+        <section className="inv-end mt-auto pt-6">
           <div className="flex flex-wrap items-end justify-between gap-4 border-t border-[#D5DCE8] pt-3">
             <div className="max-w-[470px] text-[9.5px] leading-relaxed text-[#55627F]">
               {incGovt > 0 && <p className="m-0">Government fees are paid to the department on your behalf; GST does not apply to them. Approval and timelines depend on the department.</p>}
@@ -253,7 +253,7 @@ export default function InvoiceDoc({ bill, biz }) {
           </div>
         </section>
       </div>
-      <footer className="mt-4 flex flex-wrap items-center justify-between gap-2 px-6 py-2.5 text-[9.5px] text-[#C7D0E8] sm:px-10" style={{ background: NAVY }}>
+      <footer className="inv-foot mt-4 flex flex-wrap items-center justify-between gap-2 px-6 py-2.5 text-[9.5px] text-[#C7D0E8] sm:px-10" style={{ background: NAVY }}>
         <span>{[biz?.phone, biz?.email, biz?.website].filter(Boolean).join("  |  ")}</span>
         <span className="text-[11px] font-semibold text-white">Documents Made Easy, <span className="text-[#F5A623]">Delivered To You.</span></span>
       </footer>
