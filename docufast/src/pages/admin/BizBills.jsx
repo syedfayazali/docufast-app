@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/AdminLayout";
 import { Card, Badge, Tabs, SearchBox, Toolbar, StatGrid, Stat, Empty } from "@/components/admin/ui";
-import { FileText, Plus, Trash2, Printer, MessageCircle, ArrowLeft, Receipt, Pencil, Copy, Bookmark, X, Truck } from "lucide-react";
+import { FileText, Plus, Trash2, Printer, Download, MessageCircle, ArrowLeft, Receipt, Pencil, Copy, Bookmark, X, Truck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useStaffAccess } from "@/lib/staffAccess";
 import { dfAlert, dfConfirm } from "@/lib/dialog";
@@ -171,7 +171,8 @@ export function BizBillView() {
   const [bill, setBill] = useState(null);
   const [biz, setBiz] = useState(null);
   const [events, setEvents] = useState([]);
-  const { ref: printRef, print: printBill } = useInvoicePrint();
+  const { ref: printRef, print: printBill, download: downloadBill } = useInvoicePrint();
+  const [dl, setDl] = useState(false);
   useEffect(() => {
     supabase.from("biz_invoices").select("*").eq("id", id).maybeSingle().then(({ data }) => setBill(data || false));
     supabase.from("biz_delivery_events").select("event,at,rider_name,note").eq("bill_id", id).order("at").then(({ data }) => setEvents(data || []));
@@ -213,7 +214,8 @@ export function BizBillView() {
     <AdminLayout title={`${bill.document_type === "quotation" ? "Quotation" : "Bill"} ${bill.invoice_number}`} subtitle={`${bill.customer_name || "Walk-in"} · ${fmtDate(bill.date)}`} wide
       action={<Link to="/admin-bills" className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-white px-3 text-sm font-bold text-navy print:hidden"><ArrowLeft className="h-4 w-4" /> All bills</Link>}>
       <div className="mb-4 flex flex-wrap gap-2 print:hidden">
-        <button type="button" onClick={printBill} className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-white"><Printer className="h-4 w-4" /> Print or save PDF</button>
+        <button type="button" onClick={printBill} className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-sm font-bold text-white"><Printer className="h-4 w-4" /> Print</button>
+        <button type="button" disabled={dl} onClick={async () => { setDl(true); try { await downloadBill(`${bill.invoice_number}${bill.customer_company || bill.customer_name ? " - " + String(bill.customer_company || bill.customer_name).replace(/[\\/:*?"<>|]/g, "").slice(0, 40) : ""}.pdf`); } catch (e) { dfAlert("Could not make the PDF. Use Print and choose Save as PDF."); } setDl(false); }} className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-white px-4 text-sm font-bold text-navy disabled:opacity-60"><Download className="h-4 w-4" /> {dl ? "Making PDF…" : "Download PDF"}</button>
         <button type="button" onClick={wa} className="inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white"><MessageCircle className="h-4 w-4" /> Send on WhatsApp</button>
         {can("crm", "act") && bill.document_type === "invoice" && bill.status !== "paid" && bill.status !== "cancelled" && ["cash", "upi"].map((m) => (
           <button key={m} type="button" onClick={() => markPaid(m)} className="h-11 rounded-xl border border-emerald-300 bg-white px-4 text-sm font-bold text-emerald-800">Paid by {m.toUpperCase()}</button>

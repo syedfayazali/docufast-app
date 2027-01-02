@@ -90,6 +90,70 @@ export function fitInvoice(root) {
   return { level, scale: z / BASE };
 }
 
+
+// Download the invoice as an A4 PDF, laid out like the printout: one page when it fits (shrunk up
+// to 80% if needed), otherwise more pages, cut only between table rows.
+export async function downloadInvoice(root, fileName) {
+  const doc = root?.querySelector(".invoice-doc");
+  if (!doc) return;
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+  const SCALE = 2;
+  const oldMin = doc.style.minHeight; doc.style.minHeight = "0";   // same layout as the copy below
+  try { return await makePdf(doc, html2canvas, jsPDF, SCALE, fileName); } finally { doc.style.minHeight = oldMin; }
+}
+
+async function makePdf(doc, html2canvas, jsPDF, SCALE, fileName) {
+  const canvas = await html2canvas(doc, {
+    scale: SCALE, backgroundColor: "#ffffff", useCORS: true, logging: false, windowWidth: Math.ceil(DOC_W),
+    onclone: async (d) => {
+      const r = d.querySelector(".invoice-print-root");
+      if (r) { r.style.position = "static"; r.style.left = "0"; r.style.visibility = "visible"; r.style.zoom = "1"; }
+      const x = d.querySelector(".invoice-print-root .invoice-doc");
+      if (x) x.style.minHeight = "0";
+      // everything in the copy must be visible (the QR codes inherit the copy's hidden state otherwise)
+      const st = d.createElement("style"); st.textContent = ".invoice-print-root, .invoice-print-root * { visibility: visible !important; }"; d.head.appendChild(st);
+    },
+  });
+  // html2canvas leaves the QR codes (inline SVG) blank: paint each one onto the picture ourselves
+  const box = doc.getBoundingClientRect();
+  await Promise.all([...doc.querySelectorAll("svg")].map(async (svg) => {
+    const r = svg.getBoundingClientRect(); if (!r.width) return;
+    const src = svg.cloneNode(true); src.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src.outerHTML);
+    try { await img.decode(); } catch { return; }
+    const g = canvas.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+    g.drawImage(img, (r.left - box.left) * SCALE, (r.top - box.top) * SCALE, r.width * SCALE, r.height * SCALE);
+  }));
+  // row bottoms (in canvas px), so a page never cuts through a line
+  const top = doc.getBoundingClientRect().top;
+  const cuts = [...doc.querySelectorAll("tr, section")].map((e) => Math.round((e.getBoundingClientRect().bottom - top) * SCALE)).sort((a, b) => a - b);
+  const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
+  const M = 6, PW = 198, PH = 285;                       // printable area inside 6 mm margins
+  const pxPerMm = canvas.width / PW;                     // full width = 198 mm
+  const natH = canvas.height / pxPerMm;                  // mm at full width
+  const add = (y0, h, first) => {
+    const part = document.createElement("canvas"); part.width = canvas.width; part.height = h;
+    part.getContext("2d").drawImage(canvas, 0, y0, canvas.width, h, 0, 0, canvas.width, h);
+    if (!first) pdf.addPage();
+    return part;
+  };
+  if (natH <= PH / MIN_FIT) {                            // one page, shrunk if needed
+    const k = Math.min(1, PH / natH), w = PW * k, h = natH * k;
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", M + (PW - w) / 2, M, w, h);
+  } else {
+    const pagePx = Math.floor(PH * pxPerMm);
+    let y = 0, first = true;
+    while (y < canvas.height) {
+      let end = Math.min(canvas.height, y + pagePx);
+      if (end < canvas.height) { const c = cuts.filter((v) => v > y + pagePx * 0.5 && v <= end).pop(); if (c) end = c; }
+      const part = add(y, end - y, first);
+      pdf.addImage(part.toDataURL("image/jpeg", 0.92), "JPEG", M, M, PW, (end - y) / pxPerMm);
+      y = end; first = false;
+    }
+  }
+  pdf.save(fileName);
+}
+
 export function useInvoicePrint() {
   const ref = useRef(null);
   const print = useCallback(() => { fitInvoice(ref.current); requestAnimationFrame(() => window.print()); }, []);
@@ -98,7 +162,8 @@ export function useInvoicePrint() {
     window.addEventListener("beforeprint", before);
     return () => window.removeEventListener("beforeprint", before);
   }, []);
-  return { ref, print };
+  const download = useCallback((name) => downloadInvoice(ref.current, name), []);
+  return { ref, print, download };
 }
 
 // Tighter spacing steps. c1: less air between rows and sections. c2: + smaller logo, QR codes
